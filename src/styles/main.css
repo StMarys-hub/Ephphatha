@@ -5077,34 +5077,100 @@ body[data-lang-pref="en"] .canonical-verse-ml {
   animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.help-tab-bar {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--bg-subtle-surface);
-  border: 1px solid var(--border-subtle);
+.help-modal-header {
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.help-header-titles {
+  min-width: 0;
+  flex: 1;
+}
+
+.help-header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
 
-.help-tab-btn {
-  min-height: 34px;
-  padding: 5px 4px;
+.help-lang-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.help-lang-pill {
+  min-height: 28px;
+  padding: 2px 9px;
   border: none;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.help-tab-btn.active {
-  background: var(--bg-elevated-card);
+.help-lang-pill.active {
+  background: var(--period-color);
+  color: #FFFFFF;
+}
+
+.help-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.help-tab-btn {
+  min-height: 38px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-subtle-surface);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.help-tab-btn:hover {
+  border-color: color-mix(in srgb, var(--period-color) 50%, var(--border-subtle));
   color: var(--text-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.help-tab-btn.active {
+  background: color-mix(in srgb, var(--period-color) 14%, var(--bg-elevated-card));
+  border-color: var(--period-color);
+  color: var(--text-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.help-guide-card.help-lang-ml {
+  font-family: var(--font-malayalam);
+}
+
+.help-guide-card.help-lang-ml .help-tab-btn {
+  font-size: 0.76rem;
+}
+
+.help-guide-card.help-lang-ml .help-item-card p,
+.help-guide-card.help-lang-ml .help-step-desc,
+.help-guide-card.help-lang-ml .help-welcome-text {
+  line-height: 1.58;
 }
 
 .help-guide-scroll {

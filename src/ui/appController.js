@@ -88,7 +88,8 @@ import {
   getAppInstallUrl,
   initQrShareModal,
   openQrShareModal
-} from './qrShareModal.js?v=3.5.41';
+} from './qrShareModal.js?v=3.5.43';
+import { initHelpGuideModal, openHelpGuideModal } from './helpGuideModal.js?v=3.5.44';
 import {
   buildPeriodRecapShareText,
   downloadPeriodRecapCard,
@@ -2667,47 +2668,26 @@ function bindGlobalControls() {
     openQrShareModal();
   });
 
-  // Help, How to Use & Easy Tips Modal (?)
-  const helpModal = document.getElementById('help-guide-modal');
-  const setHelpTab = (tabName = 'about') => {
-    document.querySelectorAll('[data-help-tab]').forEach((btn) => {
-      const active = btn.getAttribute('data-help-tab') === tabName;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', String(active));
-    });
-    document.querySelectorAll('[data-help-panel]').forEach((panel) => {
-      panel.classList.toggle('hidden', panel.getAttribute('data-help-panel') !== tabName);
-    });
-  };
-  const openHelpModal = (initialTab = 'about') => {
-    if (!helpModal) return;
-    setHelpTab(initialTab);
-    const helpInstallBtn = document.getElementById('btn-help-install-app');
-    if (helpInstallBtn) helpInstallBtn.classList.toggle('hidden', isStandalone);
-    helpModal.classList.remove('hidden');
-  };
-  const closeHelpModal = () => helpModal?.classList.add('hidden');
+  // Help, How to Use & Easy Tips Modal (?) — English & Native Kerala Malayalam
+  initHelpGuideModal({
+    isStandalone,
+    onShare: () => openQrShareModal(),
+    onInstall: () => triggerDirectAppInstall()
+  });
 
-  document.getElementById('btn-open-help-modal')?.addEventListener('click', () => openHelpModal('about'));
-  document.getElementById('btn-home-open-help')?.addEventListener('click', () => openHelpModal('howto'));
+  const openHelpInPreferredLang = (tab = 'about') => {
+    openHelpGuideModal({
+      tab,
+      lang: appState.langMode === 'ml' ? 'ml' : 'en',
+      isStandalone
+    });
+  };
+
+  document.getElementById('btn-open-help-modal')?.addEventListener('click', () => openHelpInPreferredLang('about'));
+  document.getElementById('btn-home-open-help')?.addEventListener('click', () => openHelpInPreferredLang('howto'));
   document.getElementById('btn-drawer-quick-help')?.addEventListener('click', () => {
     hideSettingsDrawer();
-    openHelpModal('about');
-  });
-  document.getElementById('btn-close-help-modal')?.addEventListener('click', closeHelpModal);
-  helpModal?.addEventListener('click', (e) => {
-    if (e.target === helpModal) closeHelpModal();
-  });
-  document.querySelectorAll('[data-help-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => setHelpTab(btn.getAttribute('data-help-tab') || 'about'));
-  });
-  document.getElementById('btn-help-share-app')?.addEventListener('click', () => {
-    closeHelpModal();
-    openQrShareModal();
-  });
-  document.getElementById('btn-help-install-app')?.addEventListener('click', () => {
-    closeHelpModal();
-    triggerDirectAppInstall();
+    openHelpInPreferredLang('about');
   });
 
   // Hide top Settings Quick Install pill if already running as installed standalone app

@@ -64,7 +64,7 @@ export function buildAppInviteMessage(url = '', langMode = 'bilingual') {
     return [
       '📖 Ephphatha (“Be Opened” — Mark 7:34)',
       '',
-      'I wanted to share a wonderful free app that helps you read and listen to the entire 73-book Catholic Bible in 365 days!',
+      'I wanted to share a wonderful free app that helps you read and listen to the entire 73-book Holy Bible in 365 days!',
       '',
       '✨ What makes it special:',
       '• Daily 365-Day Bible in a Year plan across the 12 Periods of Salvation History',
@@ -82,7 +82,7 @@ export function buildAppInviteMessage(url = '', langMode = 'bilingual') {
   return [
     '📖 Ephphatha (എഫ്ഫാത്താ — “Be Opened” • Mark 7:34)',
     '',
-    'A free, peaceful Bible in a Year app to read & listen to the complete 73-book Catholic Bible in 365 days — side-by-side in English (RSV-2CE) & Malayalam (POC)!',
+    'A free, peaceful Bible in a Year app to read & listen to the complete 73-book Holy Bible in 365 days — side-by-side in English (RSV-2CE) & Malayalam (POC)!',
     '',
     '✨ Includes:',
     '• 365-Day Bible in a Year plan (12 Periods of Salvation History)',
@@ -583,7 +583,7 @@ export async function downloadQrA4Pdf() {
 
   ctx.fillStyle = '#3F3A36';
   ctx.font = '400 30px Georgia, serif';
-  const enNote = 'Journey through all 73 books of the Catholic Bible in 365 days across the 12 Eras of Salvation History. Read side-by-side in English (RSV-2CE) and Malayalam (POC), listen to daily audio readings & reflections, and keep private notes — completely free and welcoming for kids, families, and seniors.';
+  const enNote = 'Journey through all 73 books of the Holy Bible in 365 days across the 12 Eras of Salvation History. Read side-by-side in English (RSV-2CE) and Malayalam (POC), listen to daily audio readings & reflections, and keep private notes — completely free and welcoming for kids, families, and seniors.';
   let textY = 1514;
   for (const line of wrapPosterTextLines(ctx, enNote, W - 290)) {
     ctx.fillText(line, cx, textY);
@@ -608,7 +608,7 @@ export async function downloadQrA4Pdf() {
   const startX = cx - cardW - gapX / 2;
 
   const features = [
-    { title: '365-Day Salvation History Plan', sub: 'All 73 Catholic Books • 12 Biblical Eras' },
+    { title: '365-Day Salvation History Plan', sub: 'All 73 Holy Bible Books • 12 Biblical Eras' },
     { title: 'English & Malayalam Side-by-Side', sub: 'RSV-2CE, BSB, WEB  •  Official POC Malayalam' },
     { title: 'Daily Audio Reading & Reflection', sub: 'Listen in Malayalam or English (Fr. Mike Schmitz)' },
     { title: 'Free, Private & Offline Ready', sub: 'Works on Android, iPhone, iPad & Desktop' }

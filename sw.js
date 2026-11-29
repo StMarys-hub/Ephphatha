@@ -4,7 +4,7 @@
  * preserving 100% offline readiness in Tier 4.
  */
 
-const CACHE_NAME = 'ephphatha-sanctuary-v3.5.41';
+const CACHE_NAME = 'ephphatha-sanctuary-v3.5.44';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const CORE_ASSETS = [
   './src/ui/canonicalBibleController.js',
   './src/ui/verseVersionSwitcher.js',
   './src/ui/qrShareModal.js',
+  './src/ui/helpGuideModal.js',
   './src/utils/qrCode.js',
   './src/domain/canonicalBible.js',
   './src/domain/periods.js',

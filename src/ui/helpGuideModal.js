@@ -1,0 +1,360 @@
+/**
+ * EPHPHATHA HELP, STORY & DAILY GUIDE MODAL CONTROLLER
+ * Plain, warm, human-written English & everyday Kerala Malayalam for ages 10–80+.
+ */
+
+const HELP_COPY = {
+  en: {
+    eyebrow: '❓ Ephphatha Guide',
+    title: 'Our Story & How to Use',
+    subtitle: 'Simple daily Bible reading & listening (Ages 10–80+)',
+    tabs: {
+      about: '📖 Our Story',
+      howto: '🧭 Daily Habit',
+      options: '🗂️ Options',
+      tips: '💡 Easy Tips'
+    },
+    footerShare: '📤 Share App',
+    footerInstall: '📲 Install App',
+    aboutBannerTitle: '📖 “Ephphatha — Be Opened” (Mark 7:34)',
+    aboutBannerBody:
+      'Just as Jesus said <em>“Ephphatha”</em> to open the ears of the deaf man, our prayer is that God opens our hearts to hear His Word every day. In just <strong>15–20 minutes a day</strong>, anyone can read and listen through all <strong>73 books of the Holy Bible in 365 days</strong>.',
+    aboutBannerSubMl:
+      '‘എഫ്ഫാത്താ’ എന്നാൽ ‘തുറക്കപ്പെടുക’. ദിവസവും 15–20 മിനിറ്റ് കൊണ്ട് വിശുദ്ധ ബൈബിൾ (73 പുസ്തകങ്ങൾ) മലയാളത്തിലും ഇംഗ്ലീഷിലും വായിക്കാനും കേൾക്കാനും സഹായിക്കുന്ന സൗജന്യ ആപ്പാണിത്.',
+    aboutCards: [
+      {
+        icon: '⛪',
+        title: 'How Ephphatha Started',
+        body: 'Created by <strong>St. Mary’s Syro-Malabar Church, Charlotte, NC</strong> and coordinated by the <strong>Marian Women’s Ministry</strong> with <strong>Fr. Rajeev Valiyaveettil</strong>. What began as a parish Bible-in-a-Year initiative grew into a free app anyone in the world can use.'
+      },
+      {
+        icon: '🎙️',
+        title: 'Read by Parish Families & Priests',
+        body: 'Every day’s Malayalam readings are recorded by <strong>volunteer readers from our parish families</strong>, followed by a short daily reflection and blessing by <strong>Fr. Joseph Alex</strong>. English audio (<strong>Fr. Mike Schmitz</strong>) is also built right in.'
+      },
+      {
+        icon: '🗺️',
+        title: 'Why the 12-Period Timeline Works',
+        body: 'Instead of getting lost reading cover-to-cover, the 365-day plan follows the <strong>12 Periods of the Great Adventure Bible Timeline</strong>—so the story of the Holy Bible makes clear sense from Genesis to Revelation.'
+      },
+      {
+        icon: '🌍',
+        title: 'English, Malayalam & Offline Ready',
+        body: 'Read English (RSV-2CE, BSB, WEB) and Malayalam (POC, MOV) side-by-side or one at a time. Your notes and bookmarks stay private on your device and work even without internet.'
+      }
+    ],
+    howtoSteps: [
+      {
+        num: '1',
+        title: 'Start on Day 1 — Any Day of the Year',
+        body: 'You don’t have to wait for January 1. Tap <strong>Reading</strong> at the bottom and start with Day 1 (just 2–3 short passages a day).'
+      },
+      {
+        num: '2',
+        title: 'Listen When Your Hands Are Busy',
+        body: 'Driving, cooking, or taking a walk? Tap <strong>▶ Play</strong> in the bottom audio bar. Switch between <strong>ML</strong> (Malayalam) and <strong>EN</strong> (English) anytime, or tap <strong>1x</strong> to change speed.'
+      },
+      {
+        num: '3',
+        title: 'Missed a Day? Just Keep Going',
+        body: 'Never feel guilty if life gets busy—just pick up right where you left off. Tap <strong>☐ Complete</strong> when done; finishing all days of an Era unlocks a shareable <strong>Milestone Card</strong> in <strong>365 Plan</strong>.'
+      },
+      {
+        num: '4',
+        title: 'Make It a Family or Friend Habit',
+        body: 'Save favorite verses with the Bookmark or Note icon, write a short prayer note at the bottom of the page, or read together with family using <strong>Fellowship</strong>.'
+      }
+    ],
+    optionsCards: [
+      { icon: '🏠', title: 'Home', body: 'Quick start for today’s reading, audio, your progress bar, Share, and Help.' },
+      { icon: '📖', title: 'Reading', body: 'Your daily 365-day passages, short historical notes, prayer journal, and audio player.' },
+      { icon: '🔍', title: 'Bible (73 Books)', body: 'Search and read any book or chapter in the Old & New Testaments.' },
+      { icon: '📅', title: '365 Plan', body: 'View all 12 Periods, your completed day checkmarks, and Era Milestone Cards.' },
+      { icon: '🤝', title: 'Fellowship', body: 'Join or start a small family or parish group with an invite code to share prayers.' },
+      { icon: '🔖', title: 'Saved', body: 'All your bookmarked verses and notes in one place—tap any item to jump straight back.' },
+      { icon: '⚙️', title: 'Top Bar (AA • ☀️ • ? • ⚙️)', body: 'Resize text (<code>AA</code>), switch Light/Dark theme (<code>☀️</code>), open this Guide (<code>?</code>), or change Bible version, fonts &amp; Share (<code>⚙️</code>).' }
+    ],
+    tipsCards: [
+      {
+        icon: '🔄',
+        title: 'Compare Versions on Any Verse',
+        body: 'Tap any verse badge (like <em>Genesis 1:1</em>) or gently swipe left/right on a verse to switch between <strong>RSV-2CE ↔ BSB ↔ WEB</strong> and <strong>POC ↔ MOV</strong> without losing your place.'
+      },
+      {
+        icon: '🔊',
+        title: 'Hear One Verse Read Aloud',
+        body: 'Tap the speaker icon on any verse to hear it in English or Malayalam—great for kids learning and seniors resting their eyes.'
+      },
+      {
+        icon: '🌙',
+        title: 'Bedtime Sleep Timer',
+        body: 'Tap the moon icon (🌙) on the right side of the audio bar to stop playback automatically after 15m, 30m, or the end of the episode.'
+      },
+      {
+        icon: '🔤',
+        title: 'Bigger, Clearer Text',
+        body: 'Tap <strong>AA</strong> in the top bar for larger text, or open <strong>⚙️ Settings → Text Contrast</strong> to choose <strong>Strong</strong> or <strong>Bold</strong> and your favorite font.'
+      },
+      {
+        icon: '📲',
+        title: 'Save to Your Home Screen',
+        body: 'Install Ephphatha on your phone or tablet so it opens in 1 tap like a regular app, even offline.'
+      }
+    ]
+  },
+
+  ml: {
+    eyebrow: '❓ എഫ്ഫാത്താ സഹായി',
+    title: 'ആപ്പിന്റെ കഥയും ഉപയോഗവും',
+    subtitle: 'കുട്ടികൾക്കും കുടുംബങ്ങൾക്കും മുതിർന്നവർക്കും ലളിതമായി ഉപയോഗിക്കാം',
+    tabs: {
+      about: '📖 ആപ്പിനെക്കുറിച്ച്',
+      howto: '🧭 ഉപയോഗിക്കാൻ',
+      options: '🗂️ വിഭാഗങ്ങൾ',
+      tips: '💡 എളുപ്പവഴികൾ'
+    },
+    footerShare: '📤 ആപ്പ് പങ്കുവയ്ക്കൂ',
+    footerInstall: '📲 ഇൻസ്റ്റാൾ ചെയ്യൂ',
+    aboutBannerTitle: '📖 “എഫ്ഫാത്താ — തുറക്കപ്പെടുക” (മർക്കോസ് 7:34)',
+    aboutBannerBody:
+      '‘എഫ്ഫാത്താ’ എന്നാൽ ‘തുറക്കപ്പെടുക’. ബധിരന്റെ കാതുകൾ യേശു തുറന്നതുപോലെ, ദിവസവും ദൈവവചനം കേൾക്കാൻ നമ്മുടെ ഹൃദയവും തുറക്കപ്പെടട്ടെ എന്നതാണ് ഈ യാത്രയുടെ പ്രാർത്ഥന. ദിവസവും <strong>15–20 മിനിറ്റ്</strong> മാറ്റിവച്ചാൽ ഒരു വർഷം കൊണ്ട് <strong>വിശുദ്ധ ബൈബിൾ (73 പുസ്തകങ്ങൾ)</strong> മുഴുവൻ വായിക്കാനും കേൾക്കാനും കഴിയും.',
+    aboutBannerSubMl: '',
+    aboutCards: [
+      {
+        icon: '⛪',
+        title: 'ഈ ആപ്പ് എങ്ങനെ തുടങ്ങി?',
+        body: 'അമേരിക്കയിലെ <strong>സെന്റ് മേരീസ് സീറോ-മലബാർ ചർച്ച്, ഷാർലറ്റ് (NC)</strong> ഇടവകയും <strong>മരിയൻ വിമൻസ് മിനിസ്ട്രിയും</strong> ചേർന്ന് <strong>ഫാ. രാജീവ് വലിയവീട്ടിലിന്റെ</strong> നേതൃത്വത്തിൽ തുടങ്ങിയ ബൈബിൾ വായനാ പദ്ധതിയാണിത്. ഇന്ന് ലോകത്ത് എവിടെയുള്ളവർക്കും സൗജന്യമായി ഉപയോഗിക്കാം.'
+      },
+      {
+        icon: '🎙️',
+        title: 'ഇടവകാംഗങ്ങളുടെ ശബ്ദവും വൈദിക സന്ദേശവും',
+        body: 'ദിവസേനയുള്ള മലയാളം വായനകൾ നമ്മുടെ ഇടവകയിലെ <strong>കുടുംബാംഗങ്ങൾ</strong> തന്നെ വായിച്ചു റെക്കോർഡ് ചെയ്തവയാണ്. വായനയ്ക്ക് ശേഷം <strong>ഫാ. ജോസഫ് അലക്സിന്റെ</strong> ചെറിയ ധ്യാനവും ആശീർവാദവുമുണ്ട്. ഇംഗ്ലീഷ് ഓഡിയോയും (<strong>Fr. Mike Schmitz</strong>) ഇതിൽ ലഭ്യമാണ്.'
+      },
+      {
+        icon: '🗺️',
+        title: '12 കാലഘട്ടങ്ങളിലൂടെ എളുപ്പത്തിൽ മനസ്സിലാക്കാം',
+        body: 'ആദ്യം മുതൽ അവസാനം വരെ വായിക്കുമ്പോൾ പലപ്പോഴും ഇടയ്ക്കുവച്ചു വഴിതെറ്റാറുണ്ട്. എന്നാൽ <strong>12 ബൈബിൾ കാലഘട്ടങ്ങളായി (Timeline)</strong> ക്രമീകരിച്ചിരിക്കുന്നതിനാൽ ഉൽപത്തി മുതൽ വെളിപാട് വരെ ദൈവത്തിന്റെ സ്നേഹകഥ വ്യക്തമായി മനസ്സിലാകും.'
+      },
+      {
+        icon: '🌍',
+        title: 'മലയാളവും ഇംഗ്ലീഷും • ഓഫ്‌ലൈൻ സൗകര്യം',
+        body: 'മലയാളം (<strong>POC, MOV</strong>) ബൈബിളും ഇംഗ്ലീഷ് (<strong>RSV-2CE, BSB, WEB</strong>) ബൈബിളും ഒരേ സ്ക്രീനിലോ ഒറ്റ ഭാഷയായോ വായിക്കാം. നിങ്ങളുടെ കുറിപ്പുകളും ബുക്ക്‌മാർക്കുകളും ഫോണിൽ തന്നെ സുരക്ഷിതമായിരിക്കും.'
+      }
+    ],
+    howtoSteps: [
+      {
+        num: '1',
+        title: 'ഇന്നുതന്നെ Day 1 മുതൽ തുടങ്ങാം',
+        body: 'ജനുവരി 1 വരെ കാത്തിരിക്കേണ്ട. താഴെയുള്ള <strong>Reading</strong> ബട്ടണിൽ തൊട്ട് Day 1 തുറക്കുക. ദിവസവും 2–3 ചെറിയ വായനകൾ മാത്രമേയുള്ളൂ.'
+      },
+      {
+        num: '2',
+        title: 'തിരക്കുള്ളപ്പോൾ കേട്ടുപോകാം',
+        body: 'ജോലിക്ക് പോകുമ്പോഴോ നടക്കുമ്പോഴോ അടുക്കളയിലോ ആയിരിക്കുമ്പോൾ താഴെയുള്ള <strong>▶ Play</strong> തൊട്ട് കേൾക്കാം. <strong>ML</strong> (മലയാളം), <strong>EN</strong> (ഇംഗ്ലീഷ്) എപ്പോൾ വേണമെങ്കിലും മാറ്റാം; <strong>1x</strong> തൊട്ട് വേഗതയും ക്രമീകരിക്കാം.'
+      },
+      {
+        num: '3',
+        title: 'ഒരു ദിവസം വിട്ടുപോയാലും വിഷമിക്കേണ്ട',
+        body: 'ഏതെങ്കിലും ദിവസം വായിക്കാൻ പറ്റിയില്ലെങ്കിൽ നിരാശപ്പെടേണ്ട — പിറ്റേന്ന് അവിടെനിന്ന് വീണ്ടും തുടങ്ങാം. ഓരോ ദിവസവും കഴിഞ്ഞാൽ <strong>☐ Complete</strong> തൊടുക; ഒരു ഘട്ടം മുഴുവനാകുമ്പോൾ <strong>365 Plan</strong>-ൽ <strong>അഭിനന്ദന കാർഡ്</strong> ലഭിക്കും.'
+      },
+      {
+        num: '4',
+        title: 'കുടുംബത്തോടൊപ്പം വായിക്കാം',
+        body: 'ഇഷ്ടപ്പെട്ട വചനങ്ങൾ ബുക്ക്‌മാർക്ക് ചെയ്ത് <strong>Saved</strong>-ൽ സൂക്ഷിക്കാം, ചെറിയ പ്രാർത്ഥനാ കുറിപ്പ് എഴുതാം, അല്ലെങ്കിൽ <strong>Fellowship</strong> വഴി കുടുംബാംഗങ്ങളോടൊപ്പം ഒരുമിച്ച് വായിക്കാം.'
+      }
+    ],
+    optionsCards: [
+      { icon: '🏠', title: 'Home', body: 'അന്നത്തെ വായന, ഓഡിയോ, ഇതുവരെയുള്ള പുരോഗതി, ആപ്പ് പങ്കുവയ്ക്കൽ എല്ലാം ഒറ്റനോട്ടത്തിൽ.' },
+      { icon: '📖', title: 'Reading', body: '365 ദിവസത്തെ വായനകൾ, ചരിത്ര കുറിപ്പ്, പ്രാർത്ഥനാ ഡയറി, ഓഡിയോ പ്ലെയർ.' },
+      { icon: '🔍', title: 'Bible (73 പുസ്തകങ്ങൾ)', body: 'പഴയനിയമത്തിലും പുതിയനിയമത്തിലുമുള്ള ഏത് പുസ്തകവും അധ്യായവും ഉടൻ തിരഞ്ഞു വായിക്കാം.' },
+      { icon: '📅', title: '365 Plan', body: '12 കാലഘട്ടങ്ങളും നിങ്ങൾ പൂർത്തിയാക്കിയ ദിവസങ്ങളും അഭിനന്ദന കാർഡുകളും ഇവിടെ കാണാം.' },
+      { icon: '🤝', title: 'Fellowship', body: 'കുടുംബാംഗങ്ങളോടോ സുഹൃത്തുക്കളോടോ ഒരുമിച്ച് വായിക്കാനും പ്രാർത്ഥനകൾ പങ്കുവയ്ക്കാനും.' },
+      { icon: '🔖', title: 'Saved', body: 'നിങ്ങൾ സേവ് ചെയ്ത വചനങ്ങളും കുറിപ്പുകളും ഒരിടത്ത്; തൊട്ടാൽ നേരെ ആ വചനത്തിലേക്ക് പോകാം.' },
+      { icon: '⚙️', title: 'മുകളിലെ ബട്ടണുകൾ (AA • ☀️ • ? • ⚙️)', body: 'അക്ഷരവലിപ്പം കൂട്ടാൻ <code>AA</code>, പകൽ/രാത്രി തീം മാറ്റാൻ <code>☀️</code>, സഹായത്തിന് <code>?</code>, ഫോണ്ടും വിവർത്തനവും മാറ്റാൻ <code>⚙️</code>.' }
+    ],
+    tipsCards: [
+      {
+        icon: '🔄',
+        title: 'ഒരേ വചനത്തിന്റെ മറ്റു വിവർത്തനങ്ങൾ കാണാൻ',
+        body: 'ഏത് വചനത്തിന്റെയും നമ്പറിൽ തൊടുകയോ (ഉദാ: <em>Genesis 1:1</em>) വചനത്തിൽ ചെറുതായി ഇടത്തോട്ടോ വലത്തോട്ടോ നീക്കിയാലോ (swipe) <strong>RSV-2CE ↔ BSB ↔ WEB</strong>, <strong>POC ↔ MOV</strong> എന്നിവ തൽക്ഷണം മാറിവായിക്കാം.'
+      },
+      {
+        icon: '🔊',
+        title: 'ഒറ്റ വചനം മാത്രം വായിച്ചുകേൾക്കാൻ',
+        body: 'ഓരോ വചനത്തിലെയും സ്പീക്കർ ഐക്കണിൽ തൊട്ടാൽ ആ വചനം മാത്രം മലയാളത്തിലോ ഇംഗ്ലീഷിലോ കേൾക്കാം — കുട്ടികൾക്കും കണ്ണുകൾക്ക് ക്ഷീണമുള്ളവർക്കും ഏറെ സൗകര്യപ്രദം.'
+      },
+      {
+        icon: '🌙',
+        title: 'രാത്രി ഉറങ്ങുന്നതിനു മുമ്പ് കേൾക്കാൻ (Sleep Timer)',
+        body: 'ഓഡിയോ ബാറിന്റെ വലത്തേ അറ്റത്തുള്ള ചന്ദ്രൻ (🌙) ഐക്കൺ തൊട്ടാൽ 15 മിനിറ്റോ 30 മിനിറ്റോ കഴിയുമ്പോൾ, അല്ലെങ്കിൽ അന്നത്തെ വായന തീരുമ്പോൾ ഓഡിയോ തനിയെ നിൽക്കും.'
+      },
+      {
+        icon: '🔤',
+        title: 'അക്ഷരങ്ങൾ വലുതും തെളിഞ്ഞതുമാക്കാൻ',
+        body: 'മുകളിലെ <strong>AA</strong> തൊട്ട് അക്ഷരം വലുതാക്കാം. <strong>⚙️ Settings → Text Contrast</strong>-ൽ <strong>Strong</strong> അല്ലെങ്കിൽ <strong>Bold</strong> തിരഞ്ഞെടുത്താൽ വായന കൂടുതൽ തെളിച്ചമുള്ളതാകും.'
+      },
+      {
+        icon: '📲',
+        title: 'ഫോണിൽ ആപ്പായി ഇൻസ്റ്റാൾ ചെയ്യാൻ',
+        body: 'ഹോം സ്ക്രീനിൽ ഇൻസ്റ്റാൾ ചെയ്തുവച്ചാൽ സാധാരണ ആപ്പ് പോലെ ഒറ്റ ടാപ്പിൽ തുറന്നു വായിക്കാം.'
+      }
+    ]
+  }
+};
+
+let activeHelpLang = 'en';
+let activeHelpTab = 'about';
+let helpBound = false;
+
+function renderHelpContent() {
+  const copy = HELP_COPY[activeHelpLang] || HELP_COPY.en;
+  const isMl = activeHelpLang === 'ml';
+
+  const card = document.querySelector('#help-guide-modal .help-guide-card');
+  if (card) card.classList.toggle('help-lang-ml', isMl);
+
+  const setT = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+  setT('help-modal-eyebrow', copy.eyebrow);
+  setT('help-modal-title', copy.title);
+  setT('help-modal-subtitle', copy.subtitle);
+  setT('btn-help-share-app', copy.footerShare);
+  setT('btn-help-install-app', copy.footerInstall);
+
+  document.querySelectorAll('[data-help-lang]').forEach((btn) => {
+    const match = btn.getAttribute('data-help-lang') === activeHelpLang;
+    btn.classList.toggle('active', match);
+    btn.setAttribute('aria-pressed', String(match));
+  });
+
+  document.querySelectorAll('[data-help-tab]').forEach((btn) => {
+    const tabKey = btn.getAttribute('data-help-tab');
+    if (tabKey && copy.tabs[tabKey]) {
+      btn.textContent = copy.tabs[tabKey];
+    }
+    const isActive = tabKey === activeHelpTab;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
+  });
+
+  const aboutPanel = document.querySelector('[data-help-panel="about"]');
+  if (aboutPanel) {
+    aboutPanel.innerHTML = `
+      <div class="help-welcome-banner">
+        <div class="help-welcome-title">${copy.aboutBannerTitle}</div>
+        <p class="help-welcome-text">${copy.aboutBannerBody}</p>
+        ${copy.aboutBannerSubMl ? `<p class="help-welcome-ml lang-ml">${copy.aboutBannerSubMl}</p>` : ''}
+      </div>
+      <div class="help-feature-list">
+        ${copy.aboutCards.map(c => `
+          <div class="help-item-card">
+            <span class="help-item-icon">${c.icon}</span>
+            <div><strong>${c.title}</strong><p>${c.body}</p></div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  const howtoPanel = document.querySelector('[data-help-panel="howto"]');
+  if (howtoPanel) {
+    howtoPanel.innerHTML = copy.howtoSteps.map(s => `
+      <div class="pwa-install-step">
+        <span class="pwa-step-num">${s.num}</span>
+        <div>
+          <strong>${s.title}</strong>
+          <p class="help-step-desc">${s.body}</p>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  const optionsPanel = document.querySelector('[data-help-panel="options"]');
+  if (optionsPanel) {
+    optionsPanel.innerHTML = `
+      <div class="help-feature-list">
+        ${copy.optionsCards.map(c => `
+          <div class="help-item-card">
+            <span class="help-item-icon">${c.icon}</span>
+            <div><strong>${c.title}</strong><p>${c.body}</p></div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  const tipsPanel = document.querySelector('[data-help-panel="tips"]');
+  if (tipsPanel) {
+    tipsPanel.innerHTML = `
+      <div class="help-feature-list">
+        ${copy.tipsCards.map(c => `
+          <div class="help-item-card">
+            <span class="help-item-icon">${c.icon}</span>
+            <div><strong>${c.title}</strong><p>${c.body}</p></div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  document.querySelectorAll('[data-help-panel]').forEach((panel) => {
+    panel.classList.toggle('hidden', panel.getAttribute('data-help-panel') !== activeHelpTab);
+  });
+}
+
+export function initHelpGuideModal({ isStandalone = false, onShare, onInstall } = {}) {
+  if (helpBound) return;
+  helpBound = true;
+
+  const modal = document.getElementById('help-guide-modal');
+  const closeModal = () => modal?.classList.add('hidden');
+
+  document.getElementById('btn-close-help-modal')?.addEventListener('click', closeModal);
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) closeModal();
+  });
+
+  document.querySelectorAll('[data-help-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeHelpTab = btn.getAttribute('data-help-tab') || 'about';
+      renderHelpContent();
+    });
+  });
+
+  document.querySelectorAll('[data-help-lang]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeHelpLang = btn.getAttribute('data-help-lang') === 'ml' ? 'ml' : 'en';
+      renderHelpContent();
+    });
+  });
+
+  document.getElementById('btn-help-share-app')?.addEventListener('click', () => {
+    closeModal();
+    if (typeof onShare === 'function') onShare();
+  });
+
+  document.getElementById('btn-help-install-app')?.addEventListener('click', () => {
+    closeModal();
+    if (typeof onInstall === 'function') onInstall();
+  });
+
+  const helpInstallBtn = document.getElementById('btn-help-install-app');
+  if (helpInstallBtn) helpInstallBtn.classList.toggle('hidden', Boolean(isStandalone));
+}
+
+export function openHelpGuideModal({ tab = 'about', lang = null, isStandalone = false } = {}) {
+  const modal = document.getElementById('help-guide-modal');
+  if (!modal) return;
+  activeHelpTab = tab || 'about';
+  if (lang === 'ml' || lang === 'en') {
+    activeHelpLang = lang;
+  }
+  const helpInstallBtn = document.getElementById('btn-help-install-app');
+  if (helpInstallBtn) helpInstallBtn.classList.toggle('hidden', Boolean(isStandalone));
+  renderHelpContent();
+  modal.classList.remove('hidden');
+}
+
+export { HELP_COPY };
