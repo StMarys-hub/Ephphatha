@@ -462,18 +462,18 @@ body {
  * QR CODE & APP INSTALL SHARE MODAL SHEET
  * ============================================================================ */
 .qr-share-card {
-  background: var(--bg-surface);
+  background: var(--bg-elevated-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 1.25rem;
+  padding: 1.15rem;
   max-width: 440px;
   width: 92%;
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42);
   max-height: 90vh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
 .qr-code-box {
@@ -1424,6 +1424,106 @@ html[data-malayalam-font="meera"] .canonical-verse-ml {
 }
 
 .font-swatch-card.active .font-swatch-name {
+  color: var(--text-primary);
+}
+
+/* Settings Option Tiles (Primary Bible Translation, Reading Mode, Text Contrast) */
+.settings-tile-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.settings-tile-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.settings-tile-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.settings-option-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 50px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle-surface);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.settings-option-tile.centered {
+  align-items: center;
+  text-align: center;
+  padding: 8px 6px;
+}
+
+.settings-option-tile:hover {
+  border-color: color-mix(in srgb, var(--period-color) 55%, var(--border-subtle));
+  background: color-mix(in srgb, var(--period-color) 8%, var(--bg-subtle-surface));
+}
+
+.settings-option-tile:active {
+  transform: scale(0.97);
+}
+
+.settings-option-tile.active {
+  border-color: var(--period-color);
+  background: color-mix(in srgb, var(--period-color) 15%, var(--bg-subtle-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--period-color) 42%, transparent);
+}
+
+.settings-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 4px;
+}
+
+.settings-tile-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.settings-tile-check {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--period-color);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.settings-option-tile.active .settings-tile-check {
+  opacity: 1;
+}
+
+.settings-tile-preview {
+  font-size: 1.05rem;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.settings-tile-sub {
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.25;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-option-tile.active .settings-tile-sub {
   color: var(--text-primary);
 }
 
@@ -4719,6 +4819,378 @@ body[data-lang-pref="en"] .canonical-verse-ml {
 
 .period-recap-days-btn:hover {
   border-color: var(--recap-accent, var(--period-color));
+}
+
+/* App Share Invitation Modal & Smart Install Guide Modal */
+.app-invite-preview-box {
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 10px 12px;
+  max-height: 165px;
+  overflow-y: auto;
+}
+
+.app-invite-preview-text {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  line-height: 1.48;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.app-share-messaging-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-share-messaging-grid .verse-share-option-btn {
+  flex: 1 1 120px;
+  min-height: 44px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.app-share-messaging-grid .verse-share-option-btn.copied-flash {
+  border-color: var(--status-success);
+  background: var(--status-success-bg);
+}
+
+.app-share-qr-details {
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-subtle-surface);
+  overflow: hidden;
+}
+
+.app-share-qr-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.app-share-qr-summary::-webkit-details-marker {
+  display: none;
+}
+
+.app-share-qr-body {
+  padding: 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pwa-install-guide-card {
+  width: min(92vw, 400px);
+  background: var(--bg-elevated-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pwa-install-guide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pwa-install-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.pwa-step-num {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--period-color);
+  color: #FFFFFF;
+  font-size: 0.76rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pwa-install-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Top Header Help (?) Button & Mobile Header Spaciousness */
+.help-header-btn {
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 520px) {
+  .desktop-only-fullscreen {
+    display: none !important;
+  }
+}
+
+/* Home Quick Utility Row (Share App + Help & Easy Tips) */
+.home-quick-utility-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.home-utility-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated-card);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.home-utility-btn:hover {
+  border-color: var(--period-color);
+  transform: translateY(-1px);
+}
+
+.home-utility-btn.share-accent {
+  border-color: color-mix(in srgb, var(--period-color) 45%, var(--border-subtle));
+  background: color-mix(in srgb, var(--period-color) 9%, var(--bg-elevated-card));
+}
+
+.home-utility-icon {
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.home-utility-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-utility-text strong {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.home-utility-text small {
+  font-size: 0.71rem;
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
+@media (max-width: 440px) {
+  .home-quick-utility-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Top Quick Actions Bar inside Settings Drawer (Always Visible Without Scrolling) */
+.settings-quick-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.settings-quick-pill {
+  flex: 1 1 92px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated-card);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.settings-quick-pill:hover {
+  border-color: var(--period-color);
+}
+
+.settings-quick-pill:active {
+  transform: scale(0.97);
+}
+
+.settings-quick-pill.primary {
+  border-color: var(--period-color);
+  background: color-mix(in srgb, var(--period-color) 16%, var(--bg-elevated-card));
+}
+
+/* Help, How to Use & Pro Tips Modal (?) */
+.help-guide-card {
+  width: min(94vw, 460px);
+  max-height: 90vh;
+  background: var(--bg-elevated-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.help-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.help-tab-btn {
+  min-height: 34px;
+  padding: 5px 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.help-tab-btn.active {
+  background: var(--bg-elevated-card);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.help-guide-scroll {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+.help-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.help-tab-panel.hidden {
+  display: none;
+}
+
+.help-welcome-banner {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--period-color) 40%, var(--border-subtle));
+  background: color-mix(in srgb, var(--period-color) 10%, var(--bg-subtle-surface));
+}
+
+.help-welcome-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.help-welcome-text {
+  margin: 0 0 6px 0;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: var(--text-primary);
+}
+
+.help-welcome-ml {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.help-feature-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help-item-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.help-item-icon {
+  font-size: 1.15rem;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.help-item-card > div > strong {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.help-item-card p,
+.help-step-desc {
+  margin: 0;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.help-modal-footer {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  flex-shrink: 0;
 }
 
 

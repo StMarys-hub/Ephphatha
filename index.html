@@ -23,7 +23,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Manjari:wght@400;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=3.5.35" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=3.5.39" />
+  <script>
+    // Capture Android/Desktop native PWA install prompt synchronously before ES modules load
+    window.__ephphathaInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__ephphathaInstallPrompt = e;
+      window.dispatchEvent(new CustomEvent('ephphatha:install-ready'));
+    });
+    window.addEventListener('appinstalled', function () {
+      window.__ephphathaInstallPrompt = null;
+      window.dispatchEvent(new CustomEvent('ephphatha:app-installed'));
+    });
+  </script>
 </head>
 <body>
   <!-- ========================================================================
@@ -55,7 +68,7 @@
         <button type="button" class="user-account-btn" id="btn-header-auth" title="Sign In or View Account">
           👤 <span class="user-name-text">Sign In</span>
         </button>
-        <button type="button" class="icon-action-btn" id="btn-toggle-fullscreen" title="Enter Full Screen (Hide Browser Address Bar)">
+        <button type="button" class="icon-action-btn desktop-only-fullscreen" id="btn-toggle-fullscreen" title="Enter Full Screen (Hide Browser Address Bar)">
           ⛶
         </button>
         <button type="button" class="icon-action-btn" id="btn-font-scaler" title="Text Size (100% / 112% / 125%)">
@@ -64,7 +77,10 @@
         <button type="button" class="icon-action-btn" id="btn-toggle-theme" title="Toggle Light / Slate Dark Theme">
           ☀️
         </button>
-        <button type="button" class="icon-action-btn" id="btn-open-settings-drawer" title="Settings, Account, Audio Setup & Telemetry">
+        <button type="button" class="icon-action-btn help-header-btn" id="btn-open-help-modal" aria-label="Help, How to Use &amp; Tips" title="Help, How to Use &amp; Tips">
+          ?
+        </button>
+        <button type="button" class="icon-action-btn" id="btn-open-settings-drawer" title="Settings, Account, Share &amp; Audio Setup">
           ⚙️
         </button>
       </div>
@@ -93,8 +109,8 @@
           <button type="button" class="ergonomic-btn primary-period" id="btn-direct-install-banner">
             <span>📲 Install App</span>
           </button>
-          <button type="button" class="icon-action-btn" id="btn-open-qr-banner" title="Share App Link with QR Code">
-            <span>📷 QR / Share</span>
+          <button type="button" class="icon-action-btn" id="btn-open-qr-banner" title="Share Ephphatha via Messaging Apps or QR Code">
+            <span>📤 Share App</span>
           </button>
           <button type="button" class="verse-icon-btn close-install-banner-btn" id="btn-dismiss-install-banner" title="Dismiss" aria-label="Dismiss banner">
             ✕
@@ -257,6 +273,24 @@
               <div class="home-anchor-desc">Share reflections, intercede on the prayer wall &amp; review saved verses</div>
             </div>
             <span class="home-anchor-arrow" aria-hidden="true">➔</span>
+          </button>
+        </div>
+
+        <!-- Home Quick Utility Row: Share App & Help Guide -->
+        <div class="home-quick-utility-row">
+          <button type="button" class="home-utility-btn share-accent" id="btn-home-share-app">
+            <span class="home-utility-icon" aria-hidden="true">📤</span>
+            <span class="home-utility-text">
+              <strong>Share Ephphatha App</strong>
+              <small>Send invite via WhatsApp, SMS or copy</small>
+            </span>
+          </button>
+          <button type="button" class="home-utility-btn" id="btn-home-open-help">
+            <span class="home-utility-icon" aria-hidden="true">❓</span>
+            <span class="home-utility-text">
+              <strong>Help &amp; Easy Tips</strong>
+              <small>How to use, options &amp; gestures</small>
+            </span>
           </button>
         </div>
       </section>
@@ -576,8 +610,8 @@
                 Tap any day across the 12 periods to open its readings and audio.
               </p>
             </div>
-            <button type="button" class="ergonomic-btn" onclick="window.selectJumpDay && window.selectJumpDay(298)">
-              📖 Day 298 (Mark 7:34)
+            <button type="button" class="ergonomic-btn" onclick="window.selectJumpDay && window.selectJumpDay(157)">
+              📖 Day 157 (Mark 7:34)
             </button>
           </div>
         </div>
@@ -850,6 +884,19 @@
         </button>
       </div>
 
+      <!-- Top Quick Actions Strip (Immediately Visible Without Scrolling) -->
+      <div class="settings-quick-actions-bar" role="group" aria-label="Quick Actions">
+        <button type="button" class="settings-quick-pill primary" id="btn-drawer-quick-share">
+          <span>📤</span><span>Share App</span>
+        </button>
+        <button type="button" class="settings-quick-pill" id="btn-drawer-quick-help">
+          <span>❓</span><span>Help &amp; Tips</span>
+        </button>
+        <button type="button" class="settings-quick-pill" id="btn-drawer-quick-install">
+          <span>📲</span><span>Install</span>
+        </button>
+      </div>
+
       <!-- 1. Account & Pilgrim Profile -->
       <div class="drawer-section settings-card">
         <div class="settings-card-header">
@@ -963,42 +1010,78 @@
         </div>
         
         <div class="settings-field-group">
-          <label class="settings-field-label" for="select-primary-bible-version">
+          <div class="settings-field-label" id="label-primary-bible-version">
             <span>Primary Bible Translation</span>
-          </label>
-          <div class="settings-select-wrap">
-            <select id="select-primary-bible-version" class="sanctuary-input settings-custom-select">
-              <option value="POC">POC Bible — പി.ഒ.സി. (Official Catholic Malayalam + English)</option>
-              <option value="RSV2CE">RSV-2CE (Revised Standard Version Catholic Edition)</option>
-              <option value="BSB">BSB (Berean Standard Bible)</option>
-              <option value="WEB">WEB (World English Bible)</option>
-            </select>
+          </div>
+          <div class="settings-tile-grid cols-2" id="tiles-primary-bible-version" role="radiogroup" aria-labelledby="label-primary-bible-version">
+            <button type="button" class="settings-option-tile active" role="radio" aria-checked="true" data-bible-version="RSV2CE">
+              <span class="settings-tile-head">
+                <span class="settings-tile-title">RSV-2CE ★</span>
+                <span class="settings-tile-check" aria-hidden="true">✓</span>
+              </span>
+              <span class="settings-tile-sub lang-ml">Default EN + POC മലയാളം</span>
+            </button>
+            <button type="button" class="settings-option-tile" role="radio" aria-checked="false" data-bible-version="POC">
+              <span class="settings-tile-head">
+                <span class="settings-tile-title">POC Bible</span>
+                <span class="settings-tile-check" aria-hidden="true">✓</span>
+              </span>
+              <span class="settings-tile-sub lang-ml">പി.ഒ.സി. ML + RSV-2CE</span>
+            </button>
+            <button type="button" class="settings-option-tile" role="radio" aria-checked="false" data-bible-version="BSB">
+              <span class="settings-tile-head">
+                <span class="settings-tile-title">BSB</span>
+                <span class="settings-tile-check" aria-hidden="true">✓</span>
+              </span>
+              <span class="settings-tile-sub">Berean Standard + POC</span>
+            </button>
+            <button type="button" class="settings-option-tile" role="radio" aria-checked="false" data-bible-version="WEB">
+              <span class="settings-tile-head">
+                <span class="settings-tile-title">WEB</span>
+                <span class="settings-tile-check" aria-hidden="true">✓</span>
+              </span>
+              <span class="settings-tile-sub">World English + POC</span>
+            </button>
           </div>
         </div>
 
         <div class="settings-field-group">
-          <label class="settings-field-label" for="select-reading-languages">
+          <div class="settings-field-label" id="label-reading-languages">
             <span>Default Reading Mode</span>
-          </label>
-          <div class="settings-select-wrap">
-            <select id="select-reading-languages" class="sanctuary-input settings-custom-select">
-              <option value="bilingual">Bilingual: English + Malayalam (Default)</option>
-              <option value="ml">Malayalam Only (പി.ഒ.സി. ബൈബിൾ മാത്രം)</option>
-              <option value="en">English Only</option>
-            </select>
+          </div>
+          <div class="settings-tile-grid cols-3" id="tiles-reading-languages" role="radiogroup" aria-labelledby="label-reading-languages">
+            <button type="button" class="settings-option-tile centered active" role="radio" aria-checked="true" data-reading-mode="bilingual">
+              <span class="settings-tile-title">EN + മല</span>
+              <span class="settings-tile-sub">Bilingual</span>
+            </button>
+            <button type="button" class="settings-option-tile centered" role="radio" aria-checked="false" data-reading-mode="ml">
+              <span class="settings-tile-title lang-ml">മലയാളം</span>
+              <span class="settings-tile-sub">POC Only</span>
+            </button>
+            <button type="button" class="settings-option-tile centered" role="radio" aria-checked="false" data-reading-mode="en">
+              <span class="settings-tile-title">English</span>
+              <span class="settings-tile-sub">EN Only</span>
+            </button>
           </div>
         </div>
 
         <div class="settings-field-group">
-          <label class="settings-field-label" for="select-verse-weight">
+          <div class="settings-field-label" id="label-verse-weight">
             <span>Text Contrast</span>
-          </label>
-          <div class="settings-select-wrap">
-            <select id="select-verse-weight" class="sanctuary-input settings-custom-select">
-              <option value="strong">Strong (Recommended)</option>
-              <option value="regular">Regular</option>
-              <option value="bold">Bold</option>
-            </select>
+          </div>
+          <div class="settings-tile-grid cols-3" id="tiles-verse-weight" role="radiogroup" aria-labelledby="label-verse-weight">
+            <button type="button" class="settings-option-tile centered" role="radio" aria-checked="false" data-verse-weight="regular">
+              <span class="settings-tile-preview" style="font-weight: 400;">Aa</span>
+              <span class="settings-tile-sub">Regular</span>
+            </button>
+            <button type="button" class="settings-option-tile centered active" role="radio" aria-checked="true" data-verse-weight="strong">
+              <span class="settings-tile-preview" style="font-weight: 600;">Aa</span>
+              <span class="settings-tile-sub">Strong ★</span>
+            </button>
+            <button type="button" class="settings-option-tile centered" role="radio" aria-checked="false" data-verse-weight="bold">
+              <span class="settings-tile-preview" style="font-weight: 800;">Aa</span>
+              <span class="settings-tile-sub">Bold</span>
+            </button>
           </div>
         </div>
 
@@ -1540,52 +1623,285 @@
   </div>
 
   <!-- ========================================================================
-       QR CODE & APP INSTALL SHARE MODAL SHEET
+       SHARE APP VIA MESSAGING, CLIPBOARD & QR CODE MODAL SHEET
        ======================================================================== -->
   <div class="modal-backdrop centered-modal-wrap hidden" id="qr-share-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
     <div class="qr-share-card">
-      <div class="section-header-row" style="border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.75rem;">
+      <div class="section-header-row" style="border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.7rem;">
         <div>
-          <h3 id="qr-modal-title" style="margin: 0; font-size: 1.15rem; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
-            <span>📷</span>
-            <span>Share &amp; Install Ephphatha</span>
+          <h3 id="qr-modal-title" style="margin: 0; font-size: 1.12rem; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+            <span>📤</span>
+            <span>Share Ephphatha App</span>
           </h3>
           <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px;">
-            Scan with any phone camera to install and open directly
+            Invite family &amp; friends to read &amp; listen to the Bible in a Year
           </div>
         </div>
-        <button type="button" class="verse-icon-btn" id="btn-close-qr-modal" aria-label="Close QR Modal">✕</button>
+        <button type="button" class="verse-icon-btn" id="btn-close-qr-modal" aria-label="Close Share App Modal">✕</button>
       </div>
 
-      <!-- QR Code Display Box -->
-      <div class="qr-code-box">
-        <div id="qr-code-svg-container" class="qr-svg-wrap"></div>
-        <div class="qr-brand-label">
-          <span class="qr-brand-name">Ephphatha</span> • <span class="lang-ml">എഫ്ഫാത്താ</span>
-          <div style="font-size: 0.74rem; color: var(--text-secondary); margin-top: 2px;">
-            Bible in a Year • English &amp; Malayalam Bible
-          </div>
-        </div>
+      <!-- Invitation Message Language Toggle -->
+      <div class="period-recap-lang-bar" role="group" aria-label="Invitation Message Language">
+        <button type="button" class="period-recap-lang-btn active" data-app-share-lang="bilingual" aria-pressed="true">EN + മലയാളം</button>
+        <button type="button" class="period-recap-lang-btn" data-app-share-lang="en" aria-pressed="false">English</button>
+        <button type="button" class="period-recap-lang-btn" data-app-share-lang="ml" aria-pressed="false">മലയാളം</button>
       </div>
 
-      <!-- Copy Link Field -->
-      <div class="qr-link-section">
-        <label class="auth-input-label" for="input-qr-share-url">App Installation Link</label>
-        <div class="qr-input-group">
-          <input type="text" id="input-qr-share-url" class="sanctuary-input" readonly value="https://stmarys-hub.github.io/Ephphatha/" />
-          <button type="button" class="ergonomic-btn primary-period" id="btn-copy-share-url" style="white-space: nowrap; padding: 0 0.85rem;">
-            📋 Copy Link
-          </button>
-        </div>
+      <!-- Warm Encouraging Invitation Preview -->
+      <div class="app-invite-preview-box">
+        <pre id="app-share-invite-preview" class="app-invite-preview-text"></pre>
       </div>
 
-      <!-- Action Buttons -->
-      <div class="qr-action-row">
-        <button type="button" class="ergonomic-btn" id="btn-native-share-app" style="flex: 1; justify-content: center; gap: 6px;">
-          <span>📤 Share via Apps</span>
+      <!-- 1-Tap Messaging & Clipboard Actions -->
+      <div class="app-share-messaging-grid">
+        <button type="button" class="verse-share-option-btn whatsapp" id="btn-share-app-whatsapp">
+          <span>💬</span><span class="share-btn-label">WhatsApp</span>
         </button>
-        <button type="button" class="ergonomic-btn primary-period" id="btn-download-qr-image" style="flex: 1; justify-content: center; gap: 6px;">
-          <span>⬇️ Download QR Card</span>
+        <button type="button" class="verse-share-option-btn" id="btn-share-app-sms">
+          <span>✉️</span><span class="share-btn-label">Messages / SMS</span>
+        </button>
+        <button type="button" class="verse-share-option-btn" id="btn-copy-app-invite">
+          <span>📋</span><span class="share-btn-label">Copy Message</span>
+        </button>
+        <button type="button" class="verse-share-option-btn" id="btn-native-share-app">
+          <span>📤</span><span class="share-btn-label">More Apps</span>
+        </button>
+      </div>
+
+      <!-- Collapsible QR Code & Direct Link -->
+      <details class="app-share-qr-details">
+        <summary class="app-share-qr-summary">
+          <span>📷 Show QR Code &amp; Direct Link</span>
+          <span class="summary-chevron" aria-hidden="true">▾</span>
+        </summary>
+        <div class="app-share-qr-body">
+          <div class="qr-code-box">
+            <div id="qr-code-svg-container" class="qr-svg-wrap"></div>
+            <div class="qr-brand-label">
+              <span class="qr-brand-name">Ephphatha</span> • <span class="lang-ml">എഫ്ഫാത്താ</span>
+              <div style="font-size: 0.74rem; color: var(--text-secondary); margin-top: 2px;">
+                Scan with any phone camera to open &amp; install
+              </div>
+            </div>
+          </div>
+
+          <div class="qr-link-section">
+            <label class="auth-input-label" for="input-qr-share-url">Direct App Link</label>
+            <div class="qr-input-group">
+              <input type="text" id="input-qr-share-url" class="sanctuary-input" readonly value="https://stmarys-hub.github.io/Ephphatha/" />
+              <button type="button" class="ergonomic-btn primary-period" id="btn-copy-share-url" style="white-space: nowrap; padding: 0 0.85rem;">
+                📋 Copy Link
+              </button>
+            </div>
+          </div>
+
+          <div class="qr-action-row">
+            <button type="button" class="ergonomic-btn primary-period" id="btn-download-qr-image" style="flex: 1; justify-content: center; gap: 6px;">
+              <span>⬇️ Download QR Card</span>
+            </button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       SMART DEVICE INSTALL GUIDE MODAL (iPhone / iPad Safari & In-App Browsers)
+       ======================================================================== -->
+  <div class="modal-backdrop centered-modal-wrap hidden" id="pwa-install-guide-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-install-guide-title">
+    <div class="pwa-install-guide-card">
+      <div class="verse-share-header">
+        <div>
+          <div class="period-recap-eyebrow" id="pwa-install-guide-eyebrow">📲 Install Ephphatha App</div>
+          <h3 id="pwa-install-guide-title">Add to Your Home Screen</h3>
+          <div id="pwa-install-guide-sub" class="verse-share-ref">Full-screen reading &amp; offline access</div>
+        </div>
+        <button type="button" class="verse-icon-btn" id="btn-close-pwa-install-guide" aria-label="Close Install Guide">✕</button>
+      </div>
+      <div id="pwa-install-guide-body" class="pwa-install-guide-body"></div>
+      <div class="pwa-install-guide-actions">
+        <button type="button" class="ergonomic-btn primary-period hidden" id="btn-install-guide-copy-link" style="flex: 1; justify-content: center;">
+          📋 Copy Link to Open in Safari / Chrome
+        </button>
+        <button type="button" class="ergonomic-btn" id="btn-install-guide-done" style="flex: 1; justify-content: center;">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       HELP, HOW TO USE & PRO TIPS MODAL (?)
+       ======================================================================== -->
+  <div class="modal-backdrop centered-modal-wrap hidden" id="help-guide-modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="help-guide-card">
+      <div class="verse-share-header">
+        <div>
+          <div class="period-recap-eyebrow">❓ Ephphatha Guide</div>
+          <h3 id="help-modal-title">Help, Features &amp; Easy Tips</h3>
+          <div class="verse-share-ref">Designed for easy reading &amp; listening (Ages 10–80+)</div>
+        </div>
+        <button type="button" class="verse-icon-btn" id="btn-close-help-modal" aria-label="Close Help Guide">✕</button>
+      </div>
+
+      <div class="help-tab-bar" role="tablist" aria-label="Help Topics">
+        <button type="button" class="help-tab-btn active" role="tab" aria-selected="true" data-help-tab="about">What Is It</button>
+        <button type="button" class="help-tab-btn" role="tab" aria-selected="false" data-help-tab="howto">How to Use</button>
+        <button type="button" class="help-tab-btn" role="tab" aria-selected="false" data-help-tab="options">Options</button>
+        <button type="button" class="help-tab-btn" role="tab" aria-selected="false" data-help-tab="tips">Easy Tips</button>
+      </div>
+
+      <div class="help-guide-scroll">
+        <!-- Tab 1: What is this app -->
+        <div class="help-tab-panel" data-help-panel="about">
+          <div class="help-welcome-banner">
+            <div class="help-welcome-title">📖 Ephphatha (“Be Opened” — Mark 7:34)</div>
+            <p class="help-welcome-text">
+              A free, peaceful, ad-free <strong>Bible in a Year</strong> companion designed to help kids, families, and seniors read and listen through the complete <strong>73-Book Catholic Bible in 365 days</strong>.
+            </p>
+            <p class="help-welcome-ml lang-ml">
+              ഒരു വർഷം കൊണ്ട് 73 പുസ്തകങ്ങളുള്ള സമ്പൂർണ്ണ ബൈബിൾ മലയാളത്തിലും (POC) ഇംഗ്ലീഷിലും (RSV-2CE) വായിക്കാനും കേൾക്കാനും സഹായിക്കുന്ന സൗജന്യ ആപ്പ്.
+            </p>
+          </div>
+          <div class="help-feature-list">
+            <div class="help-item-card">
+              <span class="help-item-icon">🌍</span>
+              <div>
+                <strong>Bilingual Side-by-Side</strong>
+                <p>Read English (RSV-2CE, BSB, WEB) and Malayalam (POC, MOV) together or in one language.</p>
+              </div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">🎧</span>
+              <div>
+                <strong>Daily Audio Readings</strong>
+                <p>Listen to Malayalam audio readings or Fr. Mike Schmitz’s English Bible in a Year audio.</p>
+              </div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">✈️</span>
+              <div>
+                <strong>Private &amp; Offline Ready</strong>
+                <p>Your notes and bookmarks stay private on your device and work even without internet.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: How to Use -->
+        <div class="help-tab-panel hidden" data-help-panel="howto">
+          <div class="pwa-install-step">
+            <span class="pwa-step-num">1</span>
+            <div>
+              <strong>Open Today’s Reading</strong>
+              <p class="help-step-desc">Tap <strong>Reading</strong> at the bottom (or <em>Open Day Reading</em> on Home). Read the 2–3 daily passages using the tabs at the top of the reader.</p>
+            </div>
+          </div>
+          <div class="pwa-install-step">
+            <span class="pwa-step-num">2</span>
+            <div>
+              <strong>Listen While Walking or Resting</strong>
+              <p class="help-step-desc">Tap the <strong>▶ Play</strong> button in the bottom audio bar. Switch between <strong>ML</strong> (Malayalam) and <strong>EN</strong> (English) anytime, or tap <strong>1x</strong> to adjust speed.</p>
+            </div>
+          </div>
+          <div class="pwa-install-step">
+            <span class="pwa-step-num">3</span>
+            <div>
+              <strong>Mark Day Complete &amp; Unlock Era Cards</strong>
+              <p class="help-step-desc">Tap <strong>☐ Complete</strong> at the top of your reading day. Finishing all days in an Era unlocks a shareable <strong>Era Milestone Card</strong> in <strong>365 Plan</strong>.</p>
+            </div>
+          </div>
+          <div class="pwa-install-step">
+            <span class="pwa-step-num">4</span>
+            <div>
+              <strong>Save Verses &amp; Write Reflections</strong>
+              <p class="help-step-desc">Tap the Bookmark or Note icon on any verse to save it to your <strong>Saved</strong> tab, or write a private daily prayer reflection at the bottom of the Reading page.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: All Options Explained -->
+        <div class="help-tab-panel hidden" data-help-panel="options">
+          <div class="help-feature-list">
+            <div class="help-item-card">
+              <span class="help-item-icon">🏠</span>
+              <div><strong>Home</strong><p>Quick dashboard for today’s reading, audio, progress bar, Share, and Help.</p></div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">📖</span>
+              <div><strong>Reading</strong><p>Your daily 365-day passages, historical context, prayer journal, and audio bar.</p></div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">🔍</span>
+              <div><strong>Bible (73 Books)</strong><p>Instant search &amp; browse any book or chapter in Old &amp; New Testaments.</p></div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">📅</span>
+              <div><strong>365 Plan</strong><p>See all 12 Salvation History Eras, your checked days, and Era Milestone Cards.</p></div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">🤝</span>
+              <div><strong>Fellowship</strong><p>Join or create a private parish/family group with an invite code to share prayers.</p></div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">🔖</span>
+              <div><strong>Saved</strong><p>All your bookmarked verses and personal notes in one place—tap any verse to jump back.</p></div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">⚙️</span>
+              <div><strong>Top Bar (AA • ☀️ • ? • ⚙️)</strong><p>Change text size (<code>AA</code>), switch Light/Dark mode (<code>☀️</code>), open Help (<code>?</code>), or customize translations, fonts &amp; Share (<code>⚙️</code>).</p></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Easy-to-Use Pro Tips -->
+        <div class="help-tab-panel hidden" data-help-panel="tips">
+          <div class="help-feature-list">
+            <div class="help-item-card">
+              <span class="help-item-icon">🔄</span>
+              <div>
+                <strong>Compare Bible Versions on Any Verse</strong>
+                <p>Tap any verse badge (like <em>Genesis 1:1</em>) or gently swipe left/right on a verse to switch between <strong>RSV-2CE ↔ BSB ↔ WEB</strong> and <strong>POC ↔ MOV</strong> without leaving your place.</p>
+              </div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">🔊</span>
+              <div>
+                <strong>Tap the Speaker Icon on Any Verse</strong>
+                <p>Hear a single verse read aloud in English or Malayalam—helpful for kids learning and seniors resting their eyes.</p>
+              </div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">🌙</span>
+              <div>
+                <strong>Nighttime Sleep Timer</strong>
+                <p>Tap the moon icon on the right end of the audio player to stop audio automatically after 15m, 30m, or the end of the day’s episode.</p>
+              </div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">🔤</span>
+              <div>
+                <strong>Make Text Bigger &amp; Bolder</strong>
+                <p>Tap <strong>AA</strong> in the top bar for larger text, and open <strong>⚙️ Settings → Text Contrast</strong> to pick <strong>Strong</strong> or <strong>Bold</strong> plus your favorite English &amp; Malayalam font.</p>
+              </div>
+            </div>
+            <div class="help-item-card">
+              <span class="help-item-icon">📲</span>
+              <div>
+                <strong>Install for 1-Tap Full-Screen Access</strong>
+                <p>Install Ephphatha to your phone’s Home Screen so it opens like a native app without browser bars.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="help-modal-footer">
+        <button type="button" class="ergonomic-btn primary-period" id="btn-help-share-app" style="flex: 1; justify-content: center;">
+          📤 Share App
+        </button>
+        <button type="button" class="ergonomic-btn" id="btn-help-install-app" style="flex: 1; justify-content: center;">
+          📲 Install App
         </button>
       </div>
     </div>
@@ -1594,7 +1910,7 @@
 
 
   <script type="module">
-    const APP_VERSION = '3.5.35';
+    const APP_VERSION = '3.5.39';
     const RECOVER_KEY = 'ephphatha_sw_recover_' + APP_VERSION;
 
     async function recoverStaleMobileCacheOnce() {

@@ -181,12 +181,14 @@ function setAltChapterCacheEntry(cacheKey, entry) {
 }
 
 export function getDefaultLanguageVersions(preferredVersion = '', bookId = 1) {
-  const pref = preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : '') || 'POC';
-  let en = 'BSB';
-  if (Number(bookId) > 66 || pref === 'RSV2CE') {
-    en = 'RSV2CE';
-  } else if (pref === 'WEB') {
-    en = 'WEB';
+  const pref = preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : '') || 'RSV2CE';
+  let en = 'RSV2CE';
+  if (Number(bookId) <= 66) {
+    if (pref === 'BSB') {
+      en = 'BSB';
+    } else if (pref === 'WEB') {
+      en = 'WEB';
+    }
   }
   return { en, ml: 'POC' };
 }
@@ -383,57 +385,111 @@ function findBookInfo(bookNameRaw) {
  * into an ordered list of chapter/verse segments so every chapter and verse is fetched in sequence.
  */
 export function parsePassageSegments(passageRef) {
-  const parts = String(passageRef || 'Genesis 1').split(/\s*&\s*/);
+  const rawParts = String(passageRef || 'Genesis 1').split(/\s*&\s*/);
   const segments = [];
 
-  for (const part of parts) {
-    const trimmed = part.trim();
-    // Match Book Name + Chapter/Verse spec: e.g. "1 Samuel 16–17", "Genesis 1-2", "Psalm 105:1–15", "Mark 7:31-37"
-    const m = trimmed.match(/^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+)(?:[:.](\d+))?(?:\s*[-–—]\s*(\d+)(?:[:.](\d+))?)?$/);
-    if (!m) continue;
+  for (const rawPart of rawParts) {
+    // Support comma-separated chapters or books: e.g. "Esther 3, 13", "Esther 15, 6-7", "2 John, 3 John"
+    const subParts = rawPart.split(/\s*,\s*/).map(s => s.trim()).filter(Boolean);
+    let inheritedBook = null;
 
-    const bookInfo = findBookInfo(m[1]);
-    const chStart = Number(m[2]);
-    const vStart = m[3] ? Number(m[3]) : null;
-    const secondNum = m[4] ? Number(m[4]) : null;
-    const secondVerse = m[5] ? Number(m[5]) : null;
+    for (const part of subParts) {
+      let bookInfo = null;
+      let spec = '';
 
-    if (vStart !== null) {
-      // Verse range within chapter (e.g. "Psalm 105:1–15" or "Mark 7:31–37")
-      segments.push({
-        bookId: bookInfo.id,
-        pocId: bookInfo.pocId,
-        bookEn: bookInfo.en === 'Psalms' ? 'Psalm' : bookInfo.en,
-        bookMl: bookInfo.ml,
-        chapter: chStart,
-        vStart,
-        vEnd: secondVerse || secondNum || vStart
-      });
-    } else if (secondNum !== null && secondNum >= chStart) {
-      // Multi-chapter range (e.g. "Genesis 1–2" or "Exodus 1–3")
-      const maxCh = Math.min(secondNum, chStart + 5);
-      for (let ch = chStart; ch <= maxCh; ch++) {
+      // 1. Standard: Book Name + Chapter/Verse spec (e.g. "Genesis 1-2", "Proverbs 1:1-7", "Luke 20-22:38", "Luke 22:39-24")
+      const fullMatch = part.match(/^([1-3]?\s*[A-Za-z][A-Za-z\s]*?)\s+(\d+(?:\s*[:.]\s*\d+)?(?:\s*[-–—]\s*\d+(?:\s*[:.]\s*\d+)?)?)$/);
+      if (fullMatch) {
+        bookInfo = findBookInfo(fullMatch[1]);
+        inheritedBook = bookInfo;
+        spec = fullMatch[2].replace(/\s*([:.])\s*/g, '$1').trim();
+      } else if (/^\d+(?:\s*[:.]\s*\d+)?(?:\s*[-–—]\s*\d+(?:\s*[:.]\s*\d+)?)?$/.test(part) && inheritedBook) {
+        // 2. Comma continuation with inherited book: e.g. "13" or "6-7" after "Esther 15"
+        bookInfo = inheritedBook;
+        spec = part.replace(/\s*([:.])\s*/g, '$1').trim();
+      } else if (/^[1-3]?\s*[A-Za-z][A-Za-z\s]*$/.test(part)) {
+        // 3. Standalone single-chapter book without chapter number: e.g. "Jude", "Philemon", "Obadiah", "2 John", "3 John"
+        bookInfo = findBookInfo(part);
+        inheritedBook = bookInfo;
+        spec = '1';
+      } else {
+        continue;
+      }
+
+      const sm = spec.match(/^(\d+)(?:[:.](\d+))?(?:\s*[-–—]\s*(\d+)(?:[:.](\d+))?)?$/);
+      if (!sm || !bookInfo) continue;
+
+      const chStart = Number(sm[1]);
+      const vStart = sm[2] ? Number(sm[2]) : null;
+      const secondNum = sm[3] ? Number(sm[3]) : null;
+      const secondVerse = sm[4] ? Number(sm[4]) : null;
+      const bookEnLabel = bookInfo.en === 'Psalms' ? 'Psalm' : bookInfo.en;
+
+      if (vStart !== null && secondVerse !== null && secondNum !== null && secondNum > chStart) {
+        // Cross-chapter verse range: e.g. "Luke 22:39-24:12"
+        const maxCh = Math.min(secondNum, chStart + 5);
+        for (let ch = chStart; ch <= maxCh; ch++) {
+          segments.push({
+            bookId: bookInfo.id,
+            pocId: bookInfo.pocId,
+            bookEn: bookEnLabel,
+            bookMl: bookInfo.ml,
+            chapter: ch,
+            vStart: ch === chStart ? vStart : null,
+            vEnd: ch === maxCh ? secondVerse : null
+          });
+        }
+      } else if (vStart !== null && secondNum !== null && secondVerse === null && secondNum > chStart && secondNum < vStart) {
+        // Cross-chapter start-verse to end-chapter: e.g. "Luke 22:39-24"
+        const maxCh = Math.min(secondNum, chStart + 5);
+        for (let ch = chStart; ch <= maxCh; ch++) {
+          segments.push({
+            bookId: bookInfo.id,
+            pocId: bookInfo.pocId,
+            bookEn: bookEnLabel,
+            bookMl: bookInfo.ml,
+            chapter: ch,
+            vStart: ch === chStart ? vStart : null,
+            vEnd: null
+          });
+        }
+      } else if (vStart !== null) {
+        // Single-chapter verse range: e.g. "Proverbs 1:1-7", "Psalm 119:1-88", "Mark 7:31-37"
         segments.push({
           bookId: bookInfo.id,
           pocId: bookInfo.pocId,
-          bookEn: bookInfo.en === 'Psalms' ? 'Psalm' : bookInfo.en,
+          bookEn: bookEnLabel,
           bookMl: bookInfo.ml,
-          chapter: ch,
+          chapter: chStart,
+          vStart,
+          vEnd: secondVerse || secondNum || vStart
+        });
+      } else if (secondNum !== null && secondNum >= chStart) {
+        // Multi-chapter range, optionally ending at a specific verse: e.g. "Genesis 1-2", "Luke 20-22:38"
+        const maxCh = Math.min(secondNum, chStart + 5);
+        for (let ch = chStart; ch <= maxCh; ch++) {
+          segments.push({
+            bookId: bookInfo.id,
+            pocId: bookInfo.pocId,
+            bookEn: bookEnLabel,
+            bookMl: bookInfo.ml,
+            chapter: ch,
+            vStart: null,
+            vEnd: (ch === maxCh && secondVerse !== null) ? secondVerse : null
+          });
+        }
+      } else {
+        // Single full chapter: e.g. "Psalm 19", "Esther 13"
+        segments.push({
+          bookId: bookInfo.id,
+          pocId: bookInfo.pocId,
+          bookEn: bookEnLabel,
+          bookMl: bookInfo.ml,
+          chapter: chStart,
           vStart: null,
           vEnd: null
         });
       }
-    } else {
-      // Single full chapter (e.g. "Psalm 104" or "Genesis 11")
-      segments.push({
-        bookId: bookInfo.id,
-        pocId: bookInfo.pocId,
-        bookEn: bookInfo.en === 'Psalms' ? 'Psalm' : bookInfo.en,
-        bookMl: bookInfo.ml,
-        chapter: chStart,
-        vStart: null,
-        vEnd: null
-      });
     }
   }
 
@@ -528,16 +584,13 @@ async function fetchFullSequentialFromMultilingualGateway(passageRef, passageRef
   const segments = parsePassageSegments(passageRef);
   const allVerses = [];
   let cueIndex = 0;
-  const userVersion = preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : '') || 'POC';
+  const userVersion = preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : '') || 'RSV2CE';
   const showLatin = typeof localStorage !== 'undefined' && localStorage.getItem('ephphatha_show_latin') === 'true';
   const vaultMatch = fallbackVaultMemory?.passages?.[passageRef];
 
   let primaryEnTrans = '';
   for (const seg of segments) {
-    let enTrans = 'BSB';
-    if (userVersion === 'RSV2CE' || seg.bookId > 66) enTrans = 'RSV2CE';
-    else if (userVersion === 'WEB') enTrans = 'WEB';
-    else enTrans = seg.bookId > 66 ? 'RSV2CE' : 'BSB';
+    const enTrans = getDefaultLanguageVersions(userVersion, seg.bookId).en;
     if (!primaryEnTrans) primaryEnTrans = enTrans;
 
     const reqPromises = [
@@ -559,6 +612,28 @@ async function fetchFullSequentialFromMultilingualGateway(passageRef, passageRef
     const laArr = laRes && laRes.ok ? await laRes.json() : [];
 
     if (!Array.isArray(enArr) || enArr.length === 0) {
+      if (pocVerses && pocVerses.length > 0) {
+        // Graceful Catholic Deuterocanonical fallback (e.g., Additions to Esther Ch. 11–16)
+        pocVerses.forEach((rawTxt, idx) => {
+          const vNum = idx + 1;
+          if (seg.vStart !== null && vNum < seg.vStart) return;
+          if (seg.vEnd !== null && vNum > seg.vEnd) return;
+          const refEnLabel = `${seg.bookEn} ${seg.chapter}:${vNum}`;
+          const refMlLabel = `${seg.bookMl} ${seg.chapter}:${vNum}`;
+          allVerses.push({
+            chapter: seg.chapter,
+            verse: vNum,
+            ref_en: refEnLabel,
+            ref_ml: refMlLabel,
+            en: `[${refEnLabel} — Catholic Deuterocanonical Addition (Malayalam POC)]`,
+            ml: cleanVerseHtml(rawTxt),
+            la: '',
+            audio_cue_sec: cueIndex * 12
+          });
+          cueIndex++;
+        });
+        continue;
+      }
       throw new Error(`Empty chapter payload for ${seg.bookEn} ${seg.chapter}`);
     }
 
@@ -631,7 +706,7 @@ async function fetchFullSequentialFromMultilingualGateway(passageRef, passageRef
   return {
     reference_en: passageRef,
     reference_ml: passageRefMl || passageRef,
-    translation_en: primaryEnTrans || 'BSB',
+    translation_en: primaryEnTrans || 'RSV2CE',
     translation_ml: 'POC',
     verses: allVerses
   };
@@ -699,7 +774,7 @@ async function fetchFullSequentialFromSecondaryMirror(passageRef, passageRefMl, 
  */
 export async function fetchPassageWithFailover(passageRef, passageRefMl = '', options = {}) {
   const tStart = performance.now();
-  const preferredVersion = options.preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : 'POC');
+  const preferredVersion = options.preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : 'RSV2CE') || 'RSV2CE';
 
   // Check rate limiter first
   const rateCheck = checkRateLimit(`fetch_scripture:${passageRef}`);

@@ -11,7 +11,7 @@ import {
   initScriptureVault,
   onFailoverEvent,
   resolveVerseLocation
-} from '../adapters/bibleFailoverGateway.js?v=3.5.35';
+} from '../adapters/bibleFailoverGateway.js?v=3.5.37';
 import {
   createNewCohortInstance,
   fetchCohortByInviteCode,
@@ -44,7 +44,7 @@ import {
   initBackgroundSyncLifecycle,
   onSyncStatusChange
 } from '../adapters/syncWorkerClient.js';
-import { buildFull365Curriculum, calculateGraceStreak, getPeriodTokens } from '../domain/periods.js';
+import { buildFull365Curriculum, calculateGraceStreak, getPeriodTokens } from '../domain/periods.js?v=3.5.37';
 import {
   getGoogleSheetsSyncUrl,
   getCustomGoogleSheetsSyncUrl,
@@ -80,9 +80,15 @@ import {
   returnToCatalog,
   openCanonicalChapter,
   applyLanguageModeToReader
-} from './canonicalBibleController.js?v=3.5.35';
+} from './canonicalBibleController.js?v=3.5.36';
 import { getCanonicalBookByName, getCanonicalBookByPocId } from '../domain/canonicalBible.js';
-import { initQrShareModal, openQrShareModal } from './qrShareModal.js';
+import {
+  copyTextWithFallback,
+  detectInstallPlatform,
+  getAppInstallUrl,
+  initQrShareModal,
+  openQrShareModal
+} from './qrShareModal.js?v=3.5.38';
 import {
   buildPeriodRecapShareText,
   downloadPeriodRecapCard,
@@ -97,7 +103,7 @@ import {
   formatVerseRefBadge,
   getActiveVerseTexts,
   schedulePassageVersionPrefetch
-} from './verseVersionSwitcher.js?v=3.5.35';
+} from './verseVersionSwitcher.js?v=3.5.36';
 
 const appState = {
   theme: localStorage.getItem('ephphatha_theme') || 'dark', // Default to Soft Matte Slate-Charcoal (#181B20)
@@ -108,7 +114,7 @@ const appState = {
   activeReadingSlot: 'narrative', // 'narrative' | 'supplemental' | 'psalm_wisdom'
   langMode: localStorage.getItem('ephphatha_lang_mode') || 'bilingual', // 'bilingual' | 'en' | 'ml'
   showLatinVulgate: localStorage.getItem('ephphatha_show_latin') === 'true', // Default to false
-  preferredBibleVersion: localStorage.getItem('ephphatha_preferred_bible_version') || 'POC',
+  preferredBibleVersion: localStorage.getItem('ephphatha_preferred_bible_version') || 'RSV2CE',
   verseWeight: localStorage.getItem('ephphatha_verse_weight') || 'strong',
   englishFont: localStorage.getItem('ephphatha_english_font') || 'crimson',
   malayalamFont: localStorage.getItem('ephphatha_ml_font') || 'manjari',
@@ -435,16 +441,41 @@ function applyPeriodColorTokens(period) {
 }
 
 export function applyTypographyAndLanguagePreferences() {
-  document.documentElement.setAttribute('data-verse-weight', appState.verseWeight || 'strong');
-  document.documentElement.setAttribute('data-english-font', appState.englishFont || 'crimson');
-  document.documentElement.setAttribute('data-malayalam-font', appState.malayalamFont || 'manjari');
+  const activeVer = appState.preferredBibleVersion || 'RSV2CE';
+  const activeLang = appState.langMode || 'bilingual';
+  const activeWeight = appState.verseWeight || 'strong';
+  const activeEnFont = appState.englishFont || 'crimson';
+  const activeMlFont = appState.malayalamFont || 'manjari';
+
+  document.documentElement.setAttribute('data-verse-weight', activeWeight);
+  document.documentElement.setAttribute('data-english-font', activeEnFont);
+  document.documentElement.setAttribute('data-malayalam-font', activeMlFont);
+
+  document.querySelectorAll('[data-bible-version]').forEach(btn => {
+    const isMatch = btn.getAttribute('data-bible-version') === activeVer;
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('aria-checked', String(isMatch));
+  });
+  document.querySelectorAll('[data-reading-mode]').forEach(btn => {
+    const isMatch = btn.getAttribute('data-reading-mode') === activeLang;
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('aria-checked', String(isMatch));
+  });
+  document.querySelectorAll('[data-lang-mode]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-lang-mode') === activeLang);
+  });
+  document.querySelectorAll('button[data-verse-weight]').forEach(btn => {
+    const isMatch = btn.getAttribute('data-verse-weight') === activeWeight;
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('aria-checked', String(isMatch));
+  });
   document.querySelectorAll('[data-en-font]').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-en-font') === (appState.englishFont || 'crimson'));
+    btn.classList.toggle('active', btn.getAttribute('data-en-font') === activeEnFont);
   });
   document.querySelectorAll('[data-ml-font]').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-ml-font') === (appState.malayalamFont || 'manjari'));
+    btn.classList.toggle('active', btn.getAttribute('data-ml-font') === activeMlFont);
   });
-  document.body.setAttribute('data-lang-pref', appState.langMode || 'bilingual');
+  document.body.setAttribute('data-lang-pref', activeLang);
   document.body.classList.toggle('show-latin-vulgata', Boolean(appState.showLatinVulgate));
 }
 
@@ -544,6 +575,11 @@ export async function selectDay(dayNum, options = {}) {
   renderPeriodsRibbon();
   const selectEl = document.getElementById('day-select-dropdown');
   if (selectEl) selectEl.value = String(clamped);
+
+  // Ensure active reading slot exists on this day (66 PDF days have 2 readings without a Second Reading)
+  if (!daySchedule.readings?.[appState.activeReadingSlot]) {
+    appState.activeReadingSlot = 'narrative';
+  }
 
   // 3. Render Day Hero & Historical Context
   renderDayHeroCard(daySchedule);
@@ -729,11 +765,18 @@ function renderDayHeroCard(daySchedule) {
  */
 function getDayReadingSlots(daySchedule) {
   const r = daySchedule?.readings || {};
-  return [
-    { key: 'narrative', label: '1. Narrative', ref: r.narrative || '', refMl: r.narrative_ml || '' },
-    { key: 'supplemental', label: '2. Supplemental', ref: r.supplemental || '', refMl: r.supplemental_ml || '' },
-    { key: 'psalm_wisdom', label: '3. Psalm', ref: r.psalm_wisdom || '', refMl: r.psalm_wisdom_ml || '' }
-  ];
+  const raw = [
+    { key: 'narrative', baseLabel: 'First Reading', ref: r.narrative || '', refMl: r.narrative_ml || '' },
+    { key: 'supplemental', baseLabel: 'Second Reading', ref: r.supplemental || '', refMl: r.supplemental_ml || '' },
+    { key: 'psalm_wisdom', baseLabel: 'Psalm / Proverbs', ref: r.psalm_wisdom || '', refMl: r.psalm_wisdom_ml || '' }
+  ].filter(s => Boolean(s.ref));
+
+  return raw.map((s, idx) => ({
+    key: s.key,
+    label: `${idx + 1}. ${s.baseLabel}`,
+    ref: s.ref,
+    refMl: s.refMl
+  }));
 }
 
 /**
@@ -897,12 +940,10 @@ async function loadActiveReadingSlot(daySchedule) {
   // 1. Instant Cache Render: Check IndexedDB synchronously/instantly (<1ms)
   // This completely eliminates any app freeze or lag during rapid day switching!
   const cached = getRecordSync('scripture_cache', refEn);
-  const expectedEnVer = (appState.preferredBibleVersion === 'RSV2CE' || appState.preferredBibleVersion === 'WEB')
+  const expectedEnVer = (appState.preferredBibleVersion === 'BSB' || appState.preferredBibleVersion === 'WEB')
     ? appState.preferredBibleVersion
-    : 'BSB';
-  const cacheMatchesVersion = !cached?.translation_en
-    ? expectedEnVer === 'BSB'
-    : cached.translation_en === expectedEnVer;
+    : 'RSV2CE';
+  const cacheMatchesVersion = cached?.translation_en === expectedEnVer;
   const isCachedClean = cached?.verses?.length &&
     !cached.verses.some(v => !v.ml || v.ml.trim() === '?' || v.ml.trim() === '-');
   if (cached && isCachedClean && (cacheMatchesVersion || (typeof navigator !== 'undefined' && navigator.onLine === false))) {
@@ -2579,25 +2620,28 @@ function bindGlobalControls() {
     if (period) openPeriodRecapModal(period);
   });
 
-  let deferredInstallPrompt = null;
+  let deferredInstallPrompt = (typeof window !== 'undefined' && window.__ephphathaInstallPrompt) || null;
   const directBanner = document.getElementById('direct-install-banner');
   const bannerInstallBtn = document.getElementById('btn-direct-install-banner');
   const drawerInstallBtn = document.getElementById('btn-drawer-install-pwa');
   const installHint = document.getElementById('pwa-install-hint');
+  const platform = detectInstallPlatform();
+  const isStandalone = platform.isStandalone;
 
-  const isStandalone = typeof window !== 'undefined' && (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.navigator.standalone === true
-  );
-
-  if (isStandalone) {
+  const markInstalledUi = () => {
+    deferredInstallPrompt = null;
+    if (typeof window !== 'undefined') window.__ephphathaInstallPrompt = null;
     if (directBanner) directBanner.style.display = 'none';
     if (drawerInstallBtn) {
       drawerInstallBtn.textContent = '✅ App Installed (Standalone Mode)';
       drawerInstallBtn.disabled = true;
       drawerInstallBtn.classList.add('subtle');
     }
-    if (installHint) installHint.textContent = 'Ephphatha is running as an installed application.';
+    if (installHint) installHint.textContent = 'Ephphatha is installed on your device.';
+  };
+
+  if (isStandalone) {
+    markInstalledUi();
   } else if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ephphatha_install_banner_dismissed') === 'true') {
     if (directBanner) directBanner.style.display = 'none';
   }
@@ -2610,54 +2654,187 @@ function bindGlobalControls() {
     }
   });
 
-  // Open QR Share Modal triggers (from banner and drawer)
+  // Open Share App & QR Modal triggers (from banner, home, settings quick bar, and drawer)
+  const hideSettingsDrawer = () => document.getElementById('settings-drawer-backdrop')?.classList.add('hidden');
   document.getElementById('btn-open-qr-banner')?.addEventListener('click', () => openQrShareModal());
-  document.getElementById('btn-drawer-open-qr')?.addEventListener('click', () => openQrShareModal());
+  document.getElementById('btn-home-share-app')?.addEventListener('click', () => openQrShareModal());
+  document.getElementById('btn-drawer-open-qr')?.addEventListener('click', () => {
+    hideSettingsDrawer();
+    openQrShareModal();
+  });
+  document.getElementById('btn-drawer-quick-share')?.addEventListener('click', () => {
+    hideSettingsDrawer();
+    openQrShareModal();
+  });
+
+  // Help, How to Use & Easy Tips Modal (?)
+  const helpModal = document.getElementById('help-guide-modal');
+  const setHelpTab = (tabName = 'about') => {
+    document.querySelectorAll('[data-help-tab]').forEach((btn) => {
+      const active = btn.getAttribute('data-help-tab') === tabName;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('[data-help-panel]').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.getAttribute('data-help-panel') !== tabName);
+    });
+  };
+  const openHelpModal = (initialTab = 'about') => {
+    if (!helpModal) return;
+    setHelpTab(initialTab);
+    const helpInstallBtn = document.getElementById('btn-help-install-app');
+    if (helpInstallBtn) helpInstallBtn.classList.toggle('hidden', isStandalone);
+    helpModal.classList.remove('hidden');
+  };
+  const closeHelpModal = () => helpModal?.classList.add('hidden');
+
+  document.getElementById('btn-open-help-modal')?.addEventListener('click', () => openHelpModal('about'));
+  document.getElementById('btn-home-open-help')?.addEventListener('click', () => openHelpModal('howto'));
+  document.getElementById('btn-drawer-quick-help')?.addEventListener('click', () => {
+    hideSettingsDrawer();
+    openHelpModal('about');
+  });
+  document.getElementById('btn-close-help-modal')?.addEventListener('click', closeHelpModal);
+  helpModal?.addEventListener('click', (e) => {
+    if (e.target === helpModal) closeHelpModal();
+  });
+  document.querySelectorAll('[data-help-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setHelpTab(btn.getAttribute('data-help-tab') || 'about'));
+  });
+  document.getElementById('btn-help-share-app')?.addEventListener('click', () => {
+    closeHelpModal();
+    openQrShareModal();
+  });
+  document.getElementById('btn-help-install-app')?.addEventListener('click', () => {
+    closeHelpModal();
+    triggerDirectAppInstall();
+  });
+
+  // Hide top Settings Quick Install pill if already running as installed standalone app
+  const quickInstallBtn = document.getElementById('btn-drawer-quick-install');
+  if (quickInstallBtn && isStandalone) {
+    quickInstallBtn.classList.add('hidden');
+  }
+  quickInstallBtn?.addEventListener('click', () => {
+    hideSettingsDrawer();
+    triggerDirectAppInstall();
+  });
+
+  // Smart Install Guide Modal (used only when OS/browser restricts 1-tap programmatic install, e.g. iOS Safari or in-app WebView)
+  const guideModal = document.getElementById('pwa-install-guide-modal');
+  const closeGuideModal = () => guideModal?.classList.add('hidden');
+  document.getElementById('btn-close-pwa-install-guide')?.addEventListener('click', closeGuideModal);
+  document.getElementById('btn-install-guide-done')?.addEventListener('click', closeGuideModal);
+  guideModal?.addEventListener('click', (e) => {
+    if (e.target === guideModal) closeGuideModal();
+  });
+  const guideCopyBtn = document.getElementById('btn-install-guide-copy-link');
+  guideCopyBtn?.addEventListener('click', async () => {
+    const ok = await copyTextWithFallback(getAppInstallUrl());
+    if (ok) {
+      guideCopyBtn.textContent = '✅ Link Copied — Paste in Safari / Chrome';
+      setTimeout(() => {
+        guideCopyBtn.textContent = '📋 Copy Link to Open in Safari / Chrome';
+      }, 2400);
+    }
+  });
+
+  function openPwaInstallGuideModal() {
+    if (!guideModal) return;
+    const p = detectInstallPlatform();
+    const eyebrowEl = document.getElementById('pwa-install-guide-eyebrow');
+    const titleEl = document.getElementById('pwa-install-guide-title');
+    const subEl = document.getElementById('pwa-install-guide-sub');
+    const bodyEl = document.getElementById('pwa-install-guide-body');
+
+    if (p.isInAppBrowser) {
+      if (eyebrowEl) eyebrowEl.textContent = '📲 Open in Your Browser First';
+      if (titleEl) titleEl.textContent = p.isIos ? 'Open in Safari to Install' : 'Open in Chrome to Install';
+      if (subEl) subEl.textContent = 'In-app browsers (WhatsApp / Facebook / Instagram) block direct app installs';
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="pwa-install-step"><span class="pwa-step-num">1</span><span>Tap the <strong>⋯ / ⋮</strong> menu in the corner and choose <strong>${p.isIos ? 'Open in Safari' : 'Open in Chrome'}</strong> (or copy the link below).</span></div>
+          <div class="pwa-install-step"><span class="pwa-step-num">2</span><span>Once open in ${p.isIos ? 'Safari' : 'Chrome'}, tap <strong>📲 Install App</strong> for instant home-screen setup.</span></div>
+        `;
+      }
+      guideCopyBtn?.classList.remove('hidden');
+    } else if (p.isIos) {
+      const deviceLabel = p.isIpad ? 'iPad' : 'iPhone';
+      if (eyebrowEl) eyebrowEl.textContent = `🍎 Apple ${deviceLabel} Quick Install`;
+      if (titleEl) titleEl.textContent = `Add Ephphatha to Your ${deviceLabel}`;
+      if (subEl) subEl.textContent = 'Apple requires confirming home-screen apps in Safari (2 quick taps)';
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="pwa-install-step"><span class="pwa-step-num">1</span><span>Tap Safari’s <strong>Share</strong> icon <strong>(⬆️)</strong> ${p.isIpad ? 'in the top bar' : 'at the bottom of your screen'}.</span></div>
+          <div class="pwa-install-step"><span class="pwa-step-num">2</span><span>Scroll slightly and tap <strong>Add to Home Screen (➕)</strong>, then tap <strong>Add</strong>.</span></div>
+        `;
+      }
+      guideCopyBtn?.classList.add('hidden');
+    } else {
+      if (eyebrowEl) eyebrowEl.textContent = '📲 Install Ephphatha App';
+      if (titleEl) titleEl.textContent = p.isAndroid ? 'Install on Android' : 'Install on This Device';
+      if (subEl) subEl.textContent = '1-tap home screen launch & offline reading';
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="pwa-install-step"><span class="pwa-step-num">1</span><span>Tap the browser menu <strong>(⋮)</strong> or the <strong>Install icon</strong> in the address bar.</span></div>
+          <div class="pwa-install-step"><span class="pwa-step-num">2</span><span>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong> to install Ephphatha directly.</span></div>
+        `;
+      }
+      guideCopyBtn?.classList.add('hidden');
+    }
+
+    guideModal.classList.remove('hidden');
+  }
 
   // Direct 1-Tap App Install Trigger Function
   async function triggerDirectAppInstall() {
-    if (deferredInstallPrompt) {
-      deferredInstallPrompt.prompt();
-      const choiceResult = await deferredInstallPrompt.userChoice.catch(() => null);
-      if (choiceResult && choiceResult.outcome === 'accepted') {
-        deferredInstallPrompt = null;
-        if (directBanner) directBanner.style.display = 'none';
-      }
-    } else {
-      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-      if (isIos) {
-        alert('To install on iPhone / iPad:\n1. Tap the Share button at the bottom of Safari (⎋).\n2. Scroll down and tap "Add to Home Screen" ➕.');
-      } else {
-        alert('To install directly on this device:\nOpen the browser menu (⋮) in Chrome or Edge and tap "Install page as app..." or "Install Ephphatha".\n\nYou can also scan the QR code to install on any mobile device!');
+    const activePrompt = deferredInstallPrompt || (typeof window !== 'undefined' ? window.__ephphathaInstallPrompt : null);
+    if (activePrompt) {
+      try {
+        await activePrompt.prompt();
+        const choiceResult = await activePrompt.userChoice.catch(() => null);
+        if (choiceResult && choiceResult.outcome === 'accepted') {
+          markInstalledUi();
+          showCloudSyncToast('✅ Installing Ephphatha App...');
+        }
+        return;
+      } catch (_) {
+        // Fall through to clean visual guide if prompt was already consumed
       }
     }
+    openPwaInstallGuideModal();
   }
 
   bannerInstallBtn?.addEventListener('click', triggerDirectAppInstall);
   drawerInstallBtn?.addEventListener('click', triggerDirectAppInstall);
 
-  window.addEventListener('beforeinstallprompt', (e) => {
-    deferredInstallPrompt = e;
+  const onInstallPromptReady = () => {
+    deferredInstallPrompt = (typeof window !== 'undefined' && window.__ephphathaInstallPrompt) || deferredInstallPrompt;
     if (drawerInstallBtn && !isStandalone) {
       drawerInstallBtn.textContent = '📲 Install Ephphatha App';
     }
     if (directBanner && !isStandalone && sessionStorage.getItem('ephphatha_install_banner_dismissed') !== 'true') {
       directBanner.style.display = 'flex';
     }
+  };
+
+  window.addEventListener('ephphatha:install-ready', onInstallPromptReady);
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (typeof window !== 'undefined') window.__ephphathaInstallPrompt = e;
+    onInstallPromptReady();
   });
 
-  window.addEventListener('appinstalled', () => {
-    deferredInstallPrompt = null;
-    if (directBanner) directBanner.style.display = 'none';
-    if (drawerInstallBtn) {
-      drawerInstallBtn.textContent = '✅ App Installed!';
-      drawerInstallBtn.disabled = true;
-    }
+  const onAppInstalled = () => {
+    markInstalledUi();
     if (installHint) {
       installHint.textContent = 'Ephphatha was successfully installed on your device!';
     }
     pushTelemetryLog('PWA_INSTALLED', 'Ephphatha PWA successfully installed to device home screen');
-  });
+  };
+  window.addEventListener('ephphatha:app-installed', onAppInstalled);
+  window.addEventListener('appinstalled', onAppInstalled);
 
   // 1-Tap Senior-First Font Scaler (AA)
   document.getElementById('btn-font-scaler')?.addEventListener('click', () => {
@@ -2809,11 +2986,10 @@ function bindGlobalControls() {
     btn.addEventListener('click', () => {
       appState.langMode = btn.getAttribute('data-lang-mode') || 'bilingual';
       localStorage.setItem('ephphatha_lang_mode', appState.langMode);
-      document.querySelectorAll('[data-lang-mode]').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-lang-mode') === appState.langMode);
-      });
+      applyTypographyAndLanguagePreferences();
       renderScriptureVerses(appState.currentPassageData);
       renderVaultView();
+      applyLanguageModeToReader();
     });
   });
 
@@ -3118,14 +3294,14 @@ function bindGlobalControls() {
     });
   });
 
-  // Drawer Settings: 1. Primary Bible Translation (Persisted to Profile & Cloud)
-  const selBibleVer = document.getElementById('select-primary-bible-version');
-  if (selBibleVer) {
-    selBibleVer.value = appState.preferredBibleVersion;
-    selBibleVer.addEventListener('change', async (e) => {
-      const ver = e.target.value;
+  // Drawer Settings: 1. Primary Bible Translation Tiles (Persisted to Profile & Cloud)
+  document.querySelectorAll('[data-bible-version]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const ver = btn.getAttribute('data-bible-version') || 'RSV2CE';
+      if (appState.preferredBibleVersion === ver) return;
       appState.preferredBibleVersion = ver;
       localStorage.setItem('ephphatha_preferred_bible_version', ver);
+      applyTypographyAndLanguagePreferences();
       if (appState.userProfile) {
         appState.userProfile.preferredBibleVersion = ver;
         localStorage.setItem('ephphatha_biometric_profile_v3', JSON.stringify(appState.userProfile));
@@ -3138,14 +3314,12 @@ function bindGlobalControls() {
         openCanonicalChapter(canonicalState.selectedPocId, canonicalState.selectedChapter).catch(() => {});
       }
     });
-  }
+  });
 
-  // Drawer Settings: 2. Default Scripture Display Languages
-  const selReadingLang = document.getElementById('select-reading-languages');
-  if (selReadingLang) {
-    selReadingLang.value = appState.langMode;
-    selReadingLang.addEventListener('change', (e) => {
-      const mode = e.target.value;
+  // Drawer Settings: 2. Default Scripture Reading Mode Tiles
+  document.querySelectorAll('[data-reading-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.getAttribute('data-reading-mode') || 'bilingual';
       appState.langMode = mode;
       localStorage.setItem('ephphatha_lang_mode', mode);
       applyTypographyAndLanguagePreferences();
@@ -3156,9 +3330,10 @@ function bindGlobalControls() {
         syncUserDataToGoogleSheet(appState.userProfile, localMap).catch(() => {});
       }
       renderScriptureVerses(appState.currentPassageData);
+      renderVaultView();
       applyLanguageModeToReader();
     });
-  }
+  });
 
   // Drawer Settings: 3. Show Latin Nova Vulgata (Default: OFF)
   const chkLatin = document.getElementById('chk-show-latin-vulgate');
@@ -3180,12 +3355,10 @@ function bindGlobalControls() {
     });
   }
 
-  // Drawer Settings: 4. Scripture Typography Weight
-  const selWeight = document.getElementById('select-verse-weight');
-  if (selWeight) {
-    selWeight.value = appState.verseWeight || 'strong';
-    selWeight.addEventListener('change', (e) => {
-      const weight = e.target.value;
+  // Drawer Settings: 4. Scripture Text Contrast / Weight Tiles
+  document.querySelectorAll('button[data-verse-weight]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const weight = btn.getAttribute('data-verse-weight') || 'strong';
       appState.verseWeight = weight;
       localStorage.setItem('ephphatha_verse_weight', weight);
       applyTypographyAndLanguagePreferences();
@@ -3196,7 +3369,7 @@ function bindGlobalControls() {
         syncUserDataToGoogleSheet(appState.userProfile, localMap).catch(() => {});
       }
     });
-  }
+  });
 
   // Drawer Settings: English & Malayalam Scripture Reading Font Swatches
   document.querySelectorAll('[data-en-font]').forEach(btn => {
@@ -3475,14 +3648,10 @@ function restoreUserSettingsFromCloudProfile(user) {
   if (user.preferredBibleVersion) {
     appState.preferredBibleVersion = user.preferredBibleVersion;
     localStorage.setItem('ephphatha_preferred_bible_version', appState.preferredBibleVersion);
-    const selVer = document.getElementById('select-primary-bible-version');
-    if (selVer) selVer.value = appState.preferredBibleVersion;
   }
   if (user.langPreference) {
     appState.langMode = user.langPreference;
     localStorage.setItem('ephphatha_lang_mode', appState.langMode);
-    const selLang = document.getElementById('select-reading-languages');
-    if (selLang) selLang.value = appState.langMode;
   }
   if (user.showLatinVulgate !== undefined) {
     appState.showLatinVulgate = Boolean(user.showLatinVulgate);
@@ -3493,8 +3662,6 @@ function restoreUserSettingsFromCloudProfile(user) {
   if (user.verseWeight) {
     appState.verseWeight = user.verseWeight;
     localStorage.setItem('ephphatha_verse_weight', appState.verseWeight);
-    const selW = document.getElementById('select-verse-weight');
-    if (selW) selW.value = appState.verseWeight;
   }
   if (user.englishFont) {
     appState.englishFont = user.englishFont;

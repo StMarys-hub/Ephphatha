@@ -1,22 +1,133 @@
 /**
- * EPHPHATHA QR CODE & APP SHARE MODAL CONTROLLER
- * Generates instant client-side QR codes for app installation and sharing.
- * Works 100% offline with zero external network requests.
+ * EPHPHATHA APP SHARE, MESSAGING INVITE & QR CODE MODAL CONTROLLER
+ * Enables 1-tap sharing through messaging apps (WhatsApp, SMS/Messages, Native Share Sheet),
+ * copying a warm bilingual invitation message to clipboard, and offline QR code generation.
  */
 
 import qrcode from '../utils/qrCode.js';
 
 let activeShareUrl = '';
+let activeInviteLang = 'bilingual'; // 'bilingual' | 'en' | 'ml'
 
 export function getAppInstallUrl() {
   if (typeof window !== 'undefined' && window.location) {
     const origin = window.location.origin || '';
     const pathname = window.location.pathname || '/';
-    if (origin.startsWith('http')) {
+    if (origin.startsWith('http') && !origin.includes('localhost') && !origin.includes('127.0.0.1')) {
       return `${origin}${pathname}`;
     }
   }
   return 'https://stmarys-hub.github.io/Ephphatha/';
+}
+
+export function detectInstallPlatform() {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') {
+    return { isStandalone: false, isIos: false, isIpad: false, isAndroid: false, isInAppBrowser: false };
+  }
+  const ua = navigator.userAgent || '';
+  const isStandalone = Boolean(
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    window.navigator.standalone === true
+  );
+  const isIpad = /ipad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isIos = /iphone|ipod/i.test(ua) || isIpad;
+  const isAndroid = /android/i.test(ua);
+  const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|wv\)/i.test(ua);
+  return { isStandalone, isIos, isIpad, isAndroid, isInAppBrowser };
+}
+
+/**
+ * Builds a warm, encouraging invitation message explaining Ephphatha and inviting friends/family to use it.
+ */
+export function buildAppInviteMessage(url = '', langMode = 'bilingual') {
+  const shareUrl = url || getAppInstallUrl();
+  if (langMode === 'ml') {
+    return [
+      '📖 എഫ്ഫാത്താ (Ephphatha — “തുറക്കപ്പെടുക” • മർക്കോസ് 7:34)',
+      '',
+      'ഒരു വർഷം കൊണ്ട് 73 പുസ്തകങ്ങളുള്ള സമ്പൂർണ്ണ ബൈബിൾ വായിക്കാനും കേൾക്കാനും സഹായിക്കുന്ന മനോഹരമായ ഒരു സൗജന്യ ആപ്പ് ആണിത്.',
+      '',
+      '✨ പ്രധാന സവിശേഷതകൾ:',
+      '• 365 ദിവസത്തെ ബൈബിൾ വായനാ പദ്ധതി (രക്ഷാചരിത്രത്തിലെ 12 ഘട്ടങ്ങൾ)',
+      '• മലയാളം (POC) & ഇംഗ്ലീഷ് (RSV-2CE) ബൈബിൾ ഒരേ സ്ക്രീനിൽ',
+      '• ദിവസേനയുള്ള മലയാളം & ഇംഗ്ലീഷ് ഓഡിയോ വായനയും ധ്യാനവും',
+      '• സ്വകാര്യ കുറിപ്പുകൾ, ബുക്ക്‌മാർക്കുകൾ & ഓഫ്‌ലൈൻ വായന',
+      '',
+      'കുട്ടികൾക്കും മുതിർന്നവർക്കും ഒരുപോലെ എളുപ്പത്തിൽ ഉപയോഗിക്കാം. നമുക്ക് ഒരുമിച്ച് ദൈവവചനം വായിച്ചു തുടങ്ങാം! 🙏',
+      '',
+      `📲 തുറക്കാനും ഫോണിൽ ഇൻസ്റ്റാൾ ചെയ്യാനും:`,
+      shareUrl
+    ].join('\n');
+  }
+
+  if (langMode === 'en') {
+    return [
+      '📖 Ephphatha (“Be Opened” — Mark 7:34)',
+      '',
+      'I wanted to share a wonderful free app that helps you read and listen to the entire 73-book Catholic Bible in 365 days!',
+      '',
+      '✨ What makes it special:',
+      '• Daily 365-Day Bible in a Year plan across the 12 Periods of Salvation History',
+      '• Side-by-side English (RSV-2CE) & Malayalam (POC) Bible',
+      '• Daily English & Malayalam Audio Readings & Reflections',
+      '• Personal notes, bookmarks & offline reading — simple for kids, families & seniors',
+      '',
+      'Give it a try today and let’s walk through God’s Word together! 🙏',
+      '',
+      `📲 Open & Install on your phone:`,
+      shareUrl
+    ].join('\n');
+  }
+
+  return [
+    '📖 Ephphatha (എഫ്ഫാത്താ — “Be Opened” • Mark 7:34)',
+    '',
+    'A free, peaceful Bible in a Year app to read & listen to the complete 73-book Catholic Bible in 365 days — side-by-side in English (RSV-2CE) & Malayalam (POC)!',
+    '',
+    '✨ Includes:',
+    '• 365-Day Bible in a Year plan (12 Periods of Salvation History)',
+    '• Daily English & Malayalam Audio Readings & Reflections',
+    '• Private notes, bookmarks & offline reading for all ages',
+    '',
+    'ദൈവവചനം ദിവസവും വായിക്കാനും കേൾക്കാനും കുടുംബത്തോടൊപ്പം പങ്കുവയ്ക്കാനും ഈ ആപ്പ് ഉപയോഗിച്ചു നോക്കൂ! Let’s walk through God’s Word together 🙏',
+    '',
+    `📲 Open & Install App:`,
+    shareUrl
+  ].join('\n');
+}
+
+export function getSmsShareHref(messageText = '') {
+  const { isIos } = detectInstallPlatform();
+  const sep = isIos ? '&' : '?';
+  return `sms:${sep}body=${encodeURIComponent(messageText)}`;
+}
+
+export async function copyTextWithFallback(text) {
+  if (!text) return false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (_) {
+    // Fall through to execCommand fallback
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return Boolean(ok);
+  } catch (_) {
+    return false;
+  }
 }
 
 /**
@@ -40,7 +151,6 @@ export function generateQrSvg(url, options = {}) {
   for (let r = 0; r < count; r++) {
     for (let c = 0; c < count; c++) {
       if (qr.isDark(r, c)) {
-        // Skip modules under the center emblem so the emblem is completely crisp
         if (r >= centerStart && r < centerEnd && c >= centerStart && c < centerEnd) {
           continue;
         }
@@ -58,11 +168,8 @@ export function generateQrSvg(url, options = {}) {
 
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalSize} ${totalSize}" width="100%" height="100%" shape-rendering="geometricPrecision">
-      <!-- Clean High-Contrast White Background for 100% Instant Camera Scanning -->
       <rect width="${totalSize}" height="${totalSize}" fill="#FFFFFF" rx="12" />
-      <!-- QR Dark Modules -->
       ${rects}
-      <!-- Center Ephphatha Alpha & Omega Monogram (Option 2 Arch) -->
       <g>
         <circle cx="${emblemCenter}" cy="${emblemCenter}" r="${emblemDim * 0.46}" fill="#0F172A" stroke="#F59E0B" stroke-width="2.5" />
         <circle cx="${emblemCenter}" cy="${emblemCenter}" r="${emblemDim * 0.40}" fill="none" stroke="#F59E0B" stroke-width="1.5" />
@@ -75,8 +182,22 @@ export function generateQrSvg(url, options = {}) {
   return { svg, count, totalSize };
 }
 
+function renderInvitePreview() {
+  const url = activeShareUrl || getAppInstallUrl();
+  const previewEl = document.getElementById('app-share-invite-preview');
+  if (previewEl) {
+    previewEl.textContent = buildAppInviteMessage(url, activeInviteLang);
+    previewEl.classList.toggle('lang-ml', activeInviteLang === 'ml');
+  }
+  document.querySelectorAll('[data-app-share-lang]').forEach((btn) => {
+    const isMatch = btn.getAttribute('data-app-share-lang') === activeInviteLang;
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('aria-pressed', String(isMatch));
+  });
+}
+
 /**
- * Opens the QR Code & Install Share modal sheet.
+ * Opens the Share App & QR Code modal sheet.
  */
 export function openQrShareModal(targetUrl = '') {
   activeShareUrl = targetUrl || getAppInstallUrl();
@@ -84,6 +205,7 @@ export function openQrShareModal(targetUrl = '') {
   const modal = document.getElementById('qr-share-modal-backdrop');
   const svgWrap = document.getElementById('qr-code-svg-container');
   const inputEl = document.getElementById('input-qr-share-url');
+  const nativeBtn = document.getElementById('btn-native-share-app');
 
   if (inputEl) {
     inputEl.value = activeShareUrl;
@@ -94,13 +216,19 @@ export function openQrShareModal(targetUrl = '') {
     svgWrap.innerHTML = svg;
   }
 
+  if (nativeBtn) {
+    nativeBtn.style.display = typeof navigator.share === 'function' ? '' : 'none';
+  }
+
+  renderInvitePreview();
+
   if (modal) {
     modal.classList.remove('hidden');
   }
 }
 
 /**
- * Closes the QR Code & Install Share modal sheet.
+ * Closes the Share App & QR Code modal sheet.
  */
 export function closeQrShareModal() {
   const modal = document.getElementById('qr-share-modal-backdrop');
@@ -123,7 +251,6 @@ export async function downloadQrCardPng() {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // 1. Deep Sapphire / Midnight Background
   const grad = ctx.createLinearGradient(0, 0, width, height);
   grad.addColorStop(0, '#0F172A');
   grad.addColorStop(0.5, '#1E293B');
@@ -131,12 +258,10 @@ export async function downloadQrCardPng() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  // 2. Golden Rim Frame
   ctx.strokeStyle = '#F59E0B';
   ctx.lineWidth = 3;
   ctx.strokeRect(16, 16, width - 32, height - 32);
 
-  // 3. Header Titles
   ctx.fillStyle = '#FFFFFF';
   ctx.font = 'bold 32px -apple-system, system-ui, sans-serif';
   ctx.textAlign = 'center';
@@ -146,7 +271,6 @@ export async function downloadQrCardPng() {
   ctx.font = '600 18px -apple-system, system-ui, sans-serif';
   ctx.fillText('Bible in a Year • English & Malayalam Bible', width / 2, 98);
 
-  // 4. White Rounded Card for QR Code
   const qrCardSize = 420;
   const qrCardX = (width - qrCardSize) / 2;
   const qrCardY = 125;
@@ -155,7 +279,6 @@ export async function downloadQrCardPng() {
   ctx.roundRect(qrCardX, qrCardY, qrCardSize, qrCardSize, 20);
   ctx.fill();
 
-  // 5. Draw QR Code into Canvas Image
   const { svg } = generateQrSvg(url, { cellSize: 10, margin: 4 });
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const imgUrl = URL.createObjectURL(blob);
@@ -174,7 +297,6 @@ export async function downloadQrCardPng() {
     img.src = imgUrl;
   });
 
-  // 6. Action Callouts & Instructions Below QR Code
   ctx.fillStyle = '#FBBF24';
   ctx.font = 'bold 22px -apple-system, system-ui, sans-serif';
   ctx.fillText('📲 Scan with Camera to Install App', width / 2, 580);
@@ -189,9 +311,8 @@ export async function downloadQrCardPng() {
 
   ctx.fillStyle = '#64748B';
   ctx.font = 'italic 13px -apple-system, system-ui, sans-serif';
-  ctx.fillText('“Effetha — Be Opened” (Mark 7:34)', width / 2, 695);
+  ctx.fillText('“Ephphatha — Be Opened” (Mark 7:34)', width / 2, 695);
 
-  // 7. Trigger Direct Download
   const link = document.createElement('a');
   link.download = 'Ephphatha-Bible-Install-QR.png';
   link.href = canvas.toDataURL('image/png');
@@ -199,7 +320,7 @@ export async function downloadQrCardPng() {
 }
 
 /**
- * Initializes all QR Share Modal event listeners.
+ * Initializes all Share App & QR Modal event listeners.
  */
 export function initQrShareModal() {
   document.getElementById('btn-close-qr-modal')?.addEventListener('click', closeQrShareModal);
@@ -210,60 +331,81 @@ export function initQrShareModal() {
     }
   });
 
-  // 1-Tap Copy Link Button
-  const copyBtn = document.getElementById('btn-copy-share-url');
-  copyBtn?.addEventListener('click', async () => {
-    const url = activeShareUrl || getAppInstallUrl();
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(url);
-      } else {
-        const input = document.getElementById('input-qr-share-url');
-        if (input) {
-          input.select();
-          document.execCommand('copy');
-        }
-      }
-      copyBtn.textContent = '✅ Copied!';
+  // Language switcher for the invitation message
+  document.querySelectorAll('[data-app-share-lang]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeInviteLang = btn.getAttribute('data-app-share-lang') || 'bilingual';
+      renderInvitePreview();
+    });
+  });
+
+  // 1-Tap WhatsApp Share with full encouraging invitation message
+  document.getElementById('btn-share-app-whatsapp')?.addEventListener('click', () => {
+    const msg = buildAppInviteMessage(activeShareUrl || getAppInstallUrl(), activeInviteLang);
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  });
+
+  // 1-Tap SMS / Messages App Share
+  document.getElementById('btn-share-app-sms')?.addEventListener('click', () => {
+    const msg = buildAppInviteMessage(activeShareUrl || getAppInstallUrl(), activeInviteLang);
+    window.location.href = getSmsShareHref(msg);
+  });
+
+  // 1-Tap Copy Full Warm Invitation Message + Link
+  const copyMsgBtn = document.getElementById('btn-copy-app-invite');
+  copyMsgBtn?.addEventListener('click', async () => {
+    const msg = buildAppInviteMessage(activeShareUrl || getAppInstallUrl(), activeInviteLang);
+    const ok = await copyTextWithFallback(msg);
+    const labelSpan = copyMsgBtn.querySelector('.share-btn-label');
+    if (ok) {
+      if (labelSpan) labelSpan.textContent = 'Copied!';
+      else copyMsgBtn.textContent = '✅ Copied!';
+      copyMsgBtn.classList.add('copied-flash');
       setTimeout(() => {
-        copyBtn.textContent = '📋 Copy Link';
-      }, 2000);
-    } catch (_) {
-      copyBtn.textContent = '✅ Copied!';
-      setTimeout(() => {
-        copyBtn.textContent = '📋 Copy Link';
-      }, 2000);
+        if (labelSpan) labelSpan.textContent = 'Copy Message';
+        else copyMsgBtn.textContent = '📋 Copy Message';
+        copyMsgBtn.classList.remove('copied-flash');
+      }, 2200);
     }
   });
 
-  // Native Web Share or WhatsApp Fallback
-  document.getElementById('btn-native-share-app')?.addEventListener('click', async () => {
+  // Native Web Share Sheet (synchronous call inside click gesture for iOS & Android)
+  document.getElementById('btn-native-share-app')?.addEventListener('click', () => {
     const url = activeShareUrl || getAppInstallUrl();
-    const shareData = {
-      title: 'Ephphatha — Bible in a Year',
-      text: 'Read & listen to the Bible in a Year in English & Malayalam Bible. Install Ephphatha directly on your phone:',
-      url: url
-    };
-
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-      } catch (_) {}
+    const msg = buildAppInviteMessage(url, activeInviteLang);
+    if (typeof navigator.share === 'function') {
+      navigator.share({
+        title: 'Ephphatha — Bible in a Year',
+        text: msg
+      }).catch(() => {});
     } else {
-      // Fallback: Open WhatsApp with pre-filled message
-      const msg = encodeURIComponent(`${shareData.text}\n${url}`);
-      window.open(`https://api.whatsapp.com/send?text=${msg}`, '_blank');
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    }
+  });
+
+  // 1-Tap Copy Direct Link Button
+  const copyBtn = document.getElementById('btn-copy-share-url');
+  copyBtn?.addEventListener('click', async () => {
+    const url = activeShareUrl || getAppInstallUrl();
+    const ok = await copyTextWithFallback(url);
+    if (ok) {
+      copyBtn.textContent = '✅ Copied!';
+      setTimeout(() => {
+        copyBtn.textContent = '📋 Copy Link';
+      }, 2000);
     }
   });
 
   // Download QR Code Card as PNG Image
   document.getElementById('btn-download-qr-image')?.addEventListener('click', async () => {
     const btn = document.getElementById('btn-download-qr-image');
-    if (btn) btn.textContent = '⏳ Rendering...';
-    try {
-      await downloadQrCardPng();
-    } finally {
-      if (btn) btn.textContent = '⬇️ Download QR Card';
+    if (btn) btn.textContent = '⏳ Generating PNG...';
+    await downloadQrCardPng();
+    if (btn) {
+      btn.textContent = '✅ QR Card Saved!';
+      setTimeout(() => {
+        btn.textContent = '⬇️ Download QR Card';
+      }, 2200);
     }
   });
 }

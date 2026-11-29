@@ -12,7 +12,7 @@ import {
   getNextCanonicalChapter,
   getPrevCanonicalChapter
 } from '../domain/canonicalBible.js';
-import { fetchPassageWithFailover, resolveVerseLocation } from '../adapters/bibleFailoverGateway.js?v=3.5.34';
+import { fetchPassageWithFailover, resolveVerseLocation } from '../adapters/bibleFailoverGateway.js?v=3.5.37';
 import { getAllRecordsMapSync, getAllRecordsSync, putRecord, deleteRecord } from '../adapters/indexedDbRepo.js';
 import { shareOrSaveVerseCard } from '../domain/crdtEngine.js';
 import {
@@ -23,7 +23,7 @@ import {
   refreshVerseBadgeForMode,
   schedulePassageVersionPrefetch,
   updateVerseActionButton
-} from './verseVersionSwitcher.js?v=3.5.34';
+} from './verseVersionSwitcher.js?v=3.5.36';
 
 export const canonicalState = {
   activeFilter: 'ALL',
@@ -727,7 +727,7 @@ export async function openCanonicalChapter(pocId, chapterNum) {
   const refMl = `${book.ml} ${ch}`;
 
   try {
-    const preferredVersion = localStorage.getItem('ephphatha_preferred_bible_version') || 'POC';
+    const preferredVersion = localStorage.getItem('ephphatha_preferred_bible_version') || 'RSV2CE';
     const passageData = await fetchPassageWithFailover(refEn, refMl, { preferredVersion });
     renderCanonicalChapterVerses(passageData, book, ch);
   } catch (err) {
@@ -757,7 +757,7 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
     return;
   }
 
-  const preferredVersion = localStorage.getItem('ephphatha_preferred_bible_version') || 'POC';
+  const preferredVersion = localStorage.getItem('ephphatha_preferred_bible_version') || 'RSV2CE';
   const scopeKey = `canonical_${book.pocId}_${chapterNum}_${passageData.translation_en || preferredVersion}`;
   beginVerseVersionScope('bible', scopeKey);
 
