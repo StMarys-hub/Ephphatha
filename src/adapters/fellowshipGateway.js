@@ -406,11 +406,14 @@ export async function persistAndSyncCohort(cohort, mutationType = 'COHORT_SYNC')
         const res = await fetch(url, {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json',
-            'X-Cohort-Token': accessToken,
-            'X-Ephphatha-Signature': signedEnvelope.signature
+            'Content-Type': 'text/plain;charset=utf-8'
           },
-          body: JSON.stringify({ cohort, signedEnvelope })
+          body: JSON.stringify({
+            cohort,
+            signedEnvelope,
+            cohortToken: accessToken,
+            signature: signedEnvelope.signature
+          })
         });
         if (res.ok) {
           const reply = await res.json().catch(() => null);

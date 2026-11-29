@@ -221,15 +221,15 @@ const server = http.createServer((req, res) => {
       return;
     }
 
-    const tokenHeader = req.headers['x-cohort-token'] || '';
     const expectedToken = computeCohortAccessToken(rawCode);
-    if (!tokenHeader || tokenHeader !== expectedToken) {
-      res.writeHead(403, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Cohort isolation violation: invalid access token' }));
-      return;
-    }
 
     if (req.method === 'GET') {
+      const tokenHeader = req.headers['x-cohort-token'] || '';
+      if (!tokenHeader || tokenHeader !== expectedToken) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Cohort isolation violation: invalid access token' }));
+        return;
+      }
       const cohort = localCohortStore.get(rawCode) || null;
       if (!cohort) {
         res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -249,6 +249,12 @@ const server = http.createServer((req, res) => {
       req.on('end', () => {
         try {
           const parsed = JSON.parse(bodyStr || '{}');
+          const providedToken = req.headers['x-cohort-token'] || parsed.cohortToken || '';
+          if (!providedToken || providedToken !== expectedToken) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Cohort isolation violation: invalid access token' }));
+            return;
+          }
           const inc = parsed.cohort;
           if (!inc || inc.inviteCode !== rawCode) {
             res.writeHead(400, { 'Content-Type': 'application/json' });

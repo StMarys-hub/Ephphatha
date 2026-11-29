@@ -122,12 +122,18 @@ async function listDriveChildren(folderId, env, authHeader) {
   return data.files || [];
 }
 
+function isAllowedGoogleSheetsUrl(candidate) {
+  if (!candidate || typeof candidate !== 'string') return false;
+  return /^https:\/\/script\.google(?:usercontent)?\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/i.test(candidate.trim());
+}
+
 export default {
   async fetch(request, env) {
     const corsHeaders = {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
       'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Range, X-Cohort-Token, X-Ephphatha-Signature, X-Ephphatha-Timestamp'
+      'Access-Control-Allow-Headers': 'Content-Type, Range, X-Cohort-Token, X-Google-Sheet-Url, X-Ephphatha-Signature, X-Ephphatha-Timestamp',
+      'Access-Control-Max-Age': '86400'
     };
 
     if (request.method === 'OPTIONS') {
@@ -247,7 +253,8 @@ export default {
         });
       }
 
-      const providedToken = request.headers.get('X-Cohort-Token') || '';
+      const postBody = request.method === 'POST' ? await request.json().catch(() => null) : null;
+      const providedToken = request.headers.get('X-Cohort-Token') || postBody?.cohortToken || '';
       const expectedToken = await computeEdgeCohortToken(rawCode);
       if (!providedToken || providedToken !== expectedToken) {
         return new Response(JSON.stringify({ error: 'Cohort access denied: invalid isolation token' }), {
@@ -259,8 +266,9 @@ export default {
       if (request.method === 'GET') {
         let stored = edgeCohortMemoryStore.get(rawCode) || null;
 
-        // Attempt fetch from persistent Google Sheets Master DB if configured
-        const sheetsUrl = env.GOOGLE_SHEETS_WEBAPP_URL || request.headers.get('X-Google-Sheet-Url');
+        // Attempt fetch from persistent Google Sheets Master DB if configured (SSRF-validated)
+        const rawSheetsUrl = env.GOOGLE_SHEETS_WEBAPP_URL || request.headers.get('X-Google-Sheet-Url');
+        const sheetsUrl = isAllowedGoogleSheetsUrl(rawSheetsUrl) ? rawSheetsUrl.trim() : '';
         if (sheetsUrl) {
           try {
             const sheetRes = await fetch(sheetsUrl, {
@@ -291,7 +299,7 @@ export default {
       }
 
       if (request.method === 'POST') {
-        const body = await request.json().catch(() => null);
+        const body = postBody;
         const incoming = body?.cohort;
         if (!incoming || incoming.inviteCode !== rawCode) {
           return new Response(JSON.stringify({ error: 'Cohort payload mismatch' }), {
@@ -350,8 +358,9 @@ export default {
 
         edgeCohortMemoryStore.set(rawCode, sanitizedCohort);
 
-        // Asynchronously persist to Google Sheets Master DB if configured
-        const sheetsUrl = env.GOOGLE_SHEETS_WEBAPP_URL || request.headers.get('X-Google-Sheet-Url');
+        // Asynchronously persist to Google Sheets Master DB if configured (SSRF-validated)
+        const rawSheetsUrl = env.GOOGLE_SHEETS_WEBAPP_URL || request.headers.get('X-Google-Sheet-Url');
+        const sheetsUrl = isAllowedGoogleSheetsUrl(rawSheetsUrl) ? rawSheetsUrl.trim() : '';
         if (sheetsUrl) {
           try {
             fetch(sheetsUrl, {
@@ -375,7 +384,8 @@ export default {
     // ========================================================================
     if (url.pathname === '/api/sheet-proxy') {
       const body = await request.json().catch(() => ({}));
-      const sheetsUrl = body.sheetUrl || request.headers.get('X-Google-Sheet-Url') || env.GOOGLE_SHEETS_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbyNDknOG3kaKl0Fuv94QbM_vd2Z6rh3C4m1ZUYtBURDX6_6ZFwc-BPHUXjyKmI4fsk/exec';
+      const rawCandidate = body.sheetUrl || request.headers.get('X-Google-Sheet-Url') || env.GOOGLE_SHEETS_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbyNDknOG3kaKl0Fuv94QbM_vd2Z6rh3C4m1ZUYtBURDX6_6ZFwc-BPHUXjyKmI4fsk/exec';
+      const sheetsUrl = isAllowedGoogleSheetsUrl(rawCandidate) ? rawCandidate.trim() : '';
 
       if (sheetsUrl) {
         try {

@@ -120,10 +120,9 @@ async function callSheetsBackend(action, payload = {}) {
         body = JSON.stringify({ action, payload });
         headers['Content-Type'] = 'text/plain;charset=utf-8';
       } else {
-        // Calling Edge Worker or Local Proxy
-        if (directUrl) headers['X-Google-Sheet-Url'] = directUrl;
+        // Calling Edge Worker or Local Proxy — pass sheetUrl in JSON body with text/plain to avoid CORS OPTIONS preflight!
         body = JSON.stringify({ action, payload, sheetUrl: directUrl || undefined });
-        headers['Content-Type'] = 'application/json';
+        headers['Content-Type'] = 'text/plain;charset=utf-8';
       }
 
       const res = await fetch(targetUrl, {

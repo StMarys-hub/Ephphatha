@@ -27,7 +27,7 @@ import {
   setActiveCohortCode,
   supportCohortItem,
   syncMemberProgressToActiveCohort
-} from '../adapters/fellowshipGateway.js';
+} from '../adapters/fellowshipGateway.js?v=3.5.45';
 import {
   clearStore,
   deleteRecord,
@@ -57,7 +57,7 @@ import {
   syncUserDataToGoogleSheet,
   syncDayProgressToGoogleSheet,
   onGoogleSheetsSyncStatus
-} from '../adapters/googleSheetsAdapter.js';
+} from '../adapters/googleSheetsAdapter.js?v=3.5.45';
 import {
   LECTIO_DIVINA_STEPS,
   shareOrSaveVerseCard,
