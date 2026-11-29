@@ -476,22 +476,28 @@ body {
   gap: 0.85rem;
 }
 
+.qr-share-card > * {
+  flex-shrink: 0;
+}
+
 .qr-code-box {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 0.9rem;
   background: var(--bg-elevated-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   text-align: center;
+  flex-shrink: 0;
 }
 
 .qr-svg-wrap {
-  width: 220px;
-  height: 220px;
+  width: min(210px, 66vw);
+  height: min(210px, 66vw);
   max-width: 100%;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -528,17 +534,17 @@ body {
 
 .qr-action-row {
   display: flex;
-  gap: 0.5rem;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-@media (max-width: 480px) {
-  .qr-action-row {
-    flex-direction: column;
-  }
-  .qr-action-row button {
-    width: 100%;
-  }
+.qr-action-row button {
+  flex: 1 1 160px;
+  min-height: 42px;
+  height: auto;
+  padding: 8px 12px;
+  justify-content: center;
+  gap: 6px;
 }
 
 /* ============================================================================
@@ -4863,7 +4869,8 @@ body[data-lang-pref="en"] .canonical-verse-ml {
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
   background: var(--bg-subtle-surface);
-  overflow: hidden;
+  overflow: visible;
+  flex-shrink: 0;
 }
 
 .app-share-qr-summary {

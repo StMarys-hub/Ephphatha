@@ -88,7 +88,7 @@ import {
   getAppInstallUrl,
   initQrShareModal,
   openQrShareModal
-} from './qrShareModal.js?v=3.5.38';
+} from './qrShareModal.js?v=3.5.41';
 import {
   buildPeriodRecapShareText,
   downloadPeriodRecapCard,

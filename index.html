@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Manjari:wght@400;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=3.5.40" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=3.5.41" />
   <script>
     // Capture Android/Desktop native PWA install prompt synchronously before ES modules load
     window.__ephphathaInstallPrompt = null;
@@ -1696,8 +1696,11 @@
           </div>
 
           <div class="qr-action-row">
-            <button type="button" class="ergonomic-btn primary-period" id="btn-download-qr-image" style="flex: 1; justify-content: center; gap: 6px;">
-              <span>⬇️ Download QR Card</span>
+            <button type="button" class="ergonomic-btn primary-period" id="btn-download-qr-pdf">
+              <span>📄 Download A4 PDF Poster</span>
+            </button>
+            <button type="button" class="ergonomic-btn" id="btn-download-qr-image">
+              <span>🖼️ Save QR PNG</span>
             </button>
           </div>
         </div>
@@ -1940,7 +1943,7 @@
 
 
   <script type="module">
-    const APP_VERSION = '3.5.40';
+    const APP_VERSION = '3.5.41';
     const RECOVER_KEY = 'ephphatha_sw_recover_' + APP_VERSION;
 
     async function recoverStaleMobileCacheOnce() {

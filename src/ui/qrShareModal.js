@@ -319,6 +319,357 @@ export async function downloadQrCardPng() {
   link.click();
 }
 
+function wrapPosterTextLines(ctx, text, maxWidth) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const candidate = line ? `${line} ${w}` : w;
+    if (ctx.measureText(candidate).width > maxWidth && line) {
+      lines.push(line);
+      line = w;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * Wraps a JPEG byte array in a standards-compliant single-page ISO A4 PDF (595.28 x 841.89 pt).
+ * Zero external libraries — works 100% offline with crisp English & Malayalam typography.
+ */
+export function buildSinglePageA4PdfFromJpegBytes(jpegBytes, imgWidth, imgHeight) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  let byteOffset = 0;
+
+  const pushBytes = (arr) => {
+    chunks.push(arr);
+    byteOffset += arr.length;
+  };
+  const pushStr = (str) => pushBytes(enc.encode(str));
+
+  // PDF 1.4 Header + binary marker
+  pushStr('%PDF-1.4\n');
+  pushBytes(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+
+  const offsets = [0]; // index 0 unused (free object)
+
+  // Object 1: Catalog
+  offsets.push(byteOffset);
+  pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+  // Object 2: Pages
+  offsets.push(byteOffset);
+  pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+  // Object 3: A4 Page (210mm x 297mm = 595.28 x 841.89 pt)
+  offsets.push(byteOffset);
+  pushStr('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+
+  // Object 4: Embedded JPEG Image XObject
+  offsets.push(byteOffset);
+  pushStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgWidth} /Height ${imgHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`);
+  pushBytes(jpegBytes);
+  pushStr('\nendstream\nendobj\n');
+
+  // Object 5: Page Content Stream drawing image edge-to-edge on A4
+  const contentStream = 'q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n';
+  const contentBytes = enc.encode(contentStream);
+  offsets.push(byteOffset);
+  pushStr(`5 0 obj\n<< /Length ${contentBytes.length} >>\nstream\n`);
+  pushBytes(contentBytes);
+  pushStr('endstream\nendobj\n');
+
+  // Cross-reference table
+  const xrefOffset = byteOffset;
+  pushStr(`xref\n0 ${offsets.length}\n`);
+  pushStr('0000000000 65535 f \n');
+  for (let i = 1; i < offsets.length; i++) {
+    pushStr(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+  pushStr(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+
+  const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
+  const out = new Uint8Array(totalLen);
+  let pos = 0;
+  for (const c of chunks) {
+    out.set(c, pos);
+    pos += c.length;
+  }
+  return out;
+}
+
+/**
+ * Renders a visually dignified, print-ready A4 Poster (1654x2339 @ 200 DPI) with ornate borders,
+ * large scannable QR code, and an encouraging English & Malayalam note for church/family sharing.
+ */
+export async function downloadQrA4Pdf() {
+  const url = activeShareUrl || getAppInstallUrl();
+  const W = 1654; // ISO A4 @ 200 DPI
+  const H = 2339;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+
+  // 1. Warm Ivory Parchment Print-Friendly Background
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#FDFBF6');
+  bg.addColorStop(0.5, '#FAF6EC');
+  bg.addColorStop(1, '#F5EFE1');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Top & Bottom Royal Slate Accent Ribbons
+  ctx.fillStyle = '#2F5770';
+  ctx.fillRect(0, 0, W, 24);
+  ctx.fillRect(0, H - 24, W, 24);
+
+  // 2. Ornate Double Border Frame (Royal Slate Outer + Warm Gold Inner + Corner Flourishes)
+  ctx.strokeStyle = '#2F5770';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(66, 74, W - 132, H - 148);
+
+  ctx.strokeStyle = '#C99A3B';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(86, 94, W - 172, H - 188);
+
+  const cornerCoords = [
+    [66, 74, 1, 1],
+    [W - 66, 74, -1, 1],
+    [66, H - 74, 1, -1],
+    [W - 66, H - 74, -1, -1]
+  ];
+  ctx.strokeStyle = '#C99A3B';
+  ctx.lineWidth = 8;
+  for (const [cx, cy, dx, dy] of cornerCoords) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + dy * 72);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + dx * 72, cy);
+    ctx.stroke();
+
+    // Inner corner diamond accent
+    const ix = cx + dx * 28;
+    const iy = cy + dy * 28;
+    ctx.fillStyle = '#C99A3B';
+    ctx.beginPath();
+    ctx.moveTo(ix, iy - 9);
+    ctx.lineTo(ix + 9, iy);
+    ctx.lineTo(ix, iy + 9);
+    ctx.lineTo(ix - 9, iy);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 3. Top Emblem (Alpha & Omega Seal)
+  const cx = W / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, 206, 62, 0, Math.PI * 2);
+  ctx.fillStyle = '#192434';
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#C99A3B';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, 206, 52, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(201, 154, 59, 0.7)';
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#F5B942';
+  ctx.font = '800 72px Georgia, serif';
+  ctx.fillText('Ω', cx, 208);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '900 38px Georgia, serif';
+  ctx.fillText('Α', cx, 204);
+  ctx.restore();
+
+  // 4. Title & Subtitle Block
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+
+  ctx.fillStyle = '#2F5770';
+  ctx.font = '800 28px Inter, -apple-system, sans-serif';
+  ctx.fillText('THE 365-DAY BIBLE IN A YEAR SANCTUARY', cx, 326);
+
+  ctx.fillStyle = '#1C1917';
+  ctx.font = '800 84px Georgia, serif';
+  ctx.fillText('Ephphatha', cx, 424);
+
+  ctx.fillStyle = '#2F5770';
+  ctx.font = '700 48px "SMC Manjari", "Manjari", "SMC Meera", sans-serif';
+  ctx.fillText('എഫ്ഫാത്താ  •  “Be Opened” (Mark 7:34)', cx, 496);
+
+  // Decorative Gold Cross Rule
+  ctx.strokeStyle = '#C99A3B';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(280, 542);
+  ctx.lineTo(cx - 46, 542);
+  ctx.moveTo(cx + 46, 542);
+  ctx.lineTo(W - 280, 542);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx, 524);
+  ctx.lineTo(cx, 560);
+  ctx.moveTo(cx - 16, 542);
+  ctx.lineTo(cx + 16, 542);
+  ctx.stroke();
+
+  // 5. Large Framed Scannable QR Code Card
+  const qrOuterSize = 680;
+  const qrOuterX = cx - qrOuterSize / 2;
+  const qrOuterY = 594;
+
+  // Soft drop shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(28, 25, 23, 0.14)';
+  ctx.shadowBlur = 32;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.roundRect(qrOuterX, qrOuterY, qrOuterSize, qrOuterSize, 32);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = '#C99A3B';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(qrOuterX, qrOuterY, qrOuterSize, qrOuterSize, 32);
+  ctx.stroke();
+
+  const { svg } = generateQrSvg(url, { cellSize: 12, margin: 4 });
+  const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  const imgUrl = URL.createObjectURL(svgBlob);
+  const qrImg = new Image();
+  await new Promise((resolve) => {
+    qrImg.onload = () => {
+      ctx.drawImage(qrImg, qrOuterX + 34, qrOuterY + 34, qrOuterSize - 68, qrOuterSize - 68);
+      URL.revokeObjectURL(imgUrl);
+      resolve();
+    };
+    qrImg.onerror = () => {
+      URL.revokeObjectURL(imgUrl);
+      resolve();
+    };
+    qrImg.src = imgUrl;
+  });
+
+  // Scan Callout Pill
+  const pillW = 920;
+  const pillH = 74;
+  ctx.fillStyle = '#2F5770';
+  ctx.beginPath();
+  ctx.roundRect(cx - pillW / 2, 1312, pillW, pillH, 37);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 32px Inter, -apple-system, sans-serif';
+  ctx.fillText('SCAN WITH YOUR PHONE CAMERA TO OPEN & INSTALL', cx, 1360);
+
+  // 6. Warm Encouraging Note (English + Malayalam)
+  ctx.fillStyle = '#1C1917';
+  ctx.font = '700 38px Georgia, serif';
+  ctx.fillText('Walk Through God’s Word Every Day — Read & Listen Together', cx, 1456);
+
+  ctx.fillStyle = '#3F3A36';
+  ctx.font = '400 30px Georgia, serif';
+  const enNote = 'Journey through all 73 books of the Catholic Bible in 365 days across the 12 Eras of Salvation History. Read side-by-side in English (RSV-2CE) and Malayalam (POC), listen to daily audio readings & reflections, and keep private notes — completely free and welcoming for kids, families, and seniors.';
+  let textY = 1514;
+  for (const line of wrapPosterTextLines(ctx, enNote, W - 290)) {
+    ctx.fillText(line, cx, textY);
+    textY += 44;
+  }
+
+  ctx.fillStyle = '#2F5770';
+  ctx.font = '600 30px "SMC Manjari", "Manjari", "SMC Meera", sans-serif';
+  const mlNote = 'ദൈവവചനം ദിവസവും മലയാളത്തിലും ഇംഗ്ലീഷിലും വായിക്കാനും കേൾക്കാനും കുടുംബത്തോടൊപ്പം ധ്യാനിക്കാനും ക്യു.ആർ. കോഡ് സ്കാൻ ചെയ്ത് ഇന്നുതന്നെ തുടങ്ങൂ!';
+  textY += 18;
+  for (const line of wrapPosterTextLines(ctx, mlNote, W - 290)) {
+    ctx.fillText(line, cx, textY);
+    textY += 46;
+  }
+
+  // 7. Four Highlight Feature Cards (2x2 Grid)
+  const cardTopY = Math.max(1785, textY + 24);
+  const cardW = 670;
+  const cardH = 122;
+  const gapX = 46;
+  const gapY = 28;
+  const startX = cx - cardW - gapX / 2;
+
+  const features = [
+    { title: '365-Day Salvation History Plan', sub: 'All 73 Catholic Books • 12 Biblical Eras' },
+    { title: 'English & Malayalam Side-by-Side', sub: 'RSV-2CE, BSB, WEB  •  Official POC Malayalam' },
+    { title: 'Daily Audio Reading & Reflection', sub: 'Listen in Malayalam or English (Fr. Mike Schmitz)' },
+    { title: 'Free, Private & Offline Ready', sub: 'Works on Android, iPhone, iPad & Desktop' }
+  ];
+
+  features.forEach((f, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const x = startX + col * (cardW + gapX);
+    const y = cardTopY + row * (cardH + gapY);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(x, y, cardW, cardH, 18);
+    ctx.fill();
+    ctx.strokeStyle = '#DFD5C0';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Left accent bar
+    ctx.fillStyle = col === 0 ? '#2F5770' : '#C99A3B';
+    ctx.beginPath();
+    ctx.roundRect(x, y, 12, cardH, [18, 0, 0, 18]);
+    ctx.fill();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#1C1917';
+    ctx.font = '800 28px Inter, -apple-system, sans-serif';
+    ctx.fillText(f.title, x + 32, y + 52);
+
+    ctx.fillStyle = '#57534E';
+    ctx.font = '500 23px Inter, -apple-system, sans-serif';
+    ctx.fillText(f.sub, x + 32, y + 92);
+  });
+
+  // 8. Footer URL & Encouragement
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#2F5770';
+  ctx.font = '700 28px "JetBrains Mono", Consolas, monospace';
+  ctx.fillText(url, cx, H - 150);
+
+  ctx.fillStyle = '#78716C';
+  ctx.font = '600 23px Inter, -apple-system, sans-serif';
+  ctx.fillText('Free for Personal, Family & Parish Use  •  Ephphatha (“Be Opened” — Mark 7:34)', cx, H - 108);
+
+  // Convert A4 canvas to JPEG bytes and wrap in a true ISO A4 PDF
+  const jpegBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+  if (!jpegBlob) return false;
+  const jpegBytes = new Uint8Array(await jpegBlob.arrayBuffer());
+  const pdfBytes = buildSinglePageA4PdfFromJpegBytes(jpegBytes, W, H);
+  const pdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+
+  const pdfUrl = URL.createObjectURL(pdfBlob);
+  const a = document.createElement('a');
+  a.href = pdfUrl;
+  a.download = 'Ephphatha-Bible-in-a-Year-A4-Poster.pdf';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(pdfUrl), 3000);
+  return true;
+}
+
 /**
  * Initializes all Share App & QR Modal event listeners.
  */
@@ -396,15 +747,38 @@ export function initQrShareModal() {
     }
   });
 
+  // Auto-scroll QR Code section into full view when expanded
+  const qrDetails = document.querySelector('#qr-share-modal-backdrop .app-share-qr-details');
+  qrDetails?.addEventListener('toggle', () => {
+    if (qrDetails.open) {
+      window.requestAnimationFrame(() => {
+        qrDetails.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      });
+    }
+  });
+
+  // Download A4 Printable PDF Poster with QR Code & Encouraging Note
+  document.getElementById('btn-download-qr-pdf')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btn-download-qr-pdf');
+    if (btn) btn.textContent = '⏳ Creating A4 PDF...';
+    const ok = await downloadQrA4Pdf();
+    if (btn) {
+      btn.textContent = ok ? '✅ A4 PDF Saved!' : '⚠️ Retry A4 PDF';
+      setTimeout(() => {
+        btn.textContent = '📄 Download A4 PDF Poster';
+      }, 2400);
+    }
+  });
+
   // Download QR Code Card as PNG Image
   document.getElementById('btn-download-qr-image')?.addEventListener('click', async () => {
     const btn = document.getElementById('btn-download-qr-image');
     if (btn) btn.textContent = '⏳ Generating PNG...';
     await downloadQrCardPng();
     if (btn) {
-      btn.textContent = '✅ QR Card Saved!';
+      btn.textContent = '✅ PNG Saved!';
       setTimeout(() => {
-        btn.textContent = '⬇️ Download QR Card';
+        btn.textContent = '🖼️ Save QR PNG';
       }, 2200);
     }
   });
