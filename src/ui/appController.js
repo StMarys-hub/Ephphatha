@@ -2786,6 +2786,29 @@ function bindGlobalControls() {
     guideModal.classList.remove('hidden');
   }
 
+  // Visual Animated iPhone / iPad Safari Pointer Bar (Option 2)
+  const iosPointerEl = document.getElementById('ios-install-pointer');
+  const iosPointerCard = document.getElementById('ios-install-pointer-card');
+  const closeIosPointer = () => iosPointerEl?.classList.add('hidden');
+  document.getElementById('btn-close-ios-pointer')?.addEventListener('click', closeIosPointer);
+  iosPointerEl?.addEventListener('click', (e) => {
+    if (e.target === iosPointerEl) closeIosPointer();
+  });
+
+  function openIosVisualPointer(isIpad = false) {
+    if (!iosPointerEl) {
+      openPwaInstallGuideModal();
+      return;
+    }
+    iosPointerEl.classList.toggle('is-ipad', Boolean(isIpad));
+    iosPointerCard?.classList.toggle('is-ipad', Boolean(isIpad));
+    const devEl = document.getElementById('ios-pointer-device-name');
+    const whereEl = document.getElementById('ios-pointer-where');
+    if (devEl) devEl.textContent = isIpad ? 'iPad' : 'iPhone';
+    if (whereEl) whereEl.textContent = isIpad ? 'top-right' : 'below';
+    iosPointerEl.classList.remove('hidden');
+  }
+
   // Direct 1-Tap App Install Trigger Function
   async function triggerDirectAppInstall() {
     const activePrompt = deferredInstallPrompt || (typeof window !== 'undefined' ? window.__ephphathaInstallPrompt : null);
@@ -2799,8 +2822,13 @@ function bindGlobalControls() {
         }
         return;
       } catch (_) {
-        // Fall through to clean visual guide if prompt was already consumed
+        // Fall through to visual guide if prompt was already consumed
       }
+    }
+    const p = detectInstallPlatform();
+    if (p.isIos && !p.isInAppBrowser) {
+      openIosVisualPointer(p.isIpad);
+      return;
     }
     openPwaInstallGuideModal();
   }

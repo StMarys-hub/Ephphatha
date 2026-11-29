@@ -5193,4 +5193,164 @@ body[data-lang-pref="en"] .canonical-verse-ml {
   flex-shrink: 0;
 }
 
+/* ============================================================================
+ * APPLE iPHONE / iPAD VISUAL SAFARI INSTALL POINTER BAR
+ * ============================================================================ */
+.ios-install-pointer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  background: rgba(15, 20, 28, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+.ios-install-pointer-backdrop.hidden {
+  display: none;
+}
+
+.ios-install-pointer-backdrop.is-ipad {
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px 16px;
+}
+
+.ios-install-pointer-card {
+  position: relative;
+  width: min(94vw, 370px);
+  background: var(--bg-elevated-card);
+  border: 2px solid var(--period-color);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ios-pointer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ios-pointer-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.ios-pointer-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle-surface);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ios-pointer-steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+.ios-pointer-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.25;
+}
+
+.ios-share-glyph {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--period-color) 18%, var(--bg-elevated-card));
+  color: var(--period-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ios-add-glyph {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1.5px solid var(--period-color);
+  color: var(--period-color);
+  font-size: 1rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ios-pointer-sep {
+  color: var(--text-secondary);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.ios-pointer-arrow {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  background: var(--bg-elevated-card);
+  border-right: 2px solid var(--period-color);
+  border-bottom: 2px solid var(--period-color);
+}
+
+.ios-pointer-arrow.bottom-arrow {
+  bottom: -10px;
+  left: 50%;
+  margin-left: -8px;
+  transform: rotate(45deg);
+  animation: iosArrowBounceDown 1.15s ease-in-out infinite;
+}
+
+.ios-pointer-arrow.top-arrow {
+  display: none;
+  top: -10px;
+  right: 36px;
+  transform: rotate(-135deg);
+  animation: iosArrowBounceUp 1.15s ease-in-out infinite;
+}
+
+.ios-install-pointer-card.is-ipad .ios-pointer-arrow.bottom-arrow {
+  display: none;
+}
+
+.ios-install-pointer-card.is-ipad .ios-pointer-arrow.top-arrow {
+  display: block;
+}
+
+@keyframes iosArrowBounceDown {
+  0%, 100% { transform: translateY(0) rotate(45deg); }
+  50% { transform: translateY(4px) rotate(45deg); }
+}
+
+@keyframes iosArrowBounceUp {
+  0%, 100% { transform: translateY(0) rotate(-135deg); }
+  50% { transform: translateY(-4px) rotate(-135deg); }
+}
+
 

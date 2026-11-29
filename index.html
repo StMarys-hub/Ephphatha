@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Manjari:wght@400;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=3.5.39" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=3.5.40" />
   <script>
     // Capture Android/Desktop native PWA install prompt synchronously before ES modules load
     window.__ephphathaInstallPrompt = null;
@@ -1731,6 +1731,36 @@
   </div>
 
   <!-- ========================================================================
+       APPLE iPHONE / iPAD VISUAL SAFARI POINTER BAR (Option 2)
+       Points directly to Safari's Share (⬆️) button with zero reading friction
+       ======================================================================== -->
+  <div class="ios-install-pointer-backdrop hidden" id="ios-install-pointer" role="dialog" aria-modal="false" aria-label="Add Ephphatha to Home Screen">
+    <div class="ios-install-pointer-card" id="ios-install-pointer-card">
+      <div class="ios-pointer-arrow top-arrow" aria-hidden="true"></div>
+      <div class="ios-pointer-header">
+        <span class="ios-pointer-title">📲 Install Ephphatha on <span id="ios-pointer-device-name">iPhone</span></span>
+        <button type="button" class="ios-pointer-close" id="btn-close-ios-pointer" aria-label="Close install hint">✕</button>
+      </div>
+      <div class="ios-pointer-steps">
+        <div class="ios-pointer-step">
+          <span class="ios-share-glyph" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/>
+            </svg>
+          </span>
+          <span>1. Tap <strong>Share</strong> <span id="ios-pointer-where">below</span></span>
+        </div>
+        <span class="ios-pointer-sep" aria-hidden="true">→</span>
+        <div class="ios-pointer-step">
+          <span class="ios-add-glyph" aria-hidden="true">＋</span>
+          <span>2. <strong>Add to Home Screen</strong></span>
+        </div>
+      </div>
+      <div class="ios-pointer-arrow bottom-arrow" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
        HELP, HOW TO USE & PRO TIPS MODAL (?)
        ======================================================================== -->
   <div class="modal-backdrop centered-modal-wrap hidden" id="help-guide-modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
@@ -1910,7 +1940,7 @@
 
 
   <script type="module">
-    const APP_VERSION = '3.5.39';
+    const APP_VERSION = '3.5.40';
     const RECOVER_KEY = 'ephphatha_sw_recover_' + APP_VERSION;
 
     async function recoverStaleMobileCacheOnce() {
