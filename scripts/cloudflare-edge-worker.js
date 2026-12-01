@@ -112,7 +112,7 @@ function extractDayNumberFromFilename(name = '') {
 async function listDriveChildren(folderId, env, authHeader) {
   const apiKeyParam = env.GDRIVE_API_KEY ? `&key=${encodeURIComponent(env.GDRIVE_API_KEY)}` : '';
   const query = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
-  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&pageSize=1000&fields=files(id,name,mimeType,size)${apiKeyParam}`;
+  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&pageSize=1000&fields=files(id,name,mimeType,size,modifiedTime)${apiKeyParam}`;
   const headers = {};
   if (authHeader) headers.Authorization = authHeader;
 
@@ -183,6 +183,7 @@ export default {
       await walkDriveFolder(rootFolderId, 0);
 
       const dayMap = {};
+      const dayVersionMap = {};
       const dayBestSize = {};
       const matchedFiles = [];
 
@@ -194,12 +195,14 @@ export default {
         if (dayNum) {
           const key = String(dayNum);
           const fileSize = Number(file.size || 0);
+          const ver = file.modifiedTime ? String(Date.parse(file.modifiedTime) || '') : '';
           // Prefer larger/full audio file if a duplicate or short -RF clip exists for the same day
           if (!dayMap[key] || fileSize > (dayBestSize[key] || 0)) {
             dayMap[key] = file.id;
             dayBestSize[key] = fileSize;
+            if (ver) dayVersionMap[key] = ver;
           }
-          matchedFiles.push({ day: dayNum, name: file.name, id: file.id, size: fileSize });
+          matchedFiles.push({ day: dayNum, name: file.name, id: file.id, size: fileSize, modifiedTime: file.modifiedTime || '' });
         }
       }
 
@@ -216,11 +219,12 @@ export default {
           missingCount: missingDays.length,
           missingDays,
           dayMap,
+          dayVersionMap,
           matchedFiles
         }),
         {
           status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60, s-maxage=300' }
         }
       );
     }

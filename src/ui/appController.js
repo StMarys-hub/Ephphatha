@@ -335,6 +335,7 @@ async function loadDynamicCurriculumManifest() {
   }
 
   if (loadedFromServer) {
+    appState.manifest = manifestJson;
     const built = buildFull365Curriculum(manifestJson);
     appState.periods = built.periods;
     appState.scheduleByDay = built.scheduleByDay;
@@ -353,21 +354,27 @@ async function loadDynamicCurriculumManifest() {
     renderHomeDashboardView();
   }
 
-  // Auto-discover any newly uploaded audio files in Google Drive if Root Folder ID is configured
-  const savedRootFolderId = localStorage.getItem('ephphatha_root_folder_id');
+  // Auto-discover any newly uploaded or replaced audio files in Google Drive
+  // Uses user override in localStorage or the shared default gdrive_root_folder_id from schedule_manifest_v3.json
+  const savedRootFolderId = localStorage.getItem('ephphatha_root_folder_id') || manifestJson?.gdrive_root_folder_id || '';
   if (savedRootFolderId && audioEngine.edgeProxyBaseUrl && navigator.onLine) {
     fetch(`${audioEngine.edgeProxyBaseUrl}/discover/${encodeURIComponent(savedRootFolderId)}`)
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (data?.dayMap) {
+          const verMap = data.dayVersionMap || {};
           for (const [dKey, fId] of Object.entries(data.dayMap)) {
             localStorage.setItem(`ephphatha_gdrive_id_day_${dKey}`, fId);
-            if (appState.scheduleByDay[Number(dKey)]) {
-              appState.scheduleByDay[Number(dKey)].gdrive_audio_file_id = fId;
+            const dayRec = appState.scheduleByDay[Number(dKey)];
+            if (dayRec) {
+              dayRec.gdrive_audio_file_id = fId;
+              if (verMap[dKey]) dayRec.gdrive_audio_version = verMap[dKey];
             }
           }
           renderDayHeroCard(appState.scheduleByDay[appState.selectedDay]);
-          audioEngine.loadDayAudio(appState.scheduleByDay[appState.selectedDay], 0);
+          if (!audioEngine.isPlaying) {
+            audioEngine.loadDayAudio(appState.scheduleByDay[appState.selectedDay], getRecordSync('progress', String(appState.selectedDay))?.audioTimestampSec || 0, false);
+          }
           pushTelemetryLog('AUTO_DRIVE_DISCOVERY', `Auto-synced ${data.discoveredCount || 0} audio files from audio cloud folder`);
         }
       })

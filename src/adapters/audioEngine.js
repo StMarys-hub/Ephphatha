@@ -89,6 +89,16 @@ export class EphphathaAudioEngine {
       this.emit();
     });
 
+    this.htmlAudio.addEventListener('durationchange', () => {
+      if (this.htmlAudio.duration && isFinite(this.htmlAudio.duration)) {
+        const nextDur = Math.floor(this.htmlAudio.duration);
+        if (nextDur > 0 && nextDur !== this.durationSec) {
+          this.durationSec = nextDur;
+          this.emit();
+        }
+      }
+    });
+
     this.htmlAudio.addEventListener('timeupdate', () => {
       if (this.usingEdgeStream) {
         this.currentTimeSec = this.htmlAudio.currentTime;
@@ -342,7 +352,8 @@ export class EphphathaAudioEngine {
     const isRealDriveId = Boolean(this.currentFileId && !this.currentFileId.startsWith('1Ephphatha_Day_'));
     if (isRealDriveId && this.edgeProxyBaseUrl) {
       this.usingEdgeStream = true;
-      const streamUrl = `${this.edgeProxyBaseUrl}/audio/${encodeURIComponent(this.currentFileId)}`;
+      const versionTag = daySchedule.gdrive_audio_version ? `?v=${encodeURIComponent(daySchedule.gdrive_audio_version)}` : '';
+      const streamUrl = `${this.edgeProxyBaseUrl}/audio/${encodeURIComponent(this.currentFileId)}${versionTag}`;
       if (this.htmlAudio.src !== streamUrl) {
         this.htmlAudio.src = streamUrl;
       }
