@@ -5074,28 +5074,51 @@ body[data-lang-pref="en"] .canonical-verse-ml {
 }
 
 /* Help, How to Use & Pro Tips Modal (?) */
+#help-guide-modal.modal-backdrop.centered-modal-wrap {
+  padding: max(6px, env(safe-area-inset-top, 0px)) 6px max(6px, env(safe-area-inset-bottom, 0px));
+}
+
 .help-guide-card {
-  width: min(94vw, 460px);
-  max-height: 90vh;
+  width: 100%;
+  max-width: 780px;
+  height: calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  max-height: 920px;
   background: var(--bg-elevated-card);
   border: 1px solid var(--border-subtle);
-  border-radius: 18px;
-  padding: 16px;
+  border-radius: 16px;
+  padding: 12px 12px 10px;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
   animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .help-modal-header {
   align-items: flex-start;
   gap: 8px;
+  padding-bottom: 6px;
 }
 
 .help-header-titles {
   min-width: 0;
   flex: 1;
+}
+
+.help-header-titles .period-recap-eyebrow {
+  font-size: 0.78rem;
+  margin-bottom: 2px;
+}
+
+.help-header-titles h3 {
+  font-size: 1.18rem;
+  line-height: 1.25;
+}
+
+.help-header-titles .verse-share-ref {
+  font-size: 0.86rem;
+  line-height: 1.35;
+  margin-top: 2px;
 }
 
 .help-header-controls {
@@ -5116,13 +5139,13 @@ body[data-lang-pref="en"] .canonical-verse-ml {
 }
 
 .help-lang-pill {
-  min-height: 28px;
-  padding: 2px 9px;
+  min-height: 30px;
+  padding: 3px 11px;
   border: none;
   border-radius: 999px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -5141,20 +5164,20 @@ body[data-lang-pref="en"] .canonical-verse-ml {
 }
 
 .help-tab-btn {
-  min-height: 38px;
-  padding: 6px 8px;
+  min-height: 40px;
+  padding: 7px 10px;
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   background: var(--bg-subtle-surface);
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
@@ -5175,17 +5198,26 @@ body[data-lang-pref="en"] .canonical-verse-ml {
 }
 
 .help-guide-card.help-lang-ml .help-tab-btn {
-  font-size: 0.76rem;
+  font-size: 0.86rem;
 }
 
 .help-guide-card.help-lang-ml .help-item-card p,
 .help-guide-card.help-lang-ml .help-step-desc,
 .help-guide-card.help-lang-ml .help-welcome-text {
-  line-height: 1.58;
+  font-size: 1rem;
+  line-height: 1.72;
+}
+
+.help-guide-card.help-lang-ml .help-item-head strong,
+.help-guide-card.help-lang-ml .help-step-head strong,
+.help-guide-card.help-lang-ml .help-welcome-title {
+  font-size: 1.06rem;
+  line-height: 1.42;
 }
 
 .help-guide-scroll {
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
@@ -5204,69 +5236,98 @@ body[data-lang-pref="en"] .canonical-verse-ml {
 }
 
 .help-welcome-banner {
-  padding: 12px;
-  border-radius: 12px;
+  padding: 14px 15px;
+  border-radius: 13px;
   border: 1px solid color-mix(in srgb, var(--period-color) 40%, var(--border-subtle));
   background: color-mix(in srgb, var(--period-color) 10%, var(--bg-subtle-surface));
 }
 
 .help-welcome-title {
-  font-size: 0.9rem;
+  font-size: 1.06rem;
   font-weight: 800;
+  line-height: 1.35;
   color: var(--text-primary);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .help-welcome-text {
-  margin: 0 0 6px 0;
-  font-size: 0.82rem;
-  line-height: 1.48;
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.62;
   color: var(--text-primary);
 }
 
 .help-welcome-ml {
-  margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: var(--text-secondary);
+  margin: 10px 0 0 0;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--period-color) 22%, var(--border-subtle));
+  font-size: 0.96rem;
+  line-height: 1.72;
+  color: var(--text-primary);
+  opacity: 0.92;
 }
 
 .help-feature-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .help-item-card {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 13px 14px;
   border-radius: 12px;
   background: var(--bg-subtle-surface);
   border: 1px solid var(--border-subtle);
 }
 
+.help-item-head,
+.help-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .help-item-icon {
-  font-size: 1.15rem;
-  line-height: 1.2;
+  font-size: 1.25rem;
+  line-height: 1.15;
   flex-shrink: 0;
 }
 
+.help-item-head strong,
+.help-step-head strong,
 .help-item-card > div > strong {
   display: block;
-  font-size: 0.82rem;
+  font-size: 1rem;
   font-weight: 700;
+  line-height: 1.35;
   color: var(--text-primary);
-  margin-bottom: 2px;
 }
 
 .help-item-card p,
 .help-step-desc {
   margin: 0;
-  font-size: 0.77rem;
-  line-height: 1.45;
-  color: var(--text-secondary);
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+  opacity: 0.88;
+}
+
+.help-guide-card .pwa-install-step {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 13px 14px;
+}
+
+.help-guide-card .pwa-step-num {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  font-size: 0.84rem;
 }
 
 .help-modal-footer {
@@ -5275,6 +5336,40 @@ body[data-lang-pref="en"] .canonical-verse-ml {
   padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
   flex-shrink: 0;
+}
+
+.help-modal-footer .ergonomic-btn {
+  min-height: 42px;
+  font-size: 0.92rem;
+}
+
+@media (min-width: 640px) {
+  #help-guide-modal.modal-backdrop.centered-modal-wrap {
+    padding: 16px;
+  }
+
+  .help-guide-card {
+    width: min(94vw, 760px);
+    height: auto;
+    max-height: 92dvh;
+    border-radius: 18px;
+    padding: 20px 22px 16px;
+    gap: 12px;
+  }
+
+  .help-tab-bar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .help-welcome-banner {
+    padding: 16px 18px;
+  }
+
+  .help-item-card,
+  .help-guide-card .pwa-install-step {
+    padding: 15px 18px;
+  }
 }
 
 /* ============================================================================

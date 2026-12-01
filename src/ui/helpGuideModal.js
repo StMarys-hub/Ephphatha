@@ -250,8 +250,11 @@ function renderHelpContent() {
       <div class="help-feature-list">
         ${copy.aboutCards.map(c => `
           <div class="help-item-card">
-            <span class="help-item-icon">${c.icon}</span>
-            <div><strong>${c.title}</strong><p>${c.body}</p></div>
+            <div class="help-item-head">
+              <span class="help-item-icon" aria-hidden="true">${c.icon}</span>
+              <strong>${c.title}</strong>
+            </div>
+            <p>${c.body}</p>
           </div>
         `).join('')}
       </div>
@@ -262,11 +265,11 @@ function renderHelpContent() {
   if (howtoPanel) {
     howtoPanel.innerHTML = copy.howtoSteps.map(s => `
       <div class="pwa-install-step">
-        <span class="pwa-step-num">${s.num}</span>
-        <div>
+        <div class="help-step-head">
+          <span class="pwa-step-num" aria-hidden="true">${s.num}</span>
           <strong>${s.title}</strong>
-          <p class="help-step-desc">${s.body}</p>
         </div>
+        <p class="help-step-desc">${s.body}</p>
       </div>
     `).join('');
   }
@@ -277,8 +280,11 @@ function renderHelpContent() {
       <div class="help-feature-list">
         ${copy.optionsCards.map(c => `
           <div class="help-item-card">
-            <span class="help-item-icon">${c.icon}</span>
-            <div><strong>${c.title}</strong><p>${c.body}</p></div>
+            <div class="help-item-head">
+              <span class="help-item-icon" aria-hidden="true">${c.icon}</span>
+              <strong>${c.title}</strong>
+            </div>
+            <p>${c.body}</p>
           </div>
         `).join('')}
       </div>
@@ -291,8 +297,11 @@ function renderHelpContent() {
       <div class="help-feature-list">
         ${copy.tipsCards.map(c => `
           <div class="help-item-card">
-            <span class="help-item-icon">${c.icon}</span>
-            <div><strong>${c.title}</strong><p>${c.body}</p></div>
+            <div class="help-item-head">
+              <span class="help-item-icon" aria-hidden="true">${c.icon}</span>
+              <strong>${c.title}</strong>
+            </div>
+            <p>${c.body}</p>
           </div>
         `).join('')}
       </div>
@@ -302,6 +311,9 @@ function renderHelpContent() {
   document.querySelectorAll('[data-help-panel]').forEach((panel) => {
     panel.classList.toggle('hidden', panel.getAttribute('data-help-panel') !== activeHelpTab);
   });
+
+  const scrollEl = document.querySelector('#help-guide-modal .help-guide-scroll');
+  if (scrollEl) scrollEl.scrollTop = 0;
 }
 
 export function initHelpGuideModal({ isStandalone = false, onShare, onInstall } = {}) {
@@ -309,11 +321,19 @@ export function initHelpGuideModal({ isStandalone = false, onShare, onInstall } 
   helpBound = true;
 
   const modal = document.getElementById('help-guide-modal');
-  const closeModal = () => modal?.classList.add('hidden');
+  const closeModal = () => {
+    modal?.classList.add('hidden');
+    document.body.style.overflow = '';
+  };
 
   document.getElementById('btn-close-help-modal')?.addEventListener('click', closeModal);
   modal?.addEventListener('click', (e) => {
     if (e.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+      closeModal();
+    }
   });
 
   document.querySelectorAll('[data-help-tab]').forEach((btn) => {
@@ -355,6 +375,7 @@ export function openHelpGuideModal({ tab = 'about', lang = null, isStandalone = 
   if (helpInstallBtn) helpInstallBtn.classList.toggle('hidden', Boolean(isStandalone));
   renderHelpContent();
   modal.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
 }
 
 export { HELP_COPY };
