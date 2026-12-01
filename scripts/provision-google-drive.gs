@@ -3,7 +3,8 @@
  * Run this once inside https://script.google.com to create:
  *  - Ephphatha_Cloud_Root/
  *  - 00_System_Manifest_And_DB/ (with Ephphatha_Master_DB Google Sheet)
- *  - 01_Early_World/ through 12_The_Church/
+ *  - All 15 Official Reading Plan Audio Folders (12 Salvation History Periods + 3 Messianic Checkpoints):
+ *    01_Early_World/ through 15_The_Church/
  */
 
 function provisionEphphathaGoogleDriveHierarchy() {
@@ -17,13 +18,16 @@ function provisionEphphathaGoogleDriveHierarchy() {
     '03_Egypt_And_Exodus',
     '04_Desert_Wanderings',
     '05_Conquest_And_Judges',
-    '06_Royal_Kingdom',
-    '07_Divided_Kingdom',
-    '08_Exile',
-    '09_Return',
-    '10_Maccabean_Revolt',
-    '11_Messianic_Fulfillment',
-    '12_The_Church'
+    '06_Messianic_Checkpoint_John',
+    '07_Royal_Kingdom',
+    '08_Messianic_Checkpoint_Mark',
+    '09_Divided_Kingdom',
+    '10_Exile',
+    '11_Messianic_Checkpoint_Matthew',
+    '12_Return',
+    '13_Maccabean_Revolt',
+    '14_Messianic_Fulfillment',
+    '15_The_Church'
   ];
 
   var folderManifest = {};
@@ -105,9 +109,9 @@ function ensureMasterSchemaTabs_(ss) {
 }
 
 /**
- * HELPER: Automatically scans all 12 Period folders in Ephphatha_Cloud_Root,
- * detects the Day Number (1..365) from each filename (e.g. "Day 003.mp3", "003.m4a"),
- * and prints a ready-to-paste JSON Day Map!
+ * HELPER: Automatically scans all 15 Period & Messianic Checkpoint folders (recursively up to 3 levels)
+ * in Ephphatha_Cloud_Root, detects the Day Number (1..365) from each audio filename,
+ * skips short RF/duplicate clips when a full episode exists, and prints a ready-to-paste JSON Day Map!
  */
 function listAllAudioFileIdsInDrive() {
   var rootIter = DriveApp.getRootFolder().getFoldersByName('Ephphatha_Cloud_Root');
@@ -117,32 +121,50 @@ function listAllAudioFileIdsInDrive() {
   }
   var root = rootIter.next();
   var dayMap = {};
+  var dayBestSize = {};
   var details = [];
 
-  function scanFolder(folder) {
+  function scanFolder(folder, depth) {
+    if (depth > 3) return;
     var files = folder.getFiles();
     while (files.hasNext()) {
       var file = files.next();
       var name = file.getName();
+      if (!/\.(mp3|m4a|wav|ogg|aac)$/i.test(name)) continue;
       var dayMatch = name.match(/day[\s_.-]*0*(\d{1,3})(?!\d)/i) ||
                      name.match(/^0*(\d{1,3})(?:[\s_.-]|\b)/) ||
                      name.match(/(?:^|[\s_.-])0*(\d{3})(?:[\s_.-]|\.|$)/);
       if (dayMatch) {
         var dayNum = Number(dayMatch[1]);
         if (dayNum >= 1 && dayNum <= 365) {
-          dayMap[String(dayNum)] = file.getId();
-          details.push({ day: dayNum, fileName: name, fileId: file.getId(), folder: folder.getName() });
+          var size = file.getSize();
+          var key = String(dayNum);
+          // Prefer the larger/full audio file if a duplicate or short -RF clip exists
+          if (!dayMap[key] || size > (dayBestSize[key] || 0)) {
+            dayMap[key] = file.getId();
+            dayBestSize[key] = size;
+          }
+          details.push({ day: dayNum, fileName: name, fileId: file.getId(), sizeBytes: size, folder: folder.getName() });
         }
       }
     }
+    var subFolders = folder.getFolders();
+    while (subFolders.hasNext()) {
+      scanFolder(subFolders.next(), depth + 1);
+    }
   }
 
-  scanFolder(root);
-  var subFolders = root.getFolders();
-  while (subFolders.hasNext()) {
-    scanFolder(subFolders.next());
+  scanFolder(root, 0);
+
+  var missingDays = [];
+  for (var d = 1; d <= 365; d++) {
+    if (!dayMap[String(d)]) missingDays.push(d);
   }
 
+  Logger.log('=== DISCOVERED DAYS: ' + Object.keys(dayMap).length + ' / 365 (Missing: ' + missingDays.length + ') ===');
+  if (missingDays.length > 0) {
+    Logger.log('Missing Days: ' + JSON.stringify(missingDays));
+  }
   Logger.log('=== COPY & PASTE THIS JSON MAP INTO EPHPHATHA "SET AUDIO ID" BOX ===');
   Logger.log(JSON.stringify(dayMap));
   Logger.log('=== DETAILED FILE LIST ===');

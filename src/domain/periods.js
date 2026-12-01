@@ -63,27 +63,27 @@ export const DEFAULT_PERIODS = [
     span: '1 Sam 9–31, 2 Sam, 1 Kgs 1–11 & Mark', span_ml: '1 സാമുവൽ 9–31, 2 സാമുവൽ, 1 രാജാക്കന്മാർ 1–11, മർക്കോസ്', day_start: 106, day_end: 161,
     theme: 'Davidic Throne', theme_ml: 'ദാവീദിന്റെ സിംഹാസനം',
     accent_hex: '#846B9F', bg_soft_light: '#F2EEF6', bg_soft_dark: '#292433',
-    gdrive_folder: '/06_Royal_Kingdom/',
+    gdrive_folder: '/07_Royal_Kingdom/',
     era_date: 'c. 1050 – 930 BC (United Monarchy)',
     geography: 'Hebron, Jerusalem (City of David & Solomon’s Temple)',
     lineage: 'Saul → King David → King Solomon'
   },
   {
     id: 7, code: '07', name: 'Divided Kingdom', name_ml: 'വിഭജിക്കപ്പെട്ട രാജ്യം',
-    span: '1 Kgs 12–22, 2 Kgs 1–18', span_ml: '1 രാജാക്കന്മാർ 12–22, 2 രാജാക്കന്മാർ 1–18', day_start: 162, day_end: 184,
+    span: '1 Kgs 12–22, 2 Kgs 1–17', span_ml: '1 രാജാക്കന്മാർ 12–22, 2 രാജാക്കന്മാർ 1–17', day_start: 162, day_end: 183,
     theme: 'North vs. South', theme_ml: 'ഇസ്രായേലും യൂദായും',
     accent_hex: '#6B7C8E', bg_soft_light: '#EFF2F5', bg_soft_dark: '#252A32',
-    gdrive_folder: '/07_Divided_Kingdom/',
+    gdrive_folder: '/09_Divided_Kingdom/',
     era_date: '930 – 722 BC',
     geography: 'Samaria (North) & Jerusalem (South)',
     lineage: 'Rehoboam, Hezekiah (South) | Elijah, Elisha, Hosea, Amos (North)'
   },
   {
     id: 8, code: '08', name: 'Exile', name_ml: 'പ്രവാസം',
-    span: '2 Kgs 19–25, Prophets & Matthew', span_ml: '2 രാജാക്കന്മാർ 19–25, പ്രവാചകന്മാർ, മത്തായി', day_start: 185, day_end: 266,
+    span: '2 Kgs 18–25, Prophets & Matthew', span_ml: '2 രാജാക്കന്മാർ 18–25, പ്രവാചകന്മാർ, മത്തായി', day_start: 184, day_end: 266,
     theme: 'Captivity & Hope', theme_ml: 'പ്രവാസവും പ്രത്യാശയും',
     accent_hex: '#5484A4', bg_soft_light: '#ECF2F7', bg_soft_dark: '#212A33',
-    gdrive_folder: '/08_Exile/',
+    gdrive_folder: '/10_Exile/',
     era_date: '722 – 538 BC (Assyrian & Babylonian Captivities)',
     geography: 'Nineveh, Jerusalem, Babylon (Chebar Canal)',
     lineage: 'Josiah → Zedekiah | Prophets Isaiah, Jeremiah, Ezekiel, Daniel, Tobit'
@@ -93,7 +93,7 @@ export const DEFAULT_PERIODS = [
     span: 'Ezra, Nehemiah, Esther', span_ml: 'എസ്രാ, നെഹെമിയ, എസ്തേർ', day_start: 267, day_end: 281,
     theme: 'Rebuilding Jerusalem', theme_ml: 'ജെറുസലേമിന്റെ പുനർനിർമ്മാണം',
     accent_hex: '#AE844B', bg_soft_light: '#F7F2EA', bg_soft_dark: '#2E2921',
-    gdrive_folder: '/09_Return/',
+    gdrive_folder: '/12_Return/',
     era_date: '538 – c. 400 BC (Persian Period)',
     geography: 'Babylon, Susa, Rebuilt Jerusalem & Second Temple',
     lineage: 'Zerubbabel, Ezra, Nehemiah, Esther, Haggai, Zechariah, Malachi'
@@ -103,7 +103,7 @@ export const DEFAULT_PERIODS = [
     span: '1–2 Maccabees, Sirach, Wisdom', span_ml: '1–2 മക്കബായർ, പ്രഭാഷകൻ, ജ്ഞാനം', day_start: 282, day_end: 312,
     theme: 'Heroic Fidelity', theme_ml: 'ധീരമായ വിശ്വസ്തത',
     accent_hex: '#AC6E4E', bg_soft_light: '#F7EFEA', bg_soft_dark: '#2F2622',
-    gdrive_folder: '/10_Maccabean_Revolt/',
+    gdrive_folder: '/13_Maccabean_Revolt/',
     era_date: '175 – 63 BC (Hellenistic Period)',
     geography: 'Modin, Judea, Rededicated Temple in Jerusalem',
     lineage: 'Mattathias → Judas Maccabeus, Jonathan, Simon'
@@ -113,7 +113,7 @@ export const DEFAULT_PERIODS = [
     span: 'Gospel of Luke 1–24', span_ml: 'ലൂക്കാ 1–24', day_start: 313, day_end: 321,
     theme: 'Christ the Redeemer', theme_ml: 'ക്രിസ്തു രക്ഷകൻ',
     accent_hex: '#A88948', bg_soft_light: '#F6F2E8', bg_soft_dark: '#2D2920',
-    gdrive_folder: '/11_Messianic_Fulfillment/',
+    gdrive_folder: '/14_Messianic_Fulfillment/',
     era_date: 'c. 4 BC – AD 33',
     geography: 'Nazareth, Bethlehem, Sea of Galilee, Jerusalem, Golgotha',
     lineage: 'Jesus of Nazareth, Incarnate Word & Redeemer'
@@ -123,11 +123,33 @@ export const DEFAULT_PERIODS = [
     span: 'Acts, Epistles, Revelation', span_ml: 'അപ്പ. പ്രവർത്തനങ്ങൾ, ലേഖനങ്ങൾ, വെളിപാട്', day_start: 322, day_end: 365,
     theme: 'Holy Spirit & Mission', theme_ml: 'പരിശുദ്ധാത്മാവും പ്രേഷിതദൗത്യവും',
     accent_hex: '#5D7FA8', bg_soft_light: '#EDF1F7', bg_soft_dark: '#222935',
-    gdrive_folder: '/12_The_Church/',
+    gdrive_folder: '/15_The_Church/',
     era_date: 'AD 33 – c. AD 95 (Apostolic Era & New Jerusalem)',
     geography: 'Jerusalem, Antioch, Corinth, Rome, Patmos',
     lineage: 'Peter, Paul, John & the Apostles → The Universal Church'
   }
+];
+
+/**
+ * Authoritative 15-Folder Audio Hierarchy matching the official Bible in a Year Reading Plan PDF
+ * (12 Salvation History Periods + 3 Messianic Checkpoints: John, Mark, Matthew).
+ */
+export const PDF_AUDIO_FOLDERS_15 = [
+  { seq: 1, folder: '01_Early_World', local_folder: '1.Early World', name: 'Early World', day_start: 1, day_end: 5, is_checkpoint: false },
+  { seq: 2, folder: '02_Patriarchs', local_folder: '2.Patriarchs', name: 'Patriarchs', day_start: 6, day_end: 26, is_checkpoint: false },
+  { seq: 3, folder: '03_Egypt_And_Exodus', local_folder: '3.Egypt & Exodus', name: 'Egypt & Exodus', day_start: 27, day_end: 51, is_checkpoint: false },
+  { seq: 4, folder: '04_Desert_Wanderings', local_folder: '4.Desert Wanderings', name: 'Desert Wanderings', day_start: 52, day_end: 80, is_checkpoint: false },
+  { seq: 5, folder: '05_Conquest_And_Judges', local_folder: '5.Conquest and Judges', name: 'Conquest & Judges', day_start: 81, day_end: 98, is_checkpoint: false },
+  { seq: 6, folder: '06_Messianic_Checkpoint_John', local_folder: '6.Messianic Checkpoint', name: 'Messianic Checkpoint (John)', day_start: 99, day_end: 105, is_checkpoint: true, gospel: 'John' },
+  { seq: 7, folder: '07_Royal_Kingdom', local_folder: '7.Royal Kingdom', name: 'Royal Kingdom', day_start: 106, day_end: 153, is_checkpoint: false },
+  { seq: 8, folder: '08_Messianic_Checkpoint_Mark', local_folder: '8.Messianic Checkpoint', name: 'Messianic Checkpoint (Mark)', day_start: 154, day_end: 161, is_checkpoint: true, gospel: 'Mark' },
+  { seq: 9, folder: '09_Divided_Kingdom', local_folder: '9.Divided Kingdom', name: 'Divided Kingdom', day_start: 162, day_end: 183, is_checkpoint: false },
+  { seq: 10, folder: '10_Exile', local_folder: '10.Exile', name: 'Exile', day_start: 184, day_end: 257, is_checkpoint: false },
+  { seq: 11, folder: '11_Messianic_Checkpoint_Matthew', local_folder: '11.Messianic Checkpoint', name: 'Messianic Checkpoint (Matthew)', day_start: 258, day_end: 266, is_checkpoint: true, gospel: 'Matthew' },
+  { seq: 12, folder: '12_Return', local_folder: '12.Return', name: 'Return', day_start: 267, day_end: 281, is_checkpoint: false },
+  { seq: 13, folder: '13_Maccabean_Revolt', local_folder: '13.Maccabean Revolt', name: 'Maccabean Revolt', day_start: 282, day_end: 312, is_checkpoint: false },
+  { seq: 14, folder: '14_Messianic_Fulfillment', local_folder: '14.Messianic Fulfillment', name: 'Messianic Fulfillment', day_start: 313, day_end: 321, is_checkpoint: false },
+  { seq: 15, folder: '15_The_Church', local_folder: '15.The Church', name: 'The Church', day_start: 322, day_end: 365, is_checkpoint: false }
 ];
 
 /**
@@ -233,6 +255,7 @@ export function buildFull365Curriculum(manifestData = {}) {
     const ytRec = YOUTUBE_365_MAP?.[String(day)];
     const dailyTitle = DAILY_TITLES[day];
     const featured = featuredDays[String(day)] || null;
+    const audioFolder = PDF_AUDIO_FOLDERS_15.find(f => day >= f.day_start && day <= f.day_end) || PDF_AUDIO_FOLDERS_15[0];
     const episodeTitleEn = ytRec?.episode_title || featured?.episode_title || dailyTitle?.en || `${period.name} — Day ${dayOffsetInPeriod + 1}`;
     const episodeTitleMl = featured?.episode_title_ml || dailyTitle?.ml || `${period.name_ml} — ദിവസം ${dayOffsetInPeriod + 1}`;
 
@@ -241,6 +264,8 @@ export function buildFull365Curriculum(manifestData = {}) {
       day_number: day,
       period_id: period.id,
       period,
+      audio_folder: audioFolder.folder,
+      messianic_checkpoint: audioFolder.is_checkpoint ? { name: audioFolder.name, gospel: audioFolder.gospel, folder: audioFolder.folder } : null,
       episode_title: episodeTitleEn,
       episode_title_ml: episodeTitleMl,
       readings,

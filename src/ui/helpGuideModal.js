@@ -6,10 +6,10 @@
 const HELP_COPY = {
   en: {
     eyebrow: '❓ Ephphatha Guide',
-    title: 'Our Story & How to Use',
+    title: 'Background & How It Helps',
     subtitle: 'Simple daily Bible reading & listening (Ages 10–80+)',
     tabs: {
-      about: '📖 Our Story',
+      about: '📖 Background',
       howto: '🧭 Daily Habit',
       options: '🗂️ Options',
       tips: '💡 Easy Tips'
@@ -21,7 +21,9 @@ const HELP_COPY = {
       'Just as Jesus said <em>“Ephphatha”</em> to open the ears of the deaf man, our prayer is that God opens our hearts to hear His Word every day. In just <strong>15–20 minutes a day</strong>, anyone can read and listen through all <strong>73 books of the Holy Bible in 365 days</strong>.',
     aboutBannerSubMl:
       '‘എഫ്ഫാത്താ’ എന്നാൽ ‘തുറക്കപ്പെടുക’. ദിവസവും 15–20 മിനിറ്റ് കൊണ്ട് വിശുദ്ധ ബൈബിൾ (73 പുസ്തകങ്ങൾ) മലയാളത്തിലും ഇംഗ്ലീഷിലും വായിക്കാനും കേൾക്കാനും സഹായിക്കുന്ന സൗജന്യ ആപ്പാണിത്.',
-    aboutCards: [
+    aboutBackgroundHeading: 'Background',
+    aboutBenefitsHeading: 'How It Helps You Every Day',
+    aboutBackgroundCards: [
       {
         icon: '⛪',
         title: 'How Ephphatha Started',
@@ -31,16 +33,28 @@ const HELP_COPY = {
         icon: '🎙️',
         title: 'Read by Parish Families & Priests',
         body: 'Every day’s Malayalam readings are recorded by <strong>volunteer readers from our parish families</strong>, followed by a short daily reflection and blessing by <strong>Fr. Joseph Alex</strong>. English audio (<strong>Fr. Mike Schmitz</strong>) is also built right in.'
-      },
+      }
+    ],
+    aboutBenefitCards: [
       {
         icon: '🗺️',
-        title: 'Why the 12-Period Timeline Works',
+        title: 'Understand the Whole Story of the Bible',
         body: 'Instead of getting lost reading cover-to-cover, the 365-day plan follows the <strong>12 Periods of the Great Adventure Bible Timeline</strong>—so the story of the Holy Bible makes clear sense from Genesis to Revelation.'
       },
       {
+        icon: '👨‍👩‍👧‍👦',
+        title: 'Helpful for Every Age — Kids, Parents & Seniors',
+        body: 'Kids can read English and Malayalam side-by-side, busy parents can listen hands-free while driving or cooking, and seniors can use larger text and clear audio without eye strain.'
+      },
+      {
+        icon: '✨',
+        title: 'Builds a Peaceful Daily Habit',
+        body: 'Track your 365-day progress, unlock Era Milestone Cards, save favorite verses and personal prayer notes, or read together with family and friends in <strong>Fellowship</strong>.'
+      },
+      {
         icon: '🌍',
-        title: 'English, Malayalam & Offline Ready',
-        body: 'Read English (RSV-2CE, BSB, WEB) and Malayalam (POC, MOV) side-by-side or one at a time. Your notes and bookmarks stay private on your device and work even without internet.'
+        title: 'Bilingual & Ready Even Offline',
+        body: 'Read English (RSV-2CE, BSB, WEB) and Malayalam (POC, MOV) together or one at a time. Your notes and bookmarks stay private on your device and work even without internet.'
       }
     ],
     howtoSteps: [
@@ -105,8 +119,8 @@ const HELP_COPY = {
 
   ml: {
     eyebrow: '❓ എഫ്ഫാത്താ സഹായി',
-    title: 'ആപ്പിന്റെ കഥയും ഉപയോഗവും',
-    subtitle: 'കുട്ടികൾക്കും കുടുംബങ്ങൾക്കും മുതിർന്നവർക്കും ലളിതമായി ഉപയോഗിക്കാം',
+    title: 'ആപ്പിന്റെ പശ്ചാത്തലവും പ്രയോജനവും',
+    subtitle: 'കുട്ടികൾക്കും മുതിർന്നവർക്കും എളുപ്പത്തിൽ വായിക്കാനും കേൾക്കാനും',
     tabs: {
       about: '📖 ആപ്പിനെക്കുറിച്ച്',
       howto: '🧭 ഉപയോഗിക്കാൻ',
@@ -119,7 +133,9 @@ const HELP_COPY = {
     aboutBannerBody:
       '‘എഫ്ഫാത്താ’ എന്നാൽ ‘തുറക്കപ്പെടുക’. ബധിരന്റെ കാതുകൾ യേശു തുറന്നതുപോലെ, ദിവസവും ദൈവവചനം കേൾക്കാൻ നമ്മുടെ ഹൃദയവും തുറക്കപ്പെടട്ടെ എന്നതാണ് ഈ യാത്രയുടെ പ്രാർത്ഥന. ദിവസവും <strong>15–20 മിനിറ്റ്</strong> മാറ്റിവച്ചാൽ ഒരു വർഷം കൊണ്ട് <strong>വിശുദ്ധ ബൈബിൾ (73 പുസ്തകങ്ങൾ)</strong> മുഴുവൻ വായിക്കാനും കേൾക്കാനും കഴിയും.',
     aboutBannerSubMl: '',
-    aboutCards: [
+    aboutBackgroundHeading: 'ആപ്പിന്റെ പശ്ചാത്തലം',
+    aboutBenefitsHeading: 'ദിവസേനയുള്ള പ്രയോജനങ്ങൾ',
+    aboutBackgroundCards: [
       {
         icon: '⛪',
         title: 'ഈ ആപ്പ് എങ്ങനെ തുടങ്ങി?',
@@ -129,16 +145,28 @@ const HELP_COPY = {
         icon: '🎙️',
         title: 'ഇടവകാംഗങ്ങളുടെ ശബ്ദവും വൈദിക സന്ദേശവും',
         body: 'ദിവസേനയുള്ള മലയാളം വായനകൾ നമ്മുടെ ഇടവകയിലെ <strong>കുടുംബാംഗങ്ങൾ</strong> തന്നെ വായിച്ചു റെക്കോർഡ് ചെയ്തവയാണ്. വായനയ്ക്ക് ശേഷം <strong>ഫാ. ജോസഫ് അലക്സിന്റെ</strong> ചെറിയ ധ്യാനവും ആശീർവാദവുമുണ്ട്. ഇംഗ്ലീഷ് ഓഡിയോയും (<strong>Fr. Mike Schmitz</strong>) ഇതിൽ ലഭ്യമാണ്.'
-      },
+      }
+    ],
+    aboutBenefitCards: [
       {
         icon: '🗺️',
-        title: '12 കാലഘട്ടങ്ങളിലൂടെ എളുപ്പത്തിൽ മനസ്സിലാക്കാം',
+        title: 'ബൈബിൾ മുഴുവനായി എളുപ്പത്തിൽ മനസ്സിലാക്കാം',
         body: 'ആദ്യം മുതൽ അവസാനം വരെ വായിക്കുമ്പോൾ പലപ്പോഴും ഇടയ്ക്കുവച്ചു വഴിതെറ്റാറുണ്ട്. എന്നാൽ <strong>12 ബൈബിൾ കാലഘട്ടങ്ങളായി (Timeline)</strong> ക്രമീകരിച്ചിരിക്കുന്നതിനാൽ ഉൽപത്തി മുതൽ വെളിപാട് വരെ ദൈവത്തിന്റെ സ്നേഹകഥ വ്യക്തമായി മനസ്സിലാകും.'
       },
       {
+        icon: '👨‍👩‍👧‍👦',
+        title: 'കുട്ടികൾക്കും തിരക്കുള്ളവർക്കും മുതിർന്നവർക്കും ഒരുപോലെ സഹായകം',
+        body: 'കുട്ടികൾക്ക് മലയാളവും ഇംഗ്ലീഷും ഒരുമിച്ച് വായിച്ചു പഠിക്കാം; ജോലിത്തിരക്കുള്ളവർക്ക് യാത്രയിലോ അടുക്കളയിലോ കേൾക്കാം; മുതിർന്നവർക്ക് വലിയ അക്ഷരങ്ങളിലും തെളിഞ്ഞ ശബ്ദത്തിലും കണ്ണിന് ആയാസമില്ലാതെ ഉപയോഗിക്കാം.'
+      },
+      {
+        icon: '✨',
+        title: 'ദിവസവും വചനത്തോടൊപ്പം നടക്കാൻ',
+        body: '365 ദിവസത്തെ വായനാ പുരോഗതി കാണാനും, പ്രിയപ്പെട്ട വചനങ്ങളും പ്രാർത്ഥനാ കുറിപ്പുകളും സൂക്ഷിക്കാനും, <strong>Fellowship</strong> വഴി കുടുംബത്തോടൊപ്പം ഒരുമിച്ച് വായിക്കാനും സഹായിക്കുന്നു.'
+      },
+      {
         icon: '🌍',
-        title: 'മലയാളവും ഇംഗ്ലീഷും • ഓഫ്‌ലൈൻ സൗകര്യം',
-        body: 'മലയാളം (<strong>POC, MOV</strong>) ബൈബിളും ഇംഗ്ലീഷ് (<strong>RSV-2CE, BSB, WEB</strong>) ബൈബിളും ഒരേ സ്ക്രീനിലോ ഒറ്റ ഭാഷയായോ വായിക്കാം. നിങ്ങളുടെ കുറിപ്പുകളും ബുക്ക്‌മാർക്കുകളും ഫോണിൽ തന്നെ സുരക്ഷിതമായിരിക്കും.'
+        title: 'മലയാളവും ഇംഗ്ലീഷും • ഇന്റർനെറ്റ് ഇല്ലാതെയും വായിക്കാം',
+        body: 'മലയാളം (<strong>POC, MOV</strong>), ഇംഗ്ലീഷ് (<strong>RSV-2CE, BSB, WEB</strong>) ബൈബിളുകൾ ഒരേ സ്ക്രീനിലോ ഒറ്റ ഭാഷയായോ വായിക്കാം. നിങ്ങളുടെ കുറിപ്പുകളും ബുക്ക്‌മാർക്കുകളും ഫോണിൽ തന്നെ സുരക്ഷിതമായിരിക്കും; നെറ്റ് ഇല്ലാതെയും വായിക്കാം.'
       }
     ],
     howtoSteps: [
@@ -241,22 +269,29 @@ function renderHelpContent() {
 
   const aboutPanel = document.querySelector('[data-help-panel="about"]');
   if (aboutPanel) {
+    const renderCards = (cards = []) => cards.map(c => `
+      <div class="help-item-card">
+        <div class="help-item-head">
+          <span class="help-item-icon" aria-hidden="true">${c.icon}</span>
+          <strong>${c.title}</strong>
+        </div>
+        <p>${c.body}</p>
+      </div>
+    `).join('');
+
     aboutPanel.innerHTML = `
       <div class="help-welcome-banner">
         <div class="help-welcome-title">${copy.aboutBannerTitle}</div>
         <p class="help-welcome-text">${copy.aboutBannerBody}</p>
         ${copy.aboutBannerSubMl ? `<p class="help-welcome-ml lang-ml">${copy.aboutBannerSubMl}</p>` : ''}
       </div>
+      <div class="help-section-label">${copy.aboutBackgroundHeading}</div>
       <div class="help-feature-list">
-        ${copy.aboutCards.map(c => `
-          <div class="help-item-card">
-            <div class="help-item-head">
-              <span class="help-item-icon" aria-hidden="true">${c.icon}</span>
-              <strong>${c.title}</strong>
-            </div>
-            <p>${c.body}</p>
-          </div>
-        `).join('')}
+        ${renderCards(copy.aboutBackgroundCards)}
+      </div>
+      <div class="help-section-label">${copy.aboutBenefitsHeading}</div>
+      <div class="help-feature-list">
+        ${renderCards(copy.aboutBenefitCards)}
       </div>
     `;
   }

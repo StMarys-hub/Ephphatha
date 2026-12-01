@@ -5273,6 +5273,31 @@ body[data-lang-pref="en"] .canonical-verse-ml {
   gap: 10px;
 }
 
+.help-section-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--period-color);
+  margin: 4px 2px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--period-color) 25%, var(--border-subtle));
+}
+
+.help-guide-card.help-lang-ml .help-section-label {
+  font-size: 0.9rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .help-item-card {
   display: flex;
   flex-direction: column;

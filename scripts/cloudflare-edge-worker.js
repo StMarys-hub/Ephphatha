@@ -112,7 +112,7 @@ function extractDayNumberFromFilename(name = '') {
 async function listDriveChildren(folderId, env, authHeader) {
   const apiKeyParam = env.GDRIVE_API_KEY ? `&key=${encodeURIComponent(env.GDRIVE_API_KEY)}` : '';
   const query = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
-  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&pageSize=1000&fields=files(id,name,mimeType)${apiKeyParam}`;
+  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&pageSize=1000&fields=files(id,name,mimeType,size)${apiKeyParam}`;
   const headers = {};
   if (authHeader) headers.Authorization = authHeader;
 
@@ -152,8 +152,8 @@ export default {
 
     // ========================================================================
     // ROUTE 1: Automatic Folder Audio Discovery (`/discover/:folderId`)
-    // Scans a shared Google Drive folder (and its 12 Period subfolders) to
-    // automatically map "Day 001", "Day 003", etc. to their Google Drive File IDs!
+    // Recursively scans a shared Google Drive folder (up to 3 levels deep across
+    // all 15 Period + Messianic Checkpoint subfolders) to map Day 001..365 to File IDs!
     // ========================================================================
     if (url.pathname.startsWith('/discover/')) {
       const rootFolderId = url.pathname.replace('/discover/', '').replace(/[^a-zA-Z0-9_-]/g, '');
@@ -165,32 +165,56 @@ export default {
       }
 
       const authHeader = await getGoogleDriveAuthHeader(env);
-      const topItems = await listDriveChildren(rootFolderId, env, authHeader);
+      const allFiles = [];
+      let foldersScanned = 0;
 
-      const subFolders = topItems.filter(f => f.mimeType === 'application/vnd.google-apps.folder');
-      const directFiles = topItems.filter(f => f.mimeType !== 'application/vnd.google-apps.folder');
+      async function walkDriveFolder(folderId, depth = 0) {
+        if (depth > 3) return;
+        foldersScanned += 1;
+        const items = await listDriveChildren(folderId, env, authHeader);
+        const subFolders = items.filter(f => f.mimeType === 'application/vnd.google-apps.folder');
+        const directFiles = items.filter(f => f.mimeType !== 'application/vnd.google-apps.folder');
+        allFiles.push(...directFiles);
+        if (subFolders.length > 0 && depth < 3) {
+          await Promise.all(subFolders.map(sf => walkDriveFolder(sf.id, depth + 1)));
+        }
+      }
 
-      // Scan all period subfolders in parallel
-      const subFolderResults = await Promise.all(
-        subFolders.map(sf => listDriveChildren(sf.id, env, authHeader))
-      );
+      await walkDriveFolder(rootFolderId, 0);
 
-      const allFiles = [...directFiles, ...subFolderResults.flat()];
       const dayMap = {};
+      const dayBestSize = {};
       const matchedFiles = [];
 
       for (const file of allFiles) {
+        if (!/\.(mp3|m4a|wav|ogg|aac)$/i.test(file.name || '') && !(file.mimeType || '').startsWith('audio/')) {
+          continue;
+        }
         const dayNum = extractDayNumberFromFilename(file.name);
         if (dayNum) {
-          dayMap[String(dayNum)] = file.id;
-          matchedFiles.push({ day: dayNum, name: file.name, id: file.id });
+          const key = String(dayNum);
+          const fileSize = Number(file.size || 0);
+          // Prefer larger/full audio file if a duplicate or short -RF clip exists for the same day
+          if (!dayMap[key] || fileSize > (dayBestSize[key] || 0)) {
+            dayMap[key] = file.id;
+            dayBestSize[key] = fileSize;
+          }
+          matchedFiles.push({ day: dayNum, name: file.name, id: file.id, size: fileSize });
         }
+      }
+
+      const missingDays = [];
+      for (let d = 1; d <= 365; d++) {
+        if (!dayMap[String(d)]) missingDays.push(d);
       }
 
       return new Response(
         JSON.stringify({
           folderId: rootFolderId,
-          discoveredCount: matchedFiles.length,
+          foldersScanned,
+          discoveredCount: Object.keys(dayMap).length,
+          missingCount: missingDays.length,
+          missingDays,
           dayMap,
           matchedFiles
         }),
