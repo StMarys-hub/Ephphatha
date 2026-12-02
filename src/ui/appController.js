@@ -11,7 +11,7 @@ import {
   initScriptureVault,
   onFailoverEvent,
   resolveVerseLocation
-} from '../adapters/bibleFailoverGateway.js?v=3.5.37';
+} from '../adapters/bibleFailoverGateway.js?v=3.6.0';
 import {
   createNewCohortInstance,
   fetchCohortByInviteCode,
@@ -105,6 +105,8 @@ import {
   getActiveVerseTexts,
   schedulePassageVersionPrefetch
 } from './verseVersionSwitcher.js?v=3.5.36';
+import { isChristmasSpecialActive } from '../domain/christmasSpecial.js?v=3.6.0';
+import { bootstrapChristmasSpecialApp } from './christmasSpecialController.js?v=3.6.0';
 
 const appState = {
   theme: localStorage.getItem('ephphatha_theme') || 'dark', // Default to Soft Matte Slate-Charcoal (#181B20)
@@ -138,6 +140,32 @@ export async function bootstrapEphphathaApp() {
   applyTheme(appState.theme);
   applyFontScale(appState.fontScale);
   applyTypographyAndLanguagePreferences();
+
+  // 1b. AD-HOC CHRISTMAS SPECIAL MODE (December 1 - 25: "Journey to Bethlehem")
+  // Locks/hides the 365-day curriculum, audio bar, fellowship, auth, and cloud sync;
+  // keeps only the 25-day Christmas reading sanctuary with local-only completion tracking.
+  if (isChristmasSpecialActive()) {
+    document.documentElement.setAttribute('data-mode', 'christmas-special');
+    document.getElementById('btn-toggle-theme')?.addEventListener('click', () => {
+      applyTheme(appState.theme === 'dark' ? 'light' : 'dark');
+    });
+    document.getElementById('btn-font-scaler')?.addEventListener('click', () => {
+      const order = ['100', '112', '125'];
+      const next = order[(order.indexOf(appState.fontScale) + 1) % order.length];
+      applyFontScale(next);
+    });
+    document.getElementById('btn-toggle-fullscreen')?.addEventListener('click', () => {
+      toggleFullScreenAppMode();
+    });
+    document.addEventListener('fullscreenchange', syncFullscreenUiState);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenUiState);
+    window.addEventListener('resize', syncFullscreenUiState);
+    syncFullscreenUiState();
+
+    await initLocalVault().catch(() => {});
+    await bootstrapChristmasSpecialApp();
+    return;
+  }
 
   // 2. Initialize Local-First IndexedDB Vault (<5ms, synchronous localStorage mirror + bounded IDB open)
   await initLocalVault();

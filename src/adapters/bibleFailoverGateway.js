@@ -389,8 +389,8 @@ export function parsePassageSegments(passageRef) {
   const segments = [];
 
   for (const rawPart of rawParts) {
-    // Support comma-separated chapters or books: e.g. "Esther 3, 13", "Esther 15, 6-7", "2 John, 3 John"
-    const subParts = rawPart.split(/\s*,\s*/).map(s => s.trim()).filter(Boolean);
+    // Support comma- or semicolon-separated chapters or books: e.g. "Esther 3, 13", "Genesis 3:15; 12:1-3", "2 John, 3 John"
+    const subParts = rawPart.split(/\s*[,;]\s*/).map(s => s.trim()).filter(Boolean);
     let inheritedBook = null;
 
     for (const part of subParts) {
@@ -723,7 +723,9 @@ async function fetchFullSequentialFromSecondaryMirror(passageRef, passageRefMl, 
 
   for (const seg of segments) {
     const queryStr = seg.vStart !== null
-      ? `${seg.bookEn} ${seg.chapter}:${seg.vStart}-${seg.vEnd}`
+      ? (seg.vEnd && seg.vEnd !== seg.vStart
+        ? `${seg.bookEn} ${seg.chapter}:${seg.vStart}-${seg.vEnd}`
+        : `${seg.bookEn} ${seg.chapter}:${seg.vStart}`)
       : `${seg.bookEn} ${seg.chapter}`;
     const [res, pocVerses] = await Promise.all([
       fetch(`https://bible-api.com/${encodeURIComponent(queryStr)}?translation=web`, { signal }),

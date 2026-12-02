@@ -4,7 +4,7 @@
  * preserving 100% offline readiness in Tier 4.
  */
 
-const CACHE_NAME = 'ephphatha-sanctuary-v3.5.48';
+const CACHE_NAME = 'ephphatha-sanctuary-v3.6.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -19,12 +19,17 @@ const CORE_ASSETS = [
   './assets/fonts/Rachana-Regular.woff2',
   './assets/fonts/Rachana-Bold.woff2',
   './src/styles/main.css',
+  './src/styles/christmasSpecial.css',
   './src/ui/appController.js',
+  './src/ui/christmasSpecialController.js',
+  './src/ui/christmasInstallModal.js',
+  './src/ui/christmasReminder.js',
   './src/ui/canonicalBibleController.js',
   './src/ui/verseVersionSwitcher.js',
   './src/ui/qrShareModal.js',
   './src/ui/helpGuideModal.js',
   './src/utils/qrCode.js',
+  './src/domain/christmasSpecial.js',
   './src/domain/canonicalBible.js',
   './src/domain/periods.js',
   './src/domain/biyReadingPlan365.js',
@@ -34,6 +39,7 @@ const CORE_ASSETS = [
   './src/domain/securityEngine.js',
   './src/domain/crdtEngine.js',
   './src/adapters/indexedDbRepo.js',
+  './src/adapters/christmasBeaconAdapter.js',
   './src/adapters/bibleFailoverGateway.js',
   './src/adapters/fellowshipGateway.js',
   './src/adapters/googleSheetsAdapter.js',
@@ -92,5 +98,27 @@ self.addEventListener('fetch', (event) => {
         return networkResponse;
       })
       .catch(() => caches.match(event.request, { ignoreSearch: true }))
+  );
+});
+
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsList) => {
+      for (const client of clientsList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client && targetUrl) {
+            client.navigate(targetUrl).catch(() => {});
+          }
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
   );
 });

@@ -23,7 +23,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Manjari:wght@400;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=3.5.48" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=3.6.0" />
+  <link rel="stylesheet" href="./src/styles/christmasSpecial.css?v=3.6.0" />
   <script>
     // Capture Android/Desktop native PWA install prompt synchronously before ES modules load
     window.__ephphathaInstallPrompt = null;
@@ -92,6 +93,9 @@
        ======================================================================== -->
   <main class="workspace-shell" id="workspace-shell">
     <div id="primary-view-column">
+
+      <!-- AD-HOC CHRISTMAS SPECIAL VIEW: "Journey to Bethlehem" (25-Day Plan, Dec 1 - 25) -->
+      <section id="view-christmas" class="hidden" aria-label="Journey to Bethlehem 25-Day Christmas Bible Reading Plan"></section>
 
       <!-- Direct 1-Tap App Install & QR Share Banner (Hidden if already in standalone app mode) -->
       <aside class="direct-install-banner" id="direct-install-banner">
@@ -1949,7 +1953,7 @@
 
 
   <script type="module">
-    const APP_VERSION = '3.5.48';
+    const APP_VERSION = '3.6.0';
     const RECOVER_KEY = 'ephphatha_sw_recover_' + APP_VERSION;
 
     async function recoverStaleMobileCacheOnce() {
@@ -1971,7 +1975,10 @@
     async function boot() {
       try {
         const mod = await import(`./src/ui/appController.js?v=${APP_VERSION}`);
-        window.selectJumpDay = (d) => mod.selectDay(d);
+        window.selectJumpDay = (d) => {
+          if (document.documentElement.getAttribute('data-mode') === 'christmas-special') return;
+          return mod.selectDay(d);
+        };
         await mod.bootstrapEphphathaApp();
       } catch (err) {
         console.error('Ephphatha boot error:', err);

@@ -26,7 +26,8 @@ const SHEET_NAMES = {
   COHORTS: 'Fellowship_Cohorts',
   MEMBERS: 'Cohort_Members',
   REFLECTIONS: 'Cohort_Reflections',
-  PRAYERS: 'Cohort_Prayers'
+  PRAYERS: 'Cohort_Prayers',
+  CHRISTMAS_STATS: 'Christmas_25_Stats'
 };
 
 const SHEET_HEADERS = {
@@ -94,6 +95,21 @@ const SHEET_HEADERS = {
     'praying_count',
     'is_answered',
     'created_at'
+  ],
+  [SHEET_NAMES.CHRISTMAS_STATS]: [
+    'device_id',
+    'plan_id',
+    'completed_count',
+    'percent',
+    'completed_days',
+    'last_opened_day',
+    'platform',
+    'install_mode',
+    'lang_mode',
+    'timezone',
+    'visits_count',
+    'first_seen_at',
+    'last_seen_at'
   ]
 };
 
@@ -172,6 +188,14 @@ function handleRequest_(params, body) {
 
       case 'savecohort':
         result.data = handleSaveCohort_(ss, payload);
+        break;
+
+      case 'syncchristmasbeacon':
+        result.data = handleSyncChristmasBeacon_(ss, payload);
+        break;
+
+      case 'getchristmasstats':
+        result.data = handleGetChristmasStats_(ss);
         break;
 
       default:
@@ -872,4 +896,166 @@ function handleSaveCohort_(ss, payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+/**
+ * 6. CHRISTMAS SPECIAL (25-DAY PLAN): ANONYMOUS PROGRESS BEACON UPSERT
+ * Upserts one anonymous row per device_id into `Christmas_25_Stats` (zero PII).
+ */
+function handleSyncChristmasBeacon_(ss, payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
+    if (!sheet) {
+      ensureAllSheetsExist_(ss);
+      sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
+    }
+
+    var deviceId = String(payload.deviceId || payload.device_id || '').trim().slice(0, 64);
+    if (!deviceId) {
+      return { ok: false, error: 'Missing deviceId' };
+    }
+
+    var planId = String(payload.planId || payload.plan_id || 'journey-to-bethlehem-25').trim().slice(0, 64);
+    var completedCount = Math.max(0, Math.min(25, Number(payload.completedCount || 0) || 0));
+    var percent = Math.max(0, Math.min(100, Number(payload.percent || Math.round((completedCount / 25) * 100)) || 0));
+    var completedDays = String(payload.completedDays || '').replace(/[^0-9,]/g, '').slice(0, 100);
+    var lastOpenedDay = Math.max(0, Math.min(25, Number(payload.lastOpenedDay || 0) || 0));
+    var platform = String(payload.platform || 'Unknown').trim().slice(0, 32);
+    var installMode = String(payload.installMode || 'Browser').trim().slice(0, 32);
+    var langMode = String(payload.langMode || 'bilingual').trim().slice(0, 32);
+    var timezone = String(payload.timezone || 'Unknown').trim().slice(0, 64);
+    var eventType = String(payload.eventType || 'app_open').trim().toLowerCase();
+    var nowIso = new Date().toISOString();
+
+    var data = sheet.getDataRange().getValues();
+    var existingRowIndex = -1;
+    var existingVisits = 0;
+    var existingFirstSeen = nowIso;
+    var existingLastDay = lastOpenedDay;
+
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0] || '').trim() === deviceId) {
+        existingRowIndex = i + 1;
+        existingVisits = Number(data[i][10] || 0) || 0;
+        existingFirstSeen = String(data[i][11] || nowIso);
+        if (!lastOpenedDay) {
+          existingLastDay = Number(data[i][5] || 0) || 0;
+        }
+        break;
+      }
+    }
+
+    var nextVisits = existingRowIndex > 0
+      ? (eventType === 'app_open' ? existingVisits + 1 : Math.max(1, existingVisits))
+      : 1;
+
+    var rowValues = [
+      deviceId,
+      planId,
+      completedCount,
+      percent,
+      completedDays,
+      lastOpenedDay || existingLastDay,
+      platform,
+      installMode,
+      langMode,
+      timezone,
+      nextVisits,
+      existingFirstSeen,
+      nowIso
+    ];
+
+    if (existingRowIndex > 0) {
+      sheet.getRange(existingRowIndex, 1, 1, rowValues.length).setValues([rowValues]);
+    } else {
+      sheet.appendRow(rowValues);
+    }
+
+    return {
+      ok: true,
+      deviceId: deviceId,
+      completedCount: completedCount,
+      visitsCount: nextVisits,
+      updatedAt: nowIso
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * 7. CHRISTMAS SPECIAL SUMMARY ANALYTICS (GET ?action=getchristmasstats)
+ * Returns aggregate reader counts, active today, per-day completions, and platform breakdown.
+ */
+function handleGetChristmasStats_(ss) {
+  var sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
+  if (!sheet) {
+    return {
+      totalReaders: 0,
+      activeToday: 0,
+      totalReadingsCompleted: 0,
+      finishedAll25Count: 0,
+      averageCompletedDays: 0,
+      platformBreakdown: {},
+      installModeBreakdown: {},
+      perDayCompletions: {}
+    };
+  }
+
+  var data = sheet.getDataRange().getValues();
+  var todayPrefix = new Date().toISOString().slice(0, 10);
+  var totalReaders = 0;
+  var activeToday = 0;
+  var totalReadingsCompleted = 0;
+  var finishedAll25Count = 0;
+  var platformBreakdown = {};
+  var installModeBreakdown = {};
+  var perDayCompletions = {};
+  for (var d = 1; d <= 25; d++) {
+    perDayCompletions['day_' + d] = 0;
+  }
+
+  for (var i = 1; i < data.length; i++) {
+    var row = data[i];
+    if (!String(row[0] || '').trim()) continue;
+    totalReaders++;
+
+    var cCount = Number(row[2] || 0) || 0;
+    totalReadingsCompleted += cCount;
+    if (cCount >= 25) finishedAll25Count++;
+
+    var lastSeen = String(row[12] || '');
+    if (lastSeen.indexOf(todayPrefix) === 0) activeToday++;
+
+    var plat = String(row[6] || 'Unknown');
+    platformBreakdown[plat] = (platformBreakdown[plat] || 0) + 1;
+
+    var mode = String(row[7] || 'Browser');
+    installModeBreakdown[mode] = (installModeBreakdown[mode] || 0) + 1;
+
+    var daysStr = String(row[4] || '');
+    if (daysStr) {
+      var parts = daysStr.split(',');
+      for (var p = 0; p < parts.length; p++) {
+        var dn = Number(parts[p]);
+        if (dn >= 1 && dn <= 25) {
+          perDayCompletions['day_' + dn] = (perDayCompletions['day_' + dn] || 0) + 1;
+        }
+      }
+    }
+  }
+
+  return {
+    totalReaders: totalReaders,
+    activeToday: activeToday,
+    totalReadingsCompleted: totalReadingsCompleted,
+    finishedAll25Count: finishedAll25Count,
+    averageCompletedDays: totalReaders ? Number((totalReadingsCompleted / totalReaders).toFixed(1)) : 0,
+    platformBreakdown: platformBreakdown,
+    installModeBreakdown: installModeBreakdown,
+    perDayCompletions: perDayCompletions
+  };
 }

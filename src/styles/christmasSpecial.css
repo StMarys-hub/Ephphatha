@@ -1,0 +1,2392 @@
+/* ============================================================================
+ * EPHPHATHA CHRISTMAS SPECIAL: "JOURNEY TO BETHLEHEM" (25-DAY PLAN)
+ * Scoped strictly to html[data-mode="christmas-special"] so toggling the
+ * December feature flag off leaves the 365-Day app 100% untouched.
+ * ============================================================================ */
+
+html[data-mode="christmas-special"] {
+  --xmas-bg: #0B1526;
+  --xmas-card: #112038;
+  --xmas-card-elevated: #162947;
+  --xmas-card-hover: #1A3154;
+  --xmas-border: rgba(232, 188, 95, 0.24);
+  --xmas-border-strong: rgba(242, 202, 116, 0.48);
+  --xmas-gold: #E8BC5F;
+  --xmas-gold-bright: #F6D484;
+  --xmas-gold-ink: #0B1526;
+  --xmas-gold-soft: rgba(232, 188, 95, 0.14);
+  --xmas-text: #F2ECE0;
+  --xmas-text-secondary: #B8C4D8;
+  --xmas-text-muted: #9AA9C2;
+  --xmas-success: #5FC086;
+  --xmas-success-soft: rgba(95, 192, 134, 0.16);
+  --xmas-crimson: #C9485B;
+  --xmas-shadow: 0 12px 34px rgba(3, 8, 18, 0.45);
+  --xmas-ribbon-bg: linear-gradient(135deg, #D29E42 0%, #F2CA74 50%, #C79136 100%);
+  --xmas-ribbon-text: #0C172B;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] {
+  --xmas-bg: #FAF4E8;
+  --xmas-card: #FFFDF8;
+  --xmas-card-elevated: #F5ECDC;
+  --xmas-card-hover: #EFE3CE;
+  --xmas-border: rgba(154, 107, 24, 0.3);
+  --xmas-border-strong: rgba(138, 92, 18, 0.58);
+  --xmas-gold: #8C5E12;
+  --xmas-gold-bright: #82540D;
+  --xmas-gold-ink: #FFFDF8;
+  --xmas-gold-soft: rgba(140, 94, 18, 0.12);
+  --xmas-text: #13233C;
+  --xmas-text-secondary: #394A63;
+  --xmas-text-muted: #526078;
+  --xmas-success: #1F6F3F;
+  --xmas-success-soft: rgba(31, 111, 63, 0.12);
+  --xmas-crimson: #A8283B;
+  --xmas-shadow: 0 8px 26px rgba(24, 36, 58, 0.09);
+  --xmas-ribbon-bg: linear-gradient(135deg, #162947 0%, #1F3961 55%, #13233C 100%);
+  --xmas-ribbon-text: #F6D484;
+}
+
+/* ── LOCK / HIDE ALL 365-DAY & NON-CHRISTMAS UI SURFACES ────────────────── */
+html[data-mode="christmas-special"] body {
+  background: var(--xmas-bg);
+  color: var(--xmas-text);
+  padding-bottom: 32px;
+}
+
+html[data-mode="christmas-special"] .top-header {
+  background: color-mix(in srgb, var(--xmas-bg) 94%, transparent);
+  border-bottom: 1px solid var(--xmas-border);
+}
+
+html[data-mode="christmas-special"] .top-header .icon-action-btn {
+  min-width: 44px;
+  min-height: 44px;
+  background: var(--xmas-card-elevated);
+  border: 1px solid var(--xmas-border);
+  color: var(--xmas-text);
+}
+
+html[data-mode="christmas-special"] .top-header .icon-action-btn:hover {
+  border-color: var(--xmas-gold);
+}
+
+html[data-mode="christmas-special"] #header-streak-count {
+  display: inline-flex !important;
+  align-items: center;
+}
+
+html[data-mode="christmas-special"] #direct-install-banner,
+html[data-mode="christmas-special"] #btn-header-auth,
+html[data-mode="christmas-special"] #header-cloud-sync-pill,
+html[data-mode="christmas-special"] #btn-open-help-modal,
+html[data-mode="christmas-special"] #btn-open-settings-drawer,
+html[data-mode="christmas-special"] #telemetry-inspector,
+html[data-mode="christmas-special"] .thumb-zone-dock,
+html[data-mode="christmas-special"] .bottom-tab-nav,
+html[data-mode="christmas-special"] .audio-player-bar,
+html[data-mode="christmas-special"] #view-home,
+html[data-mode="christmas-special"] #view-sanctuary,
+html[data-mode="christmas-special"] #view-bible,
+html[data-mode="christmas-special"] #view-curriculum,
+html[data-mode="christmas-special"] #view-fellowship,
+html[data-mode="christmas-special"] #view-vault {
+  display: none !important;
+}
+
+html[data-mode="christmas-special"] .workspace-shell {
+  display: block;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 18px 16px 48px;
+}
+
+html[data-mode="christmas-special"] .streak-pill {
+  background: var(--xmas-gold-soft);
+  border: 1px solid var(--xmas-border-strong);
+  color: var(--xmas-gold-bright);
+  font-weight: 700;
+}
+
+html[data-mode="christmas-special"] .streak-pill.xmas-pill-complete {
+  background: var(--xmas-success-soft);
+  border-color: var(--xmas-success);
+  color: var(--xmas-success);
+}
+
+/* ── HIGH-CONTRAST KEYBOARD FOCUS RING ──────────────────────────────────── */
+html[data-mode="christmas-special"] button:focus-visible,
+html[data-mode="christmas-special"] [role="button"]:focus-visible,
+html[data-mode="christmas-special"] [tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--xmas-gold-bright);
+  outline-offset: 2px;
+}
+
+/* ── FLOATING CHRISTMAS TOAST ───────────────────────────────────────────── */
+.xmas-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 200;
+  transform: translate(-50%, 16px);
+  opacity: 0;
+  pointer-events: none;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: #142744;
+  border: 1px solid #E8BC5F;
+  color: #FAF4E8;
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 0 10px 28px rgba(4, 10, 22, 0.52);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+}
+
+.xmas-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ── MAIN CONTAINER ─────────────────────────────────────────────────────── */
+.xmas-sanctuary-wrap,
+.xmas-reader-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ── HERO CARD (STAR OF BETHLEHEM NIGHT SKY) ────────────────────────────── */
+.xmas-hero-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--xmas-border-strong);
+  background: linear-gradient(165deg, #0D1B32 0%, #11223E 52%, #0B1628 100%);
+  color: #F5EFE4;
+  box-shadow: var(--xmas-shadow);
+}
+
+.xmas-hero-art-bg {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 245px;
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+.xmas-hero-sky-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.xmas-hero-content {
+  position: relative;
+  z-index: 1;
+  padding: 24px 24px 22px;
+  background: linear-gradient(180deg, rgba(11, 21, 38, 0.2) 0%, rgba(11, 21, 38, 0.72) 48%, rgba(11, 21, 38, 0.96) 100%);
+}
+
+/* Warm Candlelight Parchment Light Mode Hero Harmony */
+html[data-mode="christmas-special"][data-theme="light"] .xmas-hero-card {
+  background: #FFFDF8;
+  color: var(--xmas-text);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-hero-art-bg {
+  position: relative;
+  height: 165px;
+  background: linear-gradient(180deg, #0E1D36 0%, #162B4E 100%);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-hero-content {
+  background: #FFFDF8;
+  padding-top: 20px;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-special-badge {
+  background: rgba(140, 94, 18, 0.12);
+  border-color: rgba(140, 94, 18, 0.42);
+  color: #82540D;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-local-pill {
+  background: #F5ECDC;
+  border-color: var(--xmas-border);
+  color: var(--xmas-text-secondary);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-hero-title {
+  color: #13233C;
+  text-shadow: none;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-hero-subtitle-ml {
+  color: var(--xmas-text-secondary);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-hero-quote {
+  background: #F5ECDC;
+  border-left-color: #8C5E12;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-hero-quote p {
+  color: #13233C;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-hero-quote cite {
+  color: #82540D;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-hero-quote-ml {
+  color: #394A63;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-progress-panel {
+  background: #F5ECDC;
+  border-color: var(--xmas-border);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-progress-label {
+  color: var(--xmas-text);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-progress-fraction {
+  color: #82540D;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-progress-track {
+  background: rgba(19, 35, 60, 0.12);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-advent-candles {
+  color: var(--xmas-text-muted);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-candle-dot.lit {
+  color: #82540D;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-today-spotlight {
+  background: linear-gradient(135deg, #FBF3E2 0%, #F3E6CE 100%);
+  border-color: var(--xmas-border-strong);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-today-spotlight-kicker {
+  color: #82540D;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-today-spotlight-title {
+  color: #13233C;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-today-spotlight-title em {
+  color: #394A63;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-today-spotlight-ml {
+  color: #394A63;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-primary-btn {
+  background: linear-gradient(135deg, #162947 0%, #1F3961 100%);
+  color: #FAF4E8;
+  box-shadow: 0 4px 14px rgba(19, 35, 60, 0.2);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-secondary-btn {
+  background: #FFFDF8;
+  border-color: var(--xmas-gold);
+  color: var(--xmas-gold-bright);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-secondary-btn.is-done {
+  background: var(--xmas-success-soft);
+  border-color: var(--xmas-success);
+  color: var(--xmas-success);
+}
+
+.xmas-hero-kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.xmas-special-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(232, 188, 95, 0.18);
+  border: 1px solid rgba(246, 212, 132, 0.45);
+  color: #F6D484;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.xmas-local-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 30, 54, 0.72);
+  border: 1px solid rgba(184, 196, 216, 0.25);
+  color: #D2DCEB;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.xmas-hero-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 5vw, 2.8rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.12;
+  color: #F6D484;
+  text-shadow: 0 2px 18px rgba(246, 212, 132, 0.28);
+}
+
+.xmas-hero-subtitle-ml {
+  margin: 6px 0 0;
+  font-size: 0.98rem;
+  color: #D9E2F2;
+}
+
+.xmas-hero-quote {
+  margin: 16px 0 18px;
+  padding: 12px 16px;
+  border-left: 3px solid #E8BC5F;
+  background: rgba(16, 33, 59, 0.62);
+  border-radius: 0 12px 12px 0;
+}
+
+.xmas-hero-quote p {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.04rem;
+  line-height: 1.55;
+  color: #F5EFE4;
+}
+
+.xmas-hero-quote cite {
+  display: block;
+  margin-top: 6px;
+  font-style: normal;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #F2CA74;
+}
+
+.xmas-hero-quote-ml {
+  margin: 8px 0 0 !important;
+  font-family: var(--font-malayalam) !important;
+  font-style: normal !important;
+  font-size: 0.88rem !important;
+  color: #CEDAEF;
+}
+
+/* ── STARLIGHT PROGRESS PANEL ───────────────────────────────────────────── */
+.xmas-progress-panel {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(16, 33, 59, 0.76);
+  border: 1px solid rgba(232, 188, 95, 0.25);
+  margin-bottom: 16px;
+}
+
+.xmas-progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.88rem;
+}
+
+.xmas-progress-label {
+  color: #CBD6E8;
+  font-weight: 600;
+}
+
+.xmas-progress-fraction {
+  color: #F6D484;
+  font-size: 0.92rem;
+}
+
+.xmas-progress-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  overflow: hidden;
+}
+
+.xmas-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #C89337 0%, #F5CE74 60%, #FFF1C2 100%);
+  box-shadow: 0 0 12px rgba(245, 206, 116, 0.55);
+  transition: width 0.35s ease;
+}
+
+.xmas-advent-candles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 10px;
+  font-size: 0.74rem;
+  color: #93A4BE;
+}
+
+.xmas-candle-dot.lit {
+  color: #F6D484;
+  font-weight: 700;
+}
+
+/* ── FEATURED TODAY'S READING SPOTLIGHT ─────────────────────────────────── */
+.xmas-today-spotlight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(232, 188, 95, 0.16) 0%, rgba(22, 41, 71, 0.85) 100%);
+  border: 1px solid rgba(246, 212, 132, 0.45);
+}
+
+.xmas-today-spotlight-info {
+  flex: 1 1 260px;
+}
+
+.xmas-today-spotlight-kicker {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #F6D484;
+  margin-bottom: 4px;
+}
+
+.xmas-today-spotlight-title {
+  font-family: var(--font-serif);
+  font-size: 1.24rem;
+  font-weight: 700;
+  color: #FAF4E8;
+  line-height: 1.3;
+}
+
+.xmas-today-spotlight-title em {
+  font-weight: 400;
+  color: #E2D9C7;
+}
+
+.xmas-today-spotlight-ml {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: #C7D4E8;
+}
+
+.xmas-today-spotlight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.xmas-primary-btn,
+.xmas-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-family: var(--font-sans);
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.xmas-primary-btn {
+  border: none;
+  background: linear-gradient(135deg, #D9A648 0%, #F5CE74 100%);
+  color: #0B1526;
+  box-shadow: 0 4px 16px rgba(245, 206, 116, 0.32);
+}
+
+.xmas-primary-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(245, 206, 116, 0.46);
+}
+
+.xmas-secondary-btn {
+  border: 1px solid rgba(246, 212, 132, 0.45);
+  background: rgba(15, 30, 54, 0.72);
+  color: #F6D484;
+}
+
+.xmas-secondary-btn:hover {
+  background: rgba(232, 188, 95, 0.18);
+}
+
+.xmas-secondary-btn.is-done {
+  border-color: #5FC086;
+  background: rgba(95, 192, 134, 0.2);
+  color: #9EE7BA;
+}
+
+/* ── MILESTONE / COMPLETION CELEBRATION BANNER ──────────────────────────── */
+.xmas-milestone-banner {
+  padding: 16px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card);
+  text-align: center;
+}
+
+.xmas-milestone-banner.is-grand-finale {
+  background: linear-gradient(135deg, rgba(232, 188, 95, 0.2) 0%, rgba(95, 192, 134, 0.16) 100%);
+  border-color: var(--xmas-gold);
+}
+
+.xmas-milestone-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--xmas-gold-bright);
+  margin-bottom: 4px;
+}
+
+.xmas-milestone-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.32rem;
+  color: var(--xmas-text);
+}
+
+.xmas-milestone-body {
+  margin: 6px 0 0;
+  font-size: 0.92rem;
+  color: var(--xmas-text-secondary);
+}
+
+/* ── 4 POSTER SECTION CARDS ─────────────────────────────────────────────── */
+.xmas-sections-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.xmas-section-card {
+  border-radius: 18px;
+  border: 1px solid var(--xmas-border);
+  background: var(--xmas-card);
+  box-shadow: var(--xmas-shadow);
+  padding: 18px 18px 14px;
+}
+
+.xmas-section-card.section-complete {
+  border-color: color-mix(in srgb, var(--xmas-success) 55%, var(--xmas-gold));
+}
+
+.xmas-section-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.xmas-section-ribbon {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: var(--xmas-ribbon-bg);
+  color: var(--xmas-ribbon-text);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+}
+
+.xmas-section-count {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--xmas-gold-soft);
+  border: 1px solid var(--xmas-border);
+  color: var(--xmas-gold-bright);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.xmas-section-count.complete {
+  background: var(--xmas-success-soft);
+  border-color: var(--xmas-success);
+  color: var(--xmas-success);
+}
+
+.xmas-section-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--xmas-border);
+}
+
+.xmas-section-ml {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-section-sub {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-section-emblem-wrap {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--xmas-gold-soft);
+  border: 1px solid var(--xmas-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── DAY ROWS (1-TAP CHECKBOX + READER LAUNCH) ──────────────────────────── */
+.xmas-days-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.xmas-day-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: var(--xmas-card-elevated);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.xmas-day-row:hover {
+  background: var(--xmas-card-hover);
+  border-color: var(--xmas-border-strong);
+}
+
+.xmas-day-row.is-today {
+  border-color: var(--xmas-gold);
+  box-shadow: 0 0 0 1px var(--xmas-gold-soft);
+}
+
+.xmas-day-row.is-completed {
+  background: color-mix(in srgb, var(--xmas-card-elevated) 84%, var(--xmas-success) 16%);
+  border-color: color-mix(in srgb, var(--xmas-success) 38%, transparent);
+}
+
+.xmas-check-btn {
+  flex-shrink: 0;
+  width: 52px;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--xmas-border);
+  cursor: pointer;
+  border-radius: 12px 0 0 12px;
+}
+
+.xmas-check-box {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 2px solid var(--xmas-gold);
+  background: transparent;
+  color: #0B1526;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 900;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.xmas-check-btn.checked .xmas-check-box {
+  background: var(--xmas-success);
+  border-color: var(--xmas-success);
+  color: #FFFFFF;
+  transform: scale(1.04);
+}
+
+.xmas-day-open-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 8px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.xmas-date-pill {
+  flex-shrink: 0;
+  min-width: 64px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--xmas-gold);
+  color: var(--xmas-gold-ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+.xmas-date-pill.today-pill {
+  box-shadow: 0 0 12px rgba(232, 188, 95, 0.45);
+}
+
+.xmas-day-text-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.xmas-day-primary-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.38;
+}
+
+.xmas-day-ref {
+  font-size: 1rem;
+  color: var(--xmas-text);
+  font-weight: 700;
+}
+
+.xmas-day-sep {
+  color: var(--xmas-text-muted);
+}
+
+.xmas-day-subtitle {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.98rem;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-today-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--xmas-crimson);
+  color: #FFF7F7;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  vertical-align: middle;
+}
+
+.xmas-day-ml-line {
+  font-size: 0.84rem;
+  color: var(--xmas-text-muted);
+}
+
+.xmas-day-chevron {
+  flex-shrink: 0;
+  color: var(--xmas-gold-bright);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+/* ── FOOTER LOCK NOTICE ─────────────────────────────────────────────────── */
+.xmas-footer-lock-card {
+  text-align: center;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px dashed var(--xmas-border);
+  background: var(--xmas-card);
+}
+
+.xmas-footer-holly {
+  color: var(--xmas-gold-bright);
+  letter-spacing: 0.35em;
+  margin-bottom: 6px;
+}
+
+.xmas-footer-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--xmas-text);
+}
+
+.xmas-footer-desc {
+  margin: 6px auto 0;
+  max-width: 600px;
+  font-size: 0.83rem;
+  line-height: 1.55;
+  color: var(--xmas-text-secondary);
+}
+
+/* ── DAY READER VIEW ────────────────────────────────────────────────────── */
+.xmas-reader-topbar {
+  position: sticky;
+  top: calc(60px + env(safe-area-inset-top, 0px));
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--xmas-card) 94%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--xmas-border-strong);
+  box-shadow: var(--xmas-shadow);
+}
+
+.xmas-back-btn,
+.xmas-complete-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.xmas-back-label-short {
+  display: none;
+}
+
+.xmas-back-btn {
+  border: 1px solid var(--xmas-border);
+  background: var(--xmas-card-elevated);
+  color: var(--xmas-text);
+}
+
+.xmas-back-btn:hover {
+  border-color: var(--xmas-gold);
+}
+
+.xmas-reader-day-counter {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-complete-chip {
+  border: 1px solid var(--xmas-gold);
+  background: var(--xmas-gold-soft);
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-complete-chip.is-done {
+  border-color: var(--xmas-success);
+  background: var(--xmas-success-soft);
+  color: var(--xmas-success);
+}
+
+.xmas-reader-hero {
+  padding: 20px 22px;
+  border-radius: 18px;
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card);
+  box-shadow: var(--xmas-shadow);
+}
+
+.xmas-reader-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.xmas-reader-section-pill {
+  padding: 4px 11px;
+  border-radius: 6px;
+  background: var(--xmas-ribbon-bg);
+  color: var(--xmas-ribbon-text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.xmas-reader-theme-pill {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-reader-date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.xmas-reader-ref {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.55rem, 4vw, 2.05rem);
+  font-weight: 700;
+  color: var(--xmas-text);
+}
+
+.xmas-reader-subtitle {
+  margin: 6px 0 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.15rem;
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-reader-subtitle-ml {
+  margin: 4px 0 0;
+  font-size: 0.94rem;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-reader-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--xmas-border);
+}
+
+.xmas-lang-segmented,
+.xmas-ver-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--xmas-card-elevated);
+  border: 1px solid var(--xmas-border);
+  gap: 3px;
+}
+
+.xmas-seg-btn,
+.xmas-ver-btn {
+  min-height: 44px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--xmas-text-secondary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.xmas-seg-btn.active,
+.xmas-ver-btn.active {
+  background: var(--xmas-gold);
+  color: var(--xmas-gold-ink);
+}
+
+/* ── SCRIPTURE PASSAGE CARD ─────────────────────────────────────────────── */
+.xmas-scripture-card {
+  border-radius: 18px;
+  border: 1px solid var(--xmas-border);
+  background: var(--xmas-card);
+  box-shadow: var(--xmas-shadow);
+  padding: 20px 22px;
+}
+
+.xmas-scripture-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--xmas-border);
+}
+
+.xmas-scripture-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-scripture-source-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--xmas-text-muted);
+}
+
+.xmas-verses-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.xmas-loading-state,
+.xmas-empty-state {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--xmas-text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.xmas-loading-star {
+  font-size: 1.6rem;
+  color: var(--xmas-gold-bright);
+  animation: xmasPulseStar 1.6s ease-in-out infinite;
+}
+
+@keyframes xmasPulseStar {
+  0%, 100% { opacity: 0.45; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+
+.xmas-chapter-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 2px;
+  color: var(--xmas-gold-bright);
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.xmas-chapter-divider::before,
+.xmas-chapter-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--xmas-border-strong);
+}
+
+.xmas-verse-item {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--xmas-card-elevated);
+  border: 1px solid transparent;
+}
+
+.xmas-verse-item:hover {
+  border-color: var(--xmas-border);
+}
+
+.xmas-verse-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.xmas-verse-num-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--xmas-gold-soft);
+  color: var(--xmas-gold-bright);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.xmas-speak-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--xmas-border);
+  background: transparent;
+  color: var(--xmas-text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.xmas-speak-btn.speaking {
+  border-color: var(--xmas-gold);
+  background: var(--xmas-gold-soft);
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-verse-en {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  line-height: 1.68;
+  color: var(--xmas-text);
+}
+
+.xmas-verse-ml {
+  margin: 8px 0 0;
+  font-family: var(--font-malayalam);
+  font-size: 1.06rem;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-verses-container.is-ml-only .xmas-verse-ml {
+  margin-top: 0;
+  font-size: 1.14rem;
+  color: var(--xmas-text);
+}
+
+/* ── GROW IN THE CHRISTMAS SPIRIT CARD ──────────────────────────────────── */
+.xmas-spirit-card {
+  border-radius: 18px;
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card);
+  box-shadow: var(--xmas-shadow);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.xmas-spirit-kicker {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-spirit-header h3 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.38rem;
+  color: var(--xmas-text);
+}
+
+.xmas-spirit-block {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--xmas-card-elevated);
+  border-left: 3px solid var(--xmas-gold);
+}
+
+.xmas-spirit-block.is-action {
+  border-left-color: var(--xmas-success);
+}
+
+.xmas-spirit-block.is-prayer {
+  border-left-color: var(--xmas-crimson);
+}
+
+.xmas-spirit-block-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--xmas-gold-bright);
+  margin-bottom: 6px;
+}
+
+.xmas-spirit-text,
+.xmas-spirit-prayer {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: var(--xmas-text);
+}
+
+.xmas-spirit-prayer {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.08rem;
+}
+
+.xmas-spirit-text-ml,
+.xmas-spirit-prayer-ml {
+  margin: 8px 0 0;
+  font-size: 0.94rem;
+  color: var(--xmas-text-secondary);
+}
+
+/* ── READER BOTTOM ACTIONS ──────────────────────────────────────────────── */
+.xmas-reader-footer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.xmas-complete-hero-btn {
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--xmas-gold);
+  background: linear-gradient(135deg, #D9A648 0%, #F5CE74 100%);
+  color: #0B1526;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(232, 188, 95, 0.28);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-complete-hero-btn {
+  background: linear-gradient(135deg, #162947 0%, #1F3961 100%);
+  border-color: #162947;
+  color: #FAF4E8;
+  box-shadow: 0 6px 18px rgba(19, 35, 60, 0.2);
+}
+
+.xmas-complete-hero-btn.is-done {
+  border-color: var(--xmas-success) !important;
+  background: var(--xmas-success-soft) !important;
+  color: var(--xmas-success) !important;
+  box-shadow: none !important;
+}
+
+.xmas-share-day-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card);
+  color: var(--xmas-text);
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.xmas-share-day-btn:hover {
+  border-color: var(--xmas-gold);
+  background: var(--xmas-card-elevated);
+}
+
+.xmas-prev-next-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.xmas-nav-day-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 54px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--xmas-border);
+  background: var(--xmas-card);
+  color: var(--xmas-text);
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.xmas-nav-day-btn.is-next {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.xmas-nav-day-btn:hover {
+  border-color: var(--xmas-gold);
+  background: var(--xmas-card-elevated);
+}
+
+.xmas-nav-day-btn small {
+  font-weight: 500;
+  font-size: 0.78rem;
+  color: var(--xmas-text-muted);
+}
+
+/* ── REDUCED MOTION SUPPORT ─────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .xmas-loading-star {
+    animation: none;
+  }
+  .xmas-progress-fill,
+  .xmas-toast,
+  .xmas-primary-btn,
+  .xmas-secondary-btn,
+  .xmas-day-row,
+  .xmas-check-box {
+    transition: none;
+  }
+}
+
+/* ── RESPONSIVE MOBILE POLISH ───────────────────────────────────────────── */
+@media (max-width: 600px) {
+  html[data-mode="christmas-special"] .workspace-shell {
+    padding: 12px 10px 36px;
+  }
+
+  .xmas-hero-content {
+    padding: 18px 16px;
+  }
+
+  .xmas-section-card,
+  .xmas-reader-hero,
+  .xmas-scripture-card,
+  .xmas-spirit-card {
+    padding: 16px 14px;
+  }
+
+  .xmas-day-open-btn {
+    padding: 10px 10px 10px 6px;
+    gap: 8px;
+  }
+
+  .xmas-date-pill {
+    min-width: 56px;
+    font-size: 0.76rem;
+    padding: 3px 7px;
+  }
+
+  .xmas-today-spotlight-actions {
+    width: 100%;
+  }
+
+  .xmas-primary-btn,
+  .xmas-secondary-btn {
+    flex: 1 1 auto;
+  }
+
+  .xmas-reader-topbar {
+    top: calc(56px + env(safe-area-inset-top, 0px));
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .xmas-back-label-full {
+    display: none;
+  }
+  .xmas-back-label-short {
+    display: inline;
+  }
+}
+
+
+/* ============================================================================
+ * INSTALL APP BANNER & ANIMATED APPLE iPHONE/iPAD WALKTHROUGH MODAL
+ * ============================================================================ */
+.xmas-install-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card);
+  box-shadow: var(--xmas-shadow);
+}
+
+.xmas-install-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 240px;
+}
+
+.xmas-install-icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--xmas-gold-soft);
+  border: 1px solid var(--xmas-border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+}
+
+.xmas-install-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--xmas-text);
+}
+
+.xmas-install-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--xmas-gold);
+  color: var(--xmas-gold-ink);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.xmas-install-sub {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-install-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.xmas-install-primary-btn,
+.xmas-install-apple-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.xmas-install-primary-btn {
+  border: none;
+  background: var(--xmas-gold);
+  color: var(--xmas-gold-ink);
+}
+
+.xmas-install-apple-btn {
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card-elevated);
+  color: var(--xmas-text);
+}
+
+.xmas-install-dismiss-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--xmas-border);
+  background: transparent;
+  color: var(--xmas-text-muted);
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.xmas-footer-actions {
+  margin-top: 14px;
+}
+
+.xmas-footer-install-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-gold-soft);
+  color: var(--xmas-gold-bright);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.xmas-apple-logo-svg {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: -2px;
+}
+
+.xmas-footer-install-btn:hover {
+  border-color: var(--xmas-gold);
+}
+
+/* ── INSTALL MODAL BACKDROP & DIALOG ────────────────────────────────────── */
+.xmas-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(5, 11, 22, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.xmas-install-modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border-radius: 20px;
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card);
+  color: var(--xmas-text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  padding: 20px 20px 22px;
+}
+
+.xmas-install-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.xmas-install-modal-kicker {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-install-modal-header h3 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.38rem;
+  color: var(--xmas-text);
+}
+
+.xmas-modal-close-btn {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--xmas-border);
+  background: var(--xmas-card-elevated);
+  color: var(--xmas-text);
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.xmas-install-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--xmas-card-elevated);
+  border: 1px solid var(--xmas-border);
+  margin-bottom: 16px;
+}
+
+.xmas-install-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--xmas-text-secondary);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.xmas-install-tab-btn.active {
+  background: var(--xmas-gold);
+  color: var(--xmas-gold-ink);
+}
+
+.xmas-safari-tip {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--xmas-gold-soft);
+  border: 1px solid var(--xmas-border);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--xmas-text);
+  margin-bottom: 14px;
+}
+
+/* ── ANIMATED iPHONE SAFARI MOCKUP ──────────────────────────────────────── */
+.xmas-ios-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 12px;
+  border-radius: 16px;
+  background: var(--xmas-card-elevated);
+  border: 1px solid var(--xmas-border);
+  margin-bottom: 16px;
+}
+
+.xmas-ios-phone {
+  position: relative;
+  width: 236px;
+  height: 316px;
+  border-radius: 30px;
+  border: 4px solid #30425F;
+  background: #0B1526;
+  color: #F5EFE4;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+}
+
+.xmas-ios-notch {
+  width: 76px;
+  height: 14px;
+  margin: 7px auto 4px;
+  border-radius: 999px;
+  background: #050B16;
+  flex-shrink: 0;
+}
+
+.xmas-ios-screen {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.xmas-ios-mini-hero {
+  padding: 14px 10px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #132544 0%, #0D1B32 100%);
+  border: 1px solid rgba(232, 188, 95, 0.35);
+  text-align: center;
+}
+
+.xmas-ios-mini-star {
+  display: block;
+  font-size: 1.5rem;
+  color: #F6D484;
+  text-shadow: 0 0 12px rgba(246, 212, 132, 0.7);
+}
+
+.xmas-ios-mini-title {
+  margin-top: 4px;
+  font-family: var(--font-serif);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #F6D484;
+}
+
+.xmas-ios-mini-sub {
+  font-size: 0.68rem;
+  color: #B8C4D8;
+  margin-top: 2px;
+}
+
+/* Safari Bottom Toolbar */
+.xmas-ios-safari-bar {
+  height: 44px;
+  padding: 0 16px;
+  background: #14233C;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1rem;
+  color: #8EA3C4;
+  flex-shrink: 0;
+}
+
+.xmas-ios-share-target {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #F6D484;
+  transition: background 0.25s ease, transform 0.25s ease;
+}
+
+/* Step 1 Active: Highlight Share Icon */
+.xmas-ios-phone[data-step="1"] .xmas-ios-share-target {
+  background: rgba(246, 212, 132, 0.22);
+  transform: scale(1.12);
+}
+
+/* Step 2 Overlay: iOS Share Sheet */
+.xmas-ios-sheet {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  padding: 8px 10px 10px;
+  border-radius: 16px 16px 0 0;
+  background: #1E2E49;
+  border: 1px solid rgba(246, 212, 132, 0.35);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+  transform: translateY(115%);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.xmas-ios-phone[data-step="2"] .xmas-ios-sheet {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.xmas-ios-sheet-handle {
+  width: 32px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.28);
+  margin: 0 auto 4px;
+}
+
+.xmas-ios-sheet-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.xmas-ios-sheet-row.muted {
+  background: rgba(255, 255, 255, 0.05);
+  color: #93A4BE;
+}
+
+.xmas-ios-sheet-row.highlight-row {
+  background: rgba(232, 188, 95, 0.2);
+  border: 1px solid #F6D484;
+  color: #FFF7DF;
+}
+
+.xmas-ios-plus-box {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1.5px solid #F6D484;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  color: #F6D484;
+}
+
+/* Step 3 Overlay: Tap Add & Home Screen Pop */
+.xmas-ios-homescreen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(160deg, #11223E 0%, #091323 100%);
+  padding: 10px 12px;
+  opacity: 0;
+  transform: scale(0.95);
+  pointer-events: none;
+  transition: opacity 0.38s ease, transform 0.38s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.xmas-ios-phone[data-step="3"] .xmas-ios-homescreen {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.xmas-ios-phone[data-step="3"] .xmas-ios-mini-hero {
+  opacity: 0;
+}
+
+.xmas-ios-add-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 0.72rem;
+}
+
+.xmas-ios-add-bar .muted-txt {
+  color: #8FA2BF;
+}
+
+.ios-add-btn {
+  position: relative;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: #F2CA74;
+  color: #0B1526;
+  font-weight: 800;
+}
+
+.xmas-ios-app-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.xmas-ios-dummy-app {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.09);
+  margin: 0 auto;
+}
+
+.xmas-ios-new-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.xmas-ios-app-icon {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #162B4E 0%, #0C182D 100%);
+  border: 2px solid #F6D484;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #F6D484;
+  box-shadow: 0 0 16px rgba(246, 212, 132, 0.55);
+}
+
+.xmas-ios-phone[data-step="3"] .xmas-ios-app-icon {
+  animation: xmasIconPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.xmas-ios-app-name {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #F5EFE4;
+}
+
+.xmas-sparkle {
+  position: absolute;
+  font-style: normal;
+  font-size: 0.7rem;
+  color: #FFF7DF;
+  animation: xmasPulseStar 1.2s ease-in-out infinite;
+}
+.xmas-sparkle.s1 { top: -8px; right: -7px; }
+.xmas-sparkle.s2 { bottom: -6px; left: -7px; animation-delay: 0.4s; }
+
+/* Animated Pulsing Tap Rings */
+.xmas-tap-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 2.5px solid #F6D484;
+  transform: translate(-50%, -50%) scale(0.5);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.xmas-ios-phone[data-step="1"] .step1-ring,
+.xmas-ios-phone[data-step="2"] .step2-ring,
+.xmas-ios-phone[data-step="3"] .step3-ring {
+  animation: xmasTapPulse 1.4s ease-out infinite;
+}
+
+@keyframes xmasTapPulse {
+  0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0.95; }
+  70% { transform: translate(-50%, -50%) scale(1.45); opacity: 0.15; }
+  100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+}
+
+@keyframes xmasIconPop {
+  0% { transform: scale(0.5); opacity: 0.3; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Animation Controls */
+.xmas-ios-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.xmas-ios-step-pills {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--xmas-card);
+  border: 1px solid var(--xmas-border);
+}
+
+.xmas-ios-step-pill {
+  min-height: 38px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--xmas-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.xmas-ios-step-pill.active {
+  background: var(--xmas-gold);
+  color: var(--xmas-gold-ink);
+}
+
+.xmas-ios-autoplay-btn {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card);
+  color: var(--xmas-gold-bright);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Step List */
+.xmas-install-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.xmas-install-step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--xmas-border);
+  background: var(--xmas-card-elevated);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.xmas-install-step-item.active {
+  border-color: var(--xmas-gold);
+  background: color-mix(in srgb, var(--xmas-card-elevated) 86%, var(--xmas-gold) 14%);
+}
+
+.xmas-install-step-item p {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-step-num {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--xmas-gold);
+  color: var(--xmas-gold-ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.xmas-native-install-box {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--xmas-gold-soft);
+  border: 1px solid var(--xmas-border-strong);
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.xmas-native-install-box p {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-tap-ring,
+  .xmas-sparkle,
+  .xmas-ios-app-icon {
+    animation: none !important;
+  }
+}
+
+
+/* ============================================================================
+ * DAILY 5:00 AM MORNING REMINDER POPUP & PILL
+ * ============================================================================ */
+.xmas-hero-kicker-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.xmas-reminder-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(232, 188, 95, 0.2);
+  border: 1px solid rgba(246, 212, 132, 0.52);
+  color: #F6D484;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.xmas-reminder-pill-btn:hover {
+  background: rgba(232, 188, 95, 0.3);
+  transform: translateY(-1px);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-reminder-pill-btn {
+  background: rgba(140, 94, 18, 0.12);
+  border-color: rgba(140, 94, 18, 0.45);
+  color: #82540D;
+}
+
+.xmas-reminder-modal {
+  width: 100%;
+  max-width: 500px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border-radius: 22px;
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card);
+  color: var(--xmas-text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  padding: 20px 22px 22px;
+}
+
+.xmas-reminder-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.xmas-reminder-dawn-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--xmas-gold-soft);
+  border: 1px solid var(--xmas-border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.55rem;
+}
+
+.xmas-reminder-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-reminder-title {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.48rem;
+  line-height: 1.24;
+  color: var(--xmas-text);
+}
+
+.xmas-reminder-sub-ml {
+  margin: 4px 0 14px;
+  font-size: 0.9rem;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-reminder-day-card {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--xmas-card-elevated);
+  border: 1px solid var(--xmas-border-strong);
+  margin-bottom: 14px;
+}
+
+.xmas-reminder-day-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.xmas-reminder-theme {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-reminder-ref {
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: var(--xmas-text);
+}
+
+.xmas-reminder-ref em {
+  font-weight: 400;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-reminder-ref-ml {
+  margin-top: 3px;
+  font-size: 0.88rem;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-reminder-action-preview {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--xmas-border);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--xmas-text);
+}
+
+.xmas-reminder-primary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.xmas-reminder-setup-box {
+  padding: 14px 15px;
+  border-radius: 14px;
+  background: var(--xmas-gold-soft);
+  border: 1px solid var(--xmas-border);
+}
+
+.xmas-reminder-setup-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--xmas-gold-bright);
+  margin-bottom: 4px;
+}
+
+.xmas-reminder-setup-desc {
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-reminder-setup-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.xmas-reminder-ics-btn,
+.xmas-reminder-notif-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.xmas-reminder-ics-btn {
+  border: 1px solid var(--xmas-gold);
+  background: var(--xmas-card);
+  color: var(--xmas-gold-bright);
+}
+
+.xmas-reminder-notif-btn {
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card-elevated);
+  color: var(--xmas-text);
+}
+
+.xmas-reminder-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--xmas-text-secondary);
+  cursor: pointer;
+}
+
+.xmas-reminder-toggle-row input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--xmas-gold);
+  flex-shrink: 0;
+}
+
+
+/* ============================================================================
+ * INSTALLED-ONLY WHATSAPP SHARE BANNER ("SHARE THE JOY OF BETHLEHEM")
+ * ============================================================================ */
+.xmas-wa-share-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(37, 211, 102, 0.42);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--xmas-card) 88%, #25D366 12%) 0%, var(--xmas-card) 100%);
+  box-shadow: var(--xmas-shadow);
+}
+
+.xmas-wa-share-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 240px;
+}
+
+.xmas-wa-icon-badge {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(37, 211, 102, 0.16);
+  border: 1px solid rgba(37, 211, 102, 0.45);
+  color: #25D366;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-wa-icon-badge {
+  color: #168A41;
+  border-color: rgba(22, 138, 65, 0.4);
+}
+
+.xmas-wa-share-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--xmas-text);
+}
+
+.xmas-wa-share-sub {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--xmas-text-secondary);
+}
+
+.xmas-wa-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: #1FA855;
+  color: #FFFFFF;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(31, 168, 85, 0.3);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.xmas-wa-share-btn:hover {
+  background: #1B944B;
+  transform: translateY(-1px);
+}
+
+.xmas-wa-logo-svg {
+  display: inline-block;
+  flex-shrink: 0;
+}
