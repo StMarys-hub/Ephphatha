@@ -1,9 +1,9 @@
 /**
  * EPHPHATHA ADAPTER LAYER: 4-TIER CIRCUIT-BREAKER BIBLE TEXT FAILOVER PIPELINE
  * Guarantees 99.999% Full-Chapter Sequential Scripture Availability across
- * English (BSB / RSV2CE / WEB), Malayalam (POC Bible - പി.ഒ.സി. ബൈബിൾ), and Latin Vulgate (VULG).
+ * English (NABRE / RSV2CE / BSB / WEB), Malayalam (POC Bible - പി.ഒ.സി. ബൈബിൾ), and Latin Vulgate (VULG).
  *
- * TIER 1: Primary Online Multilingual Bible Gateway (BSB/RSV2CE + POC Malayalam + VULG, Timeout: 3500ms)
+ * TIER 1: Primary Online Multilingual Bible Gateway (NABRE/RSV2CE/BSB + POC Malayalam + VULG, Timeout: 3500ms)
  * TIER 2: Secondary Public Scripture Mirror API (bible-api.com Full Chapter Range + POC Mirror, Timeout: 3500ms)
  * TIER 3: Google Drive Cloud Text Mirror (/00_System_Manifest_And_DB/scripture_fallback_vault.json)
  * TIER 4: Local IndexedDB & Service Worker Offline Scripture Vault (0ms "Offline Ready")
@@ -12,7 +12,7 @@
 import { checkRateLimit, decodeEntitiesForTextContent, sanitizeUserString, validateScripturePayload } from '../domain/securityEngine.js';
 import { getRecordSync, putRecord } from './indexedDbRepo.js';
 
-export const ENGLISH_BIBLE_VERSIONS = ['RSV2CE', 'BSB', 'WEB'];
+export const ENGLISH_BIBLE_VERSIONS = ['NABRE', 'RSV2CE', 'BSB', 'WEB'];
 export const MALAYALAM_BIBLE_VERSIONS = ['POC', 'MOV'];
 
 const MAX_ALT_CHAPTER_CACHE = 80;
@@ -157,12 +157,25 @@ export function normalizeMalayalamKoottaksharam(str) {
     .replace(/\u0D15\u0D4D\u200D/g, '\u0D7F');
 }
 
+function getNabreVerseShift(ver, bookId, chapter) {
+  // NABRE follows Masoretic verse numbering (1-verse shift vs RSV2CE/POC) in Isaiah 9 & Micah 5
+  const bId = Number(bookId);
+  const ch = Number(chapter);
+  return (String(ver || '').toUpperCase() === 'NABRE' && ((bId === 23 && ch === 9) || (bId === 33 && ch === 5))) ? 1 : 0;
+}
+
 function cleanVerseHtml(str) {
+  const withoutFootnotes = String(str || '')
+    // Strip NABRE / Bolls.life footnote markers (e.g., "t<sup>[1]</sup>" or "<sup>[AA]</sup>") while protecting real words ("a", "A", "I")
+    .replace(/(?:^|\s)(?![aAI]\b)[a-z]\s*<sup\b[^>]*>[\s\S]*?<\/sup>/gi, ' ')
+    .replace(/<sup\b[^>]*>[\s\S]*?<\/sup>/gi, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
   return decodeEntitiesForTextContent(
     sanitizeUserString(
-      normalizeMalayalamKoottaksharam(
-        String(str || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-      ),
+      normalizeMalayalamKoottaksharam(withoutFootnotes),
       'verse_text'
     )
   );
@@ -181,9 +194,11 @@ function setAltChapterCacheEntry(cacheKey, entry) {
 }
 
 export function getDefaultLanguageVersions(preferredVersion = '', bookId = 1) {
-  const pref = preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : '') || 'RSV2CE';
-  let en = 'RSV2CE';
-  if (Number(bookId) <= 66) {
+  const pref = preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : '') || 'NABRE';
+  let en = 'NABRE';
+  if (pref === 'RSV2CE') {
+    en = 'RSV2CE';
+  } else if (Number(bookId) <= 66) {
     if (pref === 'BSB') {
       en = 'BSB';
     } else if (pref === 'WEB') {
@@ -268,8 +283,8 @@ export async function fetchChapterTranslationMap(version, bookId, pocId, chapter
     return unavailable;
   }
 
-  // Only RSV2CE covers the 7 Deuterocanonical books on bolls.life
-  if (bId > 66 && ver !== 'RSV2CE') {
+  // NABRE and RSV2CE both cover the 7 Deuterocanonical books on bolls.life
+  if (bId > 66 && ver !== 'NABRE' && ver !== 'RSV2CE') {
     const unavailable = { status: 'unavailable', versesByNum: null };
     setAltChapterCacheEntry(cacheKey, unavailable);
     return unavailable;
@@ -301,8 +316,9 @@ export async function fetchChapterTranslationMap(version, bookId, pocId, chapter
         return unavailable;
       }
       const versesByNum = new Map();
+      const shift = getNabreVerseShift(ver, bId, ch);
       for (const item of arr) {
-        const vNum = Number(item?.verse);
+        const vNum = Number(item?.verse) + shift;
         const cleaned = cleanVerseHtml(item?.text || '');
         if (vNum > 0 && isUsableVerseText(cleaned)) {
           versesByNum.set(vNum, cleaned);
@@ -584,7 +600,7 @@ async function fetchFullSequentialFromMultilingualGateway(passageRef, passageRef
   const segments = parsePassageSegments(passageRef);
   const allVerses = [];
   let cueIndex = 0;
-  const userVersion = preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : '') || 'RSV2CE';
+  const userVersion = preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : '') || 'NABRE';
   const showLatin = typeof localStorage !== 'undefined' && localStorage.getItem('ephphatha_show_latin') === 'true';
   const vaultMatch = fallbackVaultMemory?.passages?.[passageRef];
 
@@ -657,9 +673,10 @@ async function fetchFullSequentialFromMultilingualGateway(passageRef, passageRef
     const laMap = new Map(laArr.map(x => [Number(x.verse), cleanVerseHtml(x.text)]));
 
     // Seed LRU chapter cache for instant version switching back to primary
+    const nabreShift = getNabreVerseShift(enTrans, seg.bookId, seg.chapter);
     const enVersesSeed = new Map();
     enArr.forEach(x => {
-      const vNum = Number(x?.verse);
+      const vNum = Number(x?.verse) + nabreShift;
       const cleaned = cleanVerseHtml(x?.text || '');
       if (vNum > 0 && isUsableVerseText(cleaned)) enVersesSeed.set(vNum, cleaned);
     });
@@ -675,11 +692,12 @@ async function fetchFullSequentialFromMultilingualGateway(passageRef, passageRef
     const sortedEn = [...enArr].sort((a, b) => Number(a.verse) - Number(b.verse));
 
     for (const vObj of sortedEn) {
-      const vNum = Number(vObj.verse);
+      const rawEnNum = Number(vObj.verse);
+      const vNum = rawEnNum + nabreShift;
       if (seg.vStart !== null && vNum < seg.vStart) continue;
       if (seg.vEnd !== null && vNum > seg.vEnd) continue;
 
-      const refEnLabel = `${seg.bookEn} ${seg.chapter}:${vNum}`;
+      const refEnLabel = `${seg.bookEn} ${seg.chapter}:${rawEnNum}`;
       const refMlLabel = `${seg.bookMl} ${seg.chapter}:${vNum}`;
       const exactVault = vaultMatch?.verses?.find(vv => Number(vv.chapter || seg.chapter) === seg.chapter && Number(vv.verse) === vNum);
       const rawMl = mlMap.get(vNum);
@@ -706,7 +724,7 @@ async function fetchFullSequentialFromMultilingualGateway(passageRef, passageRef
   return {
     reference_en: passageRef,
     reference_ml: passageRefMl || passageRef,
-    translation_en: primaryEnTrans || 'RSV2CE',
+    translation_en: primaryEnTrans || 'NABRE',
     translation_ml: 'POC',
     verses: allVerses
   };
@@ -776,7 +794,7 @@ async function fetchFullSequentialFromSecondaryMirror(passageRef, passageRefMl, 
  */
 export async function fetchPassageWithFailover(passageRef, passageRefMl = '', options = {}) {
   const tStart = performance.now();
-  const preferredVersion = options.preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : 'RSV2CE') || 'RSV2CE';
+  const preferredVersion = options.preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : 'NABRE') || 'NABRE';
 
   // Check rate limiter first
   const rateCheck = checkRateLimit(`fetch_scripture:${passageRef}`);

@@ -13,7 +13,7 @@ import {
   getChristmasDayByNumber,
   getChristmasTodayInfo,
   isChristmasDayComplete
-} from '../domain/christmasSpecial.js?v=3.6.0';
+} from '../domain/christmasSpecial.js?v=3.6.1';
 
 const KEY_REMINDER_ENABLED = 'ephphatha_xmas_5am_enabled';
 const KEY_REMINDER_DISMISSED_DATE = 'ephphatha_xmas_5am_dismissed_date';
@@ -112,7 +112,7 @@ export function download25Day5AmCalendarAlarm(showToast = null) {
       `URL:${appUrl}#christmas-day-${item.day}`,
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      `DESCRIPTION:${escapeIcsText(`Good Morning! Time for ${item.ref} — ${item.title}`)}`,
+      `DESCRIPTION:${escapeIcsText(`Praise be to Jesus Christ! Time for ${item.ref} — ${item.title}`)}`,
       'TRIGGER:PT0M',
       'END:VALARM',
       'END:VEVENT'
@@ -144,7 +144,7 @@ export function download25Day5AmCalendarAlarm(showToast = null) {
 async function fireNativeBrowserNotification(day) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return false;
   const title = `⭐ Journey to Bethlehem — ${day.dateLabel}`;
-  const body = `Good Morning! Today’s 5:00 AM reading: ${day.ref} (${day.title})`;
+  const body = `Praise be to Jesus Christ! Today’s 5:00 AM reading: ${day.ref} (${day.title})`;
   const options = {
     body,
     icon: './icon-192.png',
@@ -241,10 +241,12 @@ export function openMorningReminderModal({
 
       <div class="xmas-reminder-kicker">✦ DAILY 5:00 AM CHRISTMAS REMINDER</div>
       <h3 id="xmas-reminder-title" class="xmas-reminder-title">
-        ${done ? `Peace Be With You — ${escapeHtml(day.dateLabel)} Complete!` : `Good Morning! Your ${escapeHtml(day.dateLabel)} Reading Awaits`}
+        ${done ? `Praise be to Jesus Christ! — ${escapeHtml(day.dateLabel)} Complete` : `Praise be to Jesus Christ! — ${escapeHtml(day.dateLabel)} Reading`}
       </h3>
       <p class="xmas-reminder-sub-ml lang-ml" lang="ml">
-        സുപ്രഭാതം! ഇന്നത്തെ ക്രിസ്മസ് ബൈബിൾ വായനയ്ക്കായി ഹൃദയം ഒരുക്കാം.
+        ${done
+          ? 'ഈശോ മിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ! ഇന്നത്തെ വായന പൂർത്തിയായി.'
+          : 'ഈശോ മിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ! ഇന്നത്തെ തിരുവചന വായനയ്ക്കായി നമുക്കൊരുങ്ങാം.'}
       </p>
 
       <div class="xmas-reminder-day-card">

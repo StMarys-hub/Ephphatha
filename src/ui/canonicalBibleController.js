@@ -12,7 +12,7 @@ import {
   getNextCanonicalChapter,
   getPrevCanonicalChapter
 } from '../domain/canonicalBible.js';
-import { fetchPassageWithFailover, resolveVerseLocation } from '../adapters/bibleFailoverGateway.js?v=3.5.37';
+import { fetchPassageWithFailover, resolveVerseLocation } from '../adapters/bibleFailoverGateway.js?v=3.6.1';
 import { getAllRecordsMapSync, getAllRecordsSync, putRecord, deleteRecord } from '../adapters/indexedDbRepo.js';
 import { shareOrSaveVerseCard } from '../domain/crdtEngine.js';
 import {
@@ -23,7 +23,7 @@ import {
   refreshVerseBadgeForMode,
   schedulePassageVersionPrefetch,
   updateVerseActionButton
-} from './verseVersionSwitcher.js?v=3.5.36';
+} from './verseVersionSwitcher.js?v=3.6.1';
 
 export const canonicalState = {
   activeFilter: 'ALL',

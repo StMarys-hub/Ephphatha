@@ -11,7 +11,7 @@ import {
   initScriptureVault,
   onFailoverEvent,
   resolveVerseLocation
-} from '../adapters/bibleFailoverGateway.js?v=3.6.0';
+} from '../adapters/bibleFailoverGateway.js?v=3.6.1';
 import {
   createNewCohortInstance,
   fetchCohortByInviteCode,
@@ -57,7 +57,7 @@ import {
   syncUserDataToGoogleSheet,
   syncDayProgressToGoogleSheet,
   onGoogleSheetsSyncStatus
-} from '../adapters/googleSheetsAdapter.js?v=3.5.45';
+} from '../adapters/googleSheetsAdapter.js?v=3.6.1';
 import {
   LECTIO_DIVINA_STEPS,
   shareOrSaveVerseCard,
@@ -80,7 +80,7 @@ import {
   returnToCatalog,
   openCanonicalChapter,
   applyLanguageModeToReader
-} from './canonicalBibleController.js?v=3.5.36';
+} from './canonicalBibleController.js?v=3.6.1';
 import { getCanonicalBookByName, getCanonicalBookByPocId } from '../domain/canonicalBible.js';
 import {
   copyTextWithFallback,
@@ -104,9 +104,9 @@ import {
   formatVerseRefBadge,
   getActiveVerseTexts,
   schedulePassageVersionPrefetch
-} from './verseVersionSwitcher.js?v=3.5.36';
-import { isChristmasSpecialActive } from '../domain/christmasSpecial.js?v=3.6.0';
-import { bootstrapChristmasSpecialApp } from './christmasSpecialController.js?v=3.6.0';
+} from './verseVersionSwitcher.js?v=3.6.1';
+import { isChristmasSpecialActive } from '../domain/christmasSpecial.js?v=3.6.1';
+import { bootstrapChristmasSpecialApp } from './christmasSpecialController.js?v=3.6.1';
 
 const appState = {
   theme: localStorage.getItem('ephphatha_theme') || 'dark', // Default to Soft Matte Slate-Charcoal (#181B20)
@@ -117,7 +117,7 @@ const appState = {
   activeReadingSlot: 'narrative', // 'narrative' | 'supplemental' | 'psalm_wisdom'
   langMode: localStorage.getItem('ephphatha_lang_mode') || 'bilingual', // 'bilingual' | 'en' | 'ml'
   showLatinVulgate: localStorage.getItem('ephphatha_show_latin') === 'true', // Default to false
-  preferredBibleVersion: localStorage.getItem('ephphatha_preferred_bible_version') || 'RSV2CE',
+  preferredBibleVersion: localStorage.getItem('ephphatha_preferred_bible_version') || 'NABRE',
   verseWeight: localStorage.getItem('ephphatha_verse_weight') || 'strong',
   englishFont: localStorage.getItem('ephphatha_english_font') || 'crimson',
   malayalamFont: localStorage.getItem('ephphatha_ml_font') || 'manjari',

@@ -1003,6 +1003,8 @@ html[data-mode="christmas-special"][data-theme="light"] .xmas-secondary-btn.is-d
 .xmas-lang-segmented,
 .xmas-ver-segmented {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 3px;
   border-radius: 10px;
   background: var(--xmas-card-elevated);
@@ -1020,6 +1022,7 @@ html[data-mode="christmas-special"][data-theme="light"] .xmas-secondary-btn.is-d
   color: var(--xmas-text-secondary);
   font-size: 0.84rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -1405,6 +1408,24 @@ html[data-mode="christmas-special"][data-theme="light"] .xmas-complete-hero-btn 
     top: calc(56px + env(safe-area-inset-top, 0px));
     padding: 8px 10px;
   }
+
+  .xmas-ver-segmented {
+    width: 100%;
+  }
+
+  .xmas-ver-btn {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: 0.78rem;
+  }
+
+  .xmas-wa-share-actions {
+    width: 100%;
+  }
+
+  .xmas-wa-share-btn {
+    flex: 1;
+  }
 }
 
 @media (max-width: 420px) {
@@ -1513,14 +1534,24 @@ html[data-mode="christmas-special"][data-theme="light"] .xmas-complete-hero-btn 
 }
 
 .xmas-install-dismiss-btn {
-  width: 40px;
-  height: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
   border: 1px solid var(--xmas-border);
   background: transparent;
   color: var(--xmas-text-muted);
   cursor: pointer;
   font-size: 0.95rem;
+}
+
+.xmas-install-dismiss-btn:hover {
+  border-color: var(--xmas-gold);
+  background: var(--xmas-card-elevated);
+  color: var(--xmas-text);
 }
 
 .xmas-footer-actions {
@@ -2173,8 +2204,9 @@ html[data-mode="christmas-special"][data-theme="light"] .xmas-reminder-pill-btn 
 }
 
 .xmas-reminder-sub-ml {
-  margin: 4px 0 14px;
-  font-size: 0.9rem;
+  margin: 8px 0 16px;
+  font-size: 0.96rem;
+  line-height: 1.65;
   color: var(--xmas-text-secondary);
 }
 
@@ -2361,6 +2393,12 @@ html[data-mode="christmas-special"][data-theme="light"] .xmas-wa-icon-badge {
   margin: 2px 0 0;
   font-size: 0.82rem;
   color: var(--xmas-text-secondary);
+}
+
+.xmas-wa-share-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .xmas-wa-share-btn {

@@ -9,12 +9,12 @@
  *  - Offline-safe: Silently skips when offline or if Google Sheets is unreachable.
  */
 
-import { getGoogleSheetsSyncUrl } from './googleSheetsAdapter.js?v=3.6.0';
+import { getGoogleSheetsSyncUrl } from './googleSheetsAdapter.js?v=3.6.1';
 import {
   CHRISTMAS_SPECIAL_CONFIG,
   getChristmasStats,
   loadChristmasProgress
-} from '../domain/christmasSpecial.js?v=3.6.0';
+} from '../domain/christmasSpecial.js?v=3.6.1';
 
 const STORAGE_KEY_ANON_ID = 'ephphatha_xmas_anon_device_id';
 const STORAGE_KEY_LAST_OPEN_PING = 'ephphatha_xmas_last_open_ping_ms';

@@ -18,14 +18,14 @@ import {
   isChristmasDayComplete,
   loadChristmasProgress,
   toggleChristmasDayComplete
-} from '../domain/christmasSpecial.js?v=3.6.0';
+} from '../domain/christmasSpecial.js?v=3.6.1';
 import {
   ENGLISH_BIBLE_VERSIONS,
   fetchPassageWithFailover,
   getPocChapterVerses,
   initScriptureVault,
   parsePassageSegments
-} from '../adapters/bibleFailoverGateway.js?v=3.6.0';
+} from '../adapters/bibleFailoverGateway.js?v=3.6.1';
 import {
   APPLE_LOGO_SVG,
   WHATSAPP_LOGO_SVG,
@@ -34,12 +34,12 @@ import {
   isStandalonePwa,
   renderChristmasInstallBannerHtml,
   renderInstalledWhatsAppShareBannerHtml
-} from './christmasInstallModal.js?v=3.6.0';
+} from './christmasInstallModal.js?v=3.6.1';
 import {
   initChristmas5AmReminder,
   openMorningReminderModal
-} from './christmasReminder.js?v=3.6.0';
-import { sendChristmasBeacon } from '../adapters/christmasBeaconAdapter.js?v=3.6.0';
+} from './christmasReminder.js?v=3.6.1';
+import { sendChristmasBeacon } from '../adapters/christmasBeaconAdapter.js?v=3.6.1';
 
 const VALID_LANG_MODES = ['bilingual', 'en', 'ml'];
 
@@ -66,8 +66,8 @@ function getInitialLangMode() {
 }
 
 function getInitialEnglishVersion() {
-  const val = safeStorageGet('ephphatha_xmas_en_version', 'RSV2CE');
-  return ENGLISH_BIBLE_VERSIONS.includes(val) ? val : 'RSV2CE';
+  const val = safeStorageGet('ephphatha_xmas_en_version_v2', 'NABRE');
+  return ENGLISH_BIBLE_VERSIONS.includes(val) ? val : 'NABRE';
 }
 
 const christmasState = {
@@ -897,7 +897,7 @@ function bindReaderEvents(container, day) {
       const nextVer = btn.getAttribute('data-xmas-ver');
       if (!nextVer || !ENGLISH_BIBLE_VERSIONS.includes(nextVer) || nextVer === christmasState.englishVersion) return;
       christmasState.englishVersion = nextVer;
-      safeStorageSet('ephphatha_xmas_en_version', nextVer);
+      safeStorageSet('ephphatha_xmas_en_version_v2', nextVer);
       openChristmasDayReader(day.day, {
         pushHash: false,
         preserveScroll: true,
@@ -1006,9 +1006,19 @@ async function loadAndRenderScriptureVerses(day) {
     const html = verses.map((v, idx) => {
       const refEn = String(v.ref_en || v.ref || '');
       const refMl = String(v.ref_ml || '');
+      const enVerseMatch = refEn.match(/:(\d+)$/);
+      const mlVerseMatch = refMl.match(/:(\d+)$/);
+      const hasShiftedNumbering = Boolean(
+        christmasState.langMode === 'bilingual' &&
+        enVerseMatch &&
+        mlVerseMatch &&
+        enVerseMatch[1] !== mlVerseMatch[1]
+      );
       const displayRef = christmasState.langMode === 'ml'
         ? (refMl || refEn || `v.${v.verse || idx + 1}`)
-        : (refEn || refMl || `v.${v.verse || idx + 1}`);
+        : (hasShiftedNumbering
+          ? `${refEn} · ${refMl}`
+          : (refEn || refMl || `v.${v.verse || idx + 1}`));
 
       const chapterKey = chapterKeys[idx];
       const showChapterDivider = Boolean(chapterKey && chapterKey !== lastChapterKey && (isMultiChapter || idx > 0));
