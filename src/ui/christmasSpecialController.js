@@ -34,7 +34,7 @@ import {
   isStandalonePwa,
   renderChristmasInstallBannerHtml,
   renderInstalledWhatsAppShareBannerHtml
-} from './christmasInstallModal.js?v=3.6.1';
+} from './christmasInstallModal.js?v=3.6.2';
 import {
   initChristmas5AmReminder,
   openMorningReminderModal
@@ -276,7 +276,7 @@ function updateTopBarProgressPill() {
 function getMilestoneMessage(completedCount) {
   if (completedCount === 25) {
     return {
-      badge: '✨ JOURNEY COMPLETE',
+      badge: '🌟 JOURNEY COMPLETE',
       title: 'You Have Arrived in Bethlehem!',
       body: 'All 25 readings are complete. May the Word made flesh fill your heart and home with lasting Christmas peace and joy.'
     };
@@ -349,17 +349,18 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
             class="xmas-day-open-btn"
             data-xmas-open="${item.day}"
           >
-            <span class="xmas-date-pill ${isToday ? 'today-pill' : ''}">${escapeHtml(item.dateLabel)}</span>
             <span class="xmas-day-text-col">
-              <span class="xmas-day-primary-line">
+              <span class="xmas-day-top-line">
+                <span class="xmas-date-pill ${isToday ? 'today-pill' : ''}">${escapeHtml(item.dateLabel)}</span>
                 <strong class="xmas-day-ref">${escapeHtml(item.ref)}</strong>
-                <span class="xmas-day-sep" aria-hidden="true">—</span>
-                <em class="xmas-day-subtitle">(${escapeHtml(item.title)})</em>
                 ${isToday ? '<span class="xmas-today-badge">TODAY</span>' : (!todayInfo.isDecemberWindow && isFeatured && !done ? '<span class="xmas-today-badge">NEXT</span>' : '')}
+                <span class="xmas-day-sep" aria-hidden="true">·</span>
+                <em class="xmas-day-subtitle xmas-day-subtitle-inline">${escapeHtml(item.title)}</em>
               </span>
+              <em class="xmas-day-subtitle xmas-day-subtitle-mobile">${escapeHtml(item.title)}</em>
               <span class="xmas-day-ml-line lang-ml" lang="ml">${escapeHtml(item.refMl)} • ${escapeHtml(item.titleMl)}</span>
             </span>
-            <span class="xmas-day-chevron" aria-hidden="true">→</span>
+            <span class="xmas-day-chevron" aria-hidden="true">›</span>
           </button>
         </div>
       `;
@@ -491,7 +492,7 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
         <p class="xmas-footer-title">Ephphatha Christmas Special Edition (December 1 – 25)</p>
         <p class="xmas-footer-desc">
           Your 25-day reading checkmarks are saved privately and locally on this device — no sign-in required.
-          The 365-Day Bible in a Year plan and community features are gently paused during this special Christmas journey.
+          The 365-Day Bible in a Year plan and community features will be available soon after this special Christmas journey.
         </p>
         <div class="xmas-footer-actions">
           ${isStandalonePwa() ? `
@@ -692,7 +693,7 @@ async function openChristmasDayReader(dayNum, { pushHash = true, preserveScroll 
         </div>
 
         <div class="xmas-spirit-block">
-          <div class="xmas-spirit-block-label">✨ Daily Reflection</div>
+          <div class="xmas-spirit-block-label">🕊️ Daily Reflection</div>
           ${showEn ? `<p class="xmas-spirit-text">${escapeHtml(day.reflectionEn)}</p>` : ''}
           ${showMl ? `<p class="xmas-spirit-text-ml lang-ml" lang="ml">${escapeHtml(day.reflectionMl)}</p>` : ''}
         </div>
@@ -782,7 +783,7 @@ async function shareChristmasDayReflection(day) {
     `📖 ${day.ref} — ${day.title}`,
     `${day.refMl} • ${day.titleMl}`,
     '',
-    `✨ Reflection: ${day.reflectionEn}`,
+    `🕊️ Reflection: ${day.reflectionEn}`,
     '',
     `🕯️ Live It Today: ${day.spiritActionEn}`,
     '',

@@ -25,7 +25,7 @@ export function buildBethlehemWhatsAppShareUrl(completedCount = 0) {
     : 'Come walk this peaceful 25-day journey toward Bethlehem with me! 🌟';
 
   const message = [
-    '✨ *Journey to Bethlehem — 25-Day Christmas Bible Reading* ✨',
+    '🌟 *Journey to Bethlehem — 25-Day Christmas Bible Reading* 🌟',
     '📖 *ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര (ഡിസംബർ 1 – 25)*',
     '',
     '“And she gave birth to her firstborn son… and laid him in a manger.” — Luke 2:7',
