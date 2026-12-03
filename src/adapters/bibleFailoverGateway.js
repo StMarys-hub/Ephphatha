@@ -12,15 +12,92 @@
 import { checkRateLimit, decodeEntitiesForTextContent, sanitizeUserString, validateScripturePayload } from '../domain/securityEngine.js';
 import { getRecordAsync, getRecordSync, putRecord } from './indexedDbRepo.js';
 
+export const DEFAULT_ENGLISH_BIBLE_VERSION = 'NABRE';
 export const ENGLISH_BIBLE_VERSIONS = ['NABRE', 'RSV2CE', 'BSB', 'WEB'];
 export const MALAYALAM_BIBLE_VERSIONS = ['POC', 'MOV'];
 
 const MAX_ALT_CHAPTER_CACHE = 80;
+const MAX_PASSAGE_MEMORY_CACHE = 40;
+const NABRE_DEFAULT_MIGRATION_KEY = 'ephphatha_nabre_default_migrated_v373b';
+export const BIBLE_VERSION_EXPLICIT_KEY = 'ephphatha_preferred_bible_version_explicit_v373';
 let fallbackVaultMemory = null;
 const failoverListeners = new Set();
 const pocBookCache = new Map();
 const altChapterCache = new Map(); // LRU Map: `${ver}|${bookId}|${chapter}` -> { status, versesByNum }
 const inflightAltChapterFetches = new Map();
+const passageMemoryCache = new Map(); // LRU Map: `${passageRef}::${enVer}::${laFlag}` -> enriched passage
+const inflightPassageFetches = new Map();
+
+/**
+ * Single source of truth for the user's preferred English Bible version.
+ * Performs a clean one-time migration from legacy defaults (BSB / RSV2CE / POC) to NABRE
+ * so all Reading and Bible views open in NABRE by default while preserving any explicit user choice.
+ */
+export function getPreferredBibleVersion() {
+  if (typeof localStorage === 'undefined') return DEFAULT_ENGLISH_BIBLE_VERSION;
+  try {
+    if (localStorage.getItem(NABRE_DEFAULT_MIGRATION_KEY) !== '1') {
+      if (localStorage.getItem(BIBLE_VERSION_EXPLICIT_KEY) !== '1') {
+        localStorage.setItem('ephphatha_preferred_bible_version', DEFAULT_ENGLISH_BIBLE_VERSION);
+      }
+      localStorage.setItem(NABRE_DEFAULT_MIGRATION_KEY, '1');
+    }
+    const stored = localStorage.getItem('ephphatha_preferred_bible_version');
+    if (stored && ENGLISH_BIBLE_VERSIONS.includes(stored)) {
+      return stored;
+    }
+  } catch (_) {}
+  return DEFAULT_ENGLISH_BIBLE_VERSION;
+}
+
+function getPassageCacheKey(passageRef, preferredVersion = '', showLatin = false) {
+  const enVer = getDefaultLanguageVersions(preferredVersion, 1).en;
+  return `${passageRef}::${enVer}::${showLatin ? 'la' : 'std'}`;
+}
+
+function setPassageMemoryCacheEntry(cacheKey, value) {
+  if (!cacheKey || !value) return;
+  if (passageMemoryCache.has(cacheKey)) passageMemoryCache.delete(cacheKey);
+  passageMemoryCache.set(cacheKey, value);
+  while (passageMemoryCache.size > MAX_PASSAGE_MEMORY_CACHE) {
+    const oldest = passageMemoryCache.keys().next().value;
+    if (oldest === undefined) break;
+    passageMemoryCache.delete(oldest);
+  }
+}
+
+function isPassageCacheClean(cached, expectedEnVer) {
+  if (!cached || !Array.isArray(cached.verses) || cached.verses.length === 0) return false;
+  if (expectedEnVer && cached.translation_en !== expectedEnVer) return false;
+  return !cached.verses.some(v => !v.ml || v.ml.trim() === '?' || v.ml.trim() === '-');
+}
+
+/**
+ * Instant cache-first lookup (Memory LRU <0.1ms -> Version-keyed IndexedDB <2ms).
+ * Used by both Reading and Bible views to eliminate redundant network roundtrips.
+ */
+export async function getCachedPassageInstant(passageRef, preferredVersion = '') {
+  const pref = preferredVersion || getPreferredBibleVersion();
+  const expectedEnVer = getDefaultLanguageVersions(pref, 1).en;
+  const showLatin = typeof localStorage !== 'undefined' && localStorage.getItem('ephphatha_show_latin') === 'true';
+  const cacheKey = getPassageCacheKey(passageRef, pref, showLatin);
+
+  // 1. In-memory LRU (<0.1ms)
+  const memHit = passageMemoryCache.get(cacheKey);
+  if (isPassageCacheClean(memHit, expectedEnVer)) {
+    setPassageMemoryCacheEntry(cacheKey, memHit); // refresh LRU recency
+    return memHit;
+  }
+
+  // 2. Version-keyed IndexedDB (<2ms), with fallback to legacy unkeyed record if matching version
+  const idbHit = (await getRecordAsync('scripture_cache', cacheKey)) || (await getRecordAsync('scripture_cache', passageRef));
+  if (isPassageCacheClean(idbHit, expectedEnVer)) {
+    if (showLatin && !idbHit.verses.some(v => v.la)) return null;
+    setPassageMemoryCacheEntry(cacheKey, idbHit);
+    return idbHit;
+  }
+  return null;
+}
 
 // Canonical 73-Book Catholic Canon Mapping (Bolls Life + Official POC Malayalam Bible 1..73)
 const CANONICAL_BOOKS = [
@@ -194,8 +271,8 @@ function setAltChapterCacheEntry(cacheKey, entry) {
 }
 
 export function getDefaultLanguageVersions(preferredVersion = '', bookId = 1) {
-  const pref = preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : '') || 'NABRE';
-  let en = 'NABRE';
+  const pref = preferredVersion || getPreferredBibleVersion();
+  let en = DEFAULT_ENGLISH_BIBLE_VERSION;
   if (pref === 'RSV2CE') {
     en = 'RSV2CE';
   } else if (Number(bookId) <= 66) {
@@ -600,15 +677,13 @@ async function fetchFullSequentialFromMultilingualGateway(passageRef, passageRef
   const segments = parsePassageSegments(passageRef);
   const allVerses = [];
   let cueIndex = 0;
-  const userVersion = preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : '') || 'NABRE';
+  const userVersion = preferredVersion || getPreferredBibleVersion();
   const showLatin = typeof localStorage !== 'undefined' && localStorage.getItem('ephphatha_show_latin') === 'true';
   const vaultMatch = fallbackVaultMemory?.passages?.[passageRef];
 
-  let primaryEnTrans = '';
-  for (const seg of segments) {
+  // Parallelize all chapter segments so multi-chapter readings (e.g. Genesis 1-2) load 2-3x faster
+  const segmentPayloads = await Promise.all(segments.map(async (seg) => {
     const enTrans = getDefaultLanguageVersions(userVersion, seg.bookId).en;
-    if (!primaryEnTrans) primaryEnTrans = enTrans;
-
     const reqPromises = [
       fetch(`https://bolls.life/get-text/${enTrans}/${seg.bookId}/${seg.chapter}/`, { signal }),
       getPocChapterVerses(seg.pocId, seg.chapter).catch(() => null)
@@ -626,6 +701,21 @@ async function fetchFullSequentialFromMultilingualGateway(passageRef, passageRef
 
     const enArr = await enRes.json();
     const laArr = laRes && laRes.ok ? await laRes.json() : [];
+
+    let mlArr = [];
+    if ((!pocVerses || pocVerses.length === 0) && seg.bookId <= 66) {
+      try {
+        const mlRes = await fetch(`https://bolls.life/get-text/MOV/${seg.bookId}/${seg.chapter}/`, { signal });
+        if (mlRes && mlRes.ok) mlArr = await mlRes.json();
+      } catch (_) {}
+    }
+
+    return { seg, enTrans, enArr, pocVerses, laArr, mlArr };
+  }));
+
+  let primaryEnTrans = '';
+  for (const { seg, enTrans, enArr, pocVerses, laArr, mlArr } of segmentPayloads) {
+    if (!primaryEnTrans) primaryEnTrans = enTrans;
 
     if (!Array.isArray(enArr) || enArr.length === 0) {
       if (pocVerses && pocVerses.length > 0) {
@@ -651,18 +741,6 @@ async function fetchFullSequentialFromMultilingualGateway(passageRef, passageRef
         continue;
       }
       throw new Error(`Empty chapter payload for ${seg.bookEn} ${seg.chapter}`);
-    }
-
-    // Tier 1 Malayalam: Official POC Catholic Bible (പി.ഒ.സി. ബൈബിൾ)
-    let mlArr = [];
-    if (!pocVerses || pocVerses.length === 0) {
-      // Secondary fallback to online MOV only if POC chapter file was unavailable
-      if (seg.bookId <= 66) {
-        try {
-          const mlRes = await fetch(`https://bolls.life/get-text/MOV/${seg.bookId}/${seg.chapter}/`, { signal });
-          if (mlRes && mlRes.ok) mlArr = await mlRes.json();
-        } catch (_) {}
-      }
     }
 
     const mlMap = new Map(
@@ -794,8 +872,25 @@ async function fetchFullSequentialFromSecondaryMirror(passageRef, passageRefMl, 
  */
 export async function fetchPassageWithFailover(passageRef, passageRefMl = '', options = {}) {
   const tStart = performance.now();
-  const preferredVersion = options.preferredVersion || (typeof localStorage !== 'undefined' ? localStorage.getItem('ephphatha_preferred_bible_version') : 'NABRE') || 'NABRE';
+  const preferredVersion = options.preferredVersion || getPreferredBibleVersion();
+  const showLatin = typeof localStorage !== 'undefined' && localStorage.getItem('ephphatha_show_latin') === 'true';
+  const cacheKey = getPassageCacheKey(passageRef, preferredVersion, showLatin);
 
+  // 0. Fast-path: Memory LRU / Version-keyed IDB hit (unless forceRefresh or simulated outage)
+  if (!options.forceRefresh && !circuitBreakerState.forceTier1Fail && !circuitBreakerState.forceOfflineMode) {
+    const cachedHit = await getCachedPassageInstant(passageRef, preferredVersion);
+    if (cachedHit) {
+      const elapsed = performance.now() - tStart;
+      return { ...cachedHit, activeTier: 1, tierBadge: 'Tier 1 • Instant Local Cache', latencyMs: elapsed };
+    }
+  }
+
+  // 0b. In-flight request deduplication (prevents duplicate network calls on rapid taps)
+  if (!options.forceRefresh && inflightPassageFetches.has(cacheKey)) {
+    return inflightPassageFetches.get(cacheKey);
+  }
+
+  const runFetch = async () => {
   // Check rate limiter first
   const rateCheck = checkRateLimit(`fetch_scripture:${passageRef}`);
   if (!rateCheck.allowed) {
@@ -830,7 +925,8 @@ export async function fetchPassageWithFailover(passageRef, passageRefMl = '', op
         translation_en: fullPayload.translation_en || getDefaultLanguageVersions(preferredVersion, 1).en,
         translation_ml: fullPayload.translation_ml || 'POC'
       };
-      await putRecord('scripture_cache', { id: passageRef, ...enriched });
+      setPassageMemoryCacheEntry(cacheKey, enriched);
+      await putRecord('scripture_cache', { id: cacheKey, ...enriched });
       const elapsed = performance.now() - tStart;
       emitFailoverTelemetry(1, 'TIER 1: Primary Online Multilingual Gateway', 'HEALTHY', passageRef, elapsed);
       return { ...enriched, activeTier: 1, tierBadge: 'Tier 1 • Primary Multilingual Gateway', latencyMs: elapsed };
@@ -892,12 +988,21 @@ export async function fetchPassageWithFailover(passageRef, passageRefMl = '', op
   // =========================================================================
   // TIER 4: Local IndexedDB & Service Worker Offline Scripture Vault (0ms)
   // =========================================================================
-  return serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, 'All Online Tiers Bypassed -> Local Vault');
+  return serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, 'All Online Tiers Bypassed -> Local Vault', cacheKey);
+  };
+
+  const fetchPromise = runFetch().finally(() => {
+    if (inflightPassageFetches.get(cacheKey) === fetchPromise) {
+      inflightPassageFetches.delete(cacheKey);
+    }
+  });
+  inflightPassageFetches.set(cacheKey, fetchPromise);
+  return fetchPromise;
 }
 
-async function serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, reason) {
+async function serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, reason, cacheKey = '') {
   const vaultDirect = fallbackVaultMemory?.passages?.[passageRef];
-  const cached = await getRecordAsync('scripture_cache', passageRef);
+  const cached = (cacheKey ? await getRecordAsync('scripture_cache', cacheKey) : null) || (await getRecordAsync('scripture_cache', passageRef));
   const isCachedPoc = cached?.translation_ml === 'POC' &&
     !cached?.verses?.some(v => !isUsableVerseText(v.ml));
   const passageObj = (cached && isCachedPoc)

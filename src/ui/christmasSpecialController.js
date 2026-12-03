@@ -25,7 +25,7 @@ import {
   getPocChapterVerses,
   initScriptureVault,
   parsePassageSegments
-} from '../adapters/bibleFailoverGateway.js?v=3.6.1';
+} from '../adapters/bibleFailoverGateway.js?v=3.7.3';
 import {
   APPLE_LOGO_SVG,
   WHATSAPP_LOGO_SVG,

@@ -6,12 +6,16 @@
 
 import { EphphathaAudioEngine, formatSecondsAsTime, normalizeGoogleDriveAudioId } from '../adapters/audioEngine.js';
 import {
+  BIBLE_VERSION_EXPLICIT_KEY,
+  DEFAULT_ENGLISH_BIBLE_VERSION,
   circuitBreakerState,
   fetchPassageWithFailover,
+  getCachedPassageInstant,
+  getPreferredBibleVersion,
   initScriptureVault,
   onFailoverEvent,
   resolveVerseLocation
-} from '../adapters/bibleFailoverGateway.js?v=3.6.1';
+} from '../adapters/bibleFailoverGateway.js?v=3.7.3';
 import {
   createNewCohortInstance,
   fetchCohortByInviteCode,
@@ -58,7 +62,7 @@ import {
   syncUserDataToGoogleSheet,
   syncDayProgressToGoogleSheet,
   onGoogleSheetsSyncStatus
-} from '../adapters/googleSheetsAdapter.js?v=3.6.1';
+} from '../adapters/googleSheetsAdapter.js?v=3.7.3';
 import {
   LECTIO_DIVINA_STEPS,
   shareOrSaveVerseCard,
@@ -81,7 +85,7 @@ import {
   returnToCatalog,
   openCanonicalChapter,
   applyLanguageModeToReader
-} from './canonicalBibleController.js?v=3.6.5';
+} from './canonicalBibleController.js?v=3.7.3';
 import { getCanonicalBookByName, getCanonicalBookByPocId } from '../domain/canonicalBible.js';
 import {
   copyTextWithFallback,
@@ -105,7 +109,7 @@ import {
   formatVerseRefBadge,
   getActiveVerseTexts,
   schedulePassageVersionPrefetch
-} from './verseVersionSwitcher.js?v=3.6.1';
+} from './verseVersionSwitcher.js?v=3.7.3';
 import {
   bindHiddenModeUnlockGesture,
   isChristmasSpecialActive,
@@ -122,7 +126,7 @@ const appState = {
   activeReadingSlot: 'narrative', // 'narrative' | 'supplemental' | 'psalm_wisdom'
   langMode: localStorage.getItem('ephphatha_lang_mode') || 'bilingual', // 'bilingual' | 'en' | 'ml'
   showLatinVulgate: localStorage.getItem('ephphatha_show_latin') === 'true', // Default to false
-  preferredBibleVersion: localStorage.getItem('ephphatha_preferred_bible_version') || 'NABRE',
+  preferredBibleVersion: getPreferredBibleVersion(),
   verseWeight: localStorage.getItem('ephphatha_verse_weight') || 'strong',
   englishFont: localStorage.getItem('ephphatha_english_font') || 'crimson',
   malayalamFont: localStorage.getItem('ephphatha_ml_font') || 'manjari',
@@ -192,7 +196,7 @@ export async function bootstrapEphphathaApp() {
     syncFullscreenUiState();
 
     await initLocalVault().catch(() => {});
-    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js?v=3.7.2');
+    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js?v=3.7.3');
     await bootstrapChristmasSpecialApp();
     return;
   }
@@ -507,7 +511,7 @@ function applyPeriodColorTokens(period) {
 }
 
 export function applyTypographyAndLanguagePreferences() {
-  const activeVer = appState.preferredBibleVersion || 'RSV2CE';
+  const activeVer = appState.preferredBibleVersion || DEFAULT_ENGLISH_BIBLE_VERSION;
   const activeLang = appState.langMode || 'bilingual';
   const activeWeight = appState.verseWeight || 'strong';
   const activeEnFont = appState.englishFont || 'crimson';
@@ -1003,30 +1007,25 @@ async function loadActiveReadingSlot(daySchedule) {
   const refEn = daySchedule.readings[slotKey] || daySchedule.readings.narrative;
   const refMl = daySchedule.readings[`${slotKey}_ml`] || '';
 
-  // 1. Instant Cache Render: Check IndexedDB synchronously/instantly (<1ms)
-  // This completely eliminates any app freeze or lag during rapid day switching!
-  const cached = await getRecordAsync('scripture_cache', refEn);
-  const expectedEnVer = (appState.preferredBibleVersion === 'BSB' || appState.preferredBibleVersion === 'WEB')
-    ? appState.preferredBibleVersion
-    : 'RSV2CE';
-  const cacheMatchesVersion = cached?.translation_en === expectedEnVer;
-  const isCachedClean = cached?.verses?.length &&
-    !cached.verses.some(v => !v.ml || v.ml.trim() === '?' || v.ml.trim() === '-');
-  if (cached && isCachedClean && (cacheMatchesVersion || (typeof navigator !== 'undefined' && navigator.onLine === false))) {
+  // 1. Instant Cache-First Render (Memory LRU <0.1ms -> Version-keyed IndexedDB <2ms)
+  // Eliminates redundant network roundtrips & double DOM re-renders when NABRE/preferred version is already cached.
+  const cached = await getCachedPassageInstant(refEn, appState.preferredBibleVersion);
+  if (cached) {
     appState.currentPassageData = cached;
     renderScriptureVerses(cached);
-  } else {
-    // Show polite loading skeleton if nothing cached yet
-    const versesList = document.getElementById('verses-list');
-    if (versesList && !versesList.children.length) {
-      versesList.innerHTML = `
-        <div class="verse-card" style="text-align: center; padding: 2rem 1rem; color: var(--text-secondary);">
-          <div style="font-size: 1.25rem; margin-bottom: 0.5rem;">📖</div>
-          <p style="font-weight: 600; font-size: 0.95rem; margin-bottom: 0.25rem;">Opening ${refEn}...</p>
-          <p style="font-size: 0.8rem;">Loading Malayalam Bible &amp; English Bible...</p>
-        </div>
-      `;
-    }
+    return;
+  }
+
+  // Show polite loading skeleton if nothing cached yet
+  const versesList = document.getElementById('verses-list');
+  if (versesList && !versesList.children.length) {
+    versesList.innerHTML = `
+      <div class="verse-card" style="text-align: center; padding: 2rem 1rem; color: var(--text-secondary);">
+        <div style="font-size: 1.25rem; margin-bottom: 0.5rem;">📖</div>
+        <p style="font-weight: 600; font-size: 0.95rem; margin-bottom: 0.25rem;">Opening ${refEn}...</p>
+        <p style="font-size: 0.8rem;">Loading Malayalam Bible &amp; English Bible...</p>
+      </div>
+    `;
   }
 
   // 2. Abort prior in-flight fetch
@@ -3425,10 +3424,11 @@ function bindGlobalControls() {
   // Drawer Settings: 1. Primary Bible Translation Tiles (Persisted to Profile & Cloud)
   document.querySelectorAll('[data-bible-version]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const ver = btn.getAttribute('data-bible-version') || 'RSV2CE';
+      const ver = btn.getAttribute('data-bible-version') || DEFAULT_ENGLISH_BIBLE_VERSION;
       if (appState.preferredBibleVersion === ver) return;
       appState.preferredBibleVersion = ver;
       localStorage.setItem('ephphatha_preferred_bible_version', ver);
+      localStorage.setItem(BIBLE_VERSION_EXPLICIT_KEY, '1');
       applyTypographyAndLanguagePreferences();
       if (appState.userProfile) {
         appState.userProfile.preferredBibleVersion = ver;
@@ -3774,7 +3774,7 @@ function switchMainTab(tabName) {
 
 function restoreUserSettingsFromCloudProfile(user) {
   if (!user) return;
-  if (user.preferredBibleVersion) {
+  if (user.preferredBibleVersion && (user.preferredBibleVersion === DEFAULT_ENGLISH_BIBLE_VERSION || localStorage.getItem(BIBLE_VERSION_EXPLICIT_KEY) === '1')) {
     appState.preferredBibleVersion = user.preferredBibleVersion;
     localStorage.setItem('ephphatha_preferred_bible_version', appState.preferredBibleVersion);
   }
