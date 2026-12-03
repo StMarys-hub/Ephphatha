@@ -34,7 +34,7 @@ import {
   isStandalonePwa,
   renderChristmasInstallBannerHtml,
   renderInstalledWhatsAppShareBannerHtml
-} from './christmasInstallModal.js?v=3.6.2';
+} from './christmasInstallModal.js?v=3.7.1';
 import {
   initChristmas5AmReminder,
   openMorningReminderModal

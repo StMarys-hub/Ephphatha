@@ -89,8 +89,8 @@ import {
   getAppInstallUrl,
   initQrShareModal,
   openQrShareModal
-} from './qrShareModal.js?v=3.5.43';
-import { initHelpGuideModal, openHelpGuideModal } from './helpGuideModal.js?v=3.5.44';
+} from './qrShareModal.js?v=3.7.1';
+import { initHelpGuideModal, openHelpGuideModal } from './helpGuideModal.js?v=3.7.1';
 import {
   buildPeriodRecapShareText,
   downloadPeriodRecapCard,
@@ -192,7 +192,7 @@ export async function bootstrapEphphathaApp() {
     syncFullscreenUiState();
 
     await initLocalVault().catch(() => {});
-    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js?v=3.6.5');
+    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js?v=3.7.1');
     await bootstrapChristmasSpecialApp();
     return;
   }

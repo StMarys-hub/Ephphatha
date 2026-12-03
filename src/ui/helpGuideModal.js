@@ -20,14 +20,14 @@ const HELP_COPY = {
     aboutBannerBody:
       'Just as Jesus said <em>“Ephphatha”</em> to open the ears of the deaf man, our prayer is that God opens our hearts to hear His Word every day. In just <strong>15–20 minutes a day</strong>, anyone can read and listen through all <strong>73 books of the Holy Bible in 365 days</strong>.',
     aboutBannerSubMl:
-      '‘എഫ്ഫാത്താ’ എന്നാൽ ‘തുറക്കപ്പെടുക’. ദിവസവും 15–20 മിനിറ്റ് കൊണ്ട് വിശുദ്ധ ബൈബിൾ (73 പുസ്തകങ്ങൾ) മലയാളത്തിലും ഇംഗ്ലീഷിലും വായിക്കാനും കേൾക്കാനും സഹായിക്കുന്ന സൗജന്യ ആപ്പാണിത്.',
+      '‘എഫ്ഫാത്താ’ എന്നാൽ ‘തുറക്കപ്പെടുക’. ദിവസവും 15–20 മിനിറ്റ് കൊണ്ട് വിശുദ്ധ ബൈബിൾ (73 പുസ്തകങ്ങൾ) മലയാളത്തിലും ഇംഗ്ലീഷിലും വായിക്കാനും കേൾക്കാനും കൂടെനിൽക്കുന്ന ആത്മീയ കൂട്ടാളി.',
     aboutBackgroundHeading: 'Background',
     aboutBenefitsHeading: 'How It Helps You Every Day',
     aboutBackgroundCards: [
       {
         icon: '⛪',
         title: 'How Ephphatha Started',
-        body: 'Created by <strong>St. Mary’s Syro-Malabar Church, Charlotte, NC</strong> and coordinated by the <strong>Marian Women’s Ministry</strong> with <strong>Fr. Rajeev Valiyaveettil</strong>. What began as a parish Bible-in-a-Year initiative grew into a free app anyone in the world can use.'
+        body: 'Created by <strong>St. Mary’s Syro-Malabar Church, Charlotte, NC</strong> and coordinated by the <strong>Marian Women’s Ministry</strong> with <strong>Fr. Rajeev Valiyaveettil</strong>. What began as a parish Bible-in-a-Year initiative grew into a quiet spiritual sanctuary open to families and parishes everywhere.'
       },
       {
         icon: '🎙️',
@@ -44,17 +44,17 @@ const HELP_COPY = {
       {
         icon: '👨‍👩‍👧‍👦',
         title: 'Helpful for Every Age — Kids, Parents & Seniors',
-        body: 'Kids can read English and Malayalam side-by-side, busy parents can listen hands-free while driving or cooking, and seniors can use larger text and clear audio without eye strain.'
+        body: 'Kids can read English and Malayalam side-by-side, busy parents can listen while driving or cooking, and seniors can use larger text and clear audio without eye strain.'
       },
       {
-        icon: '✨',
+        icon: '🕊️',
         title: 'Builds a Peaceful Daily Habit',
-        body: 'Track your 365-day progress, unlock Era Milestone Cards, save favorite verses and personal prayer notes, or read together with family and friends in <strong>Fellowship</strong>.'
+        body: 'Track your 365-day progress, join seasonal <strong>Special Editions</strong> (Christmas, Lent &amp; Easter), save favorite verses and personal prayer notes, or walk together with family and friends in <strong>Fellowship</strong>.'
       },
       {
         icon: '🌍',
         title: 'Bilingual & Ready Even Offline',
-        body: 'Read English (RSV-2CE, BSB, WEB) and Malayalam (POC, MOV) together or one at a time. Your notes and bookmarks stay private on your device and work even without internet.'
+        body: 'Read English (<strong>NABRE, RSV-2CE, BSB, WEB</strong>) and Malayalam (<strong>POC, MOV</strong>) together or one at a time. Your notes and bookmarks stay private on your device and work even without internet.'
       }
     ],
     howtoSteps: [
@@ -80,29 +80,34 @@ const HELP_COPY = {
       }
     ],
     optionsCards: [
-      { icon: '🏠', title: 'Home', body: 'Quick start for today’s reading, audio, your progress bar, Share, and Help.' },
+      { icon: '🏠', title: 'Home', body: 'Quick start for today’s reading, audio, Special Editions, your progress bar, Share, and Help.' },
       { icon: '📖', title: 'Reading', body: 'Your daily 365-day passages, short historical notes, prayer journal, and audio player.' },
       { icon: '🔍', title: 'Bible (73 Books)', body: 'Search and read any book or chapter in the Old & New Testaments.' },
       { icon: '📅', title: '365 Plan', body: 'View all 12 Periods, your completed day checkmarks, and Era Milestone Cards.' },
       { icon: '🤝', title: 'Fellowship', body: 'Join or start a small family or parish group with an invite code to share prayers.' },
       { icon: '🔖', title: 'Saved', body: 'All your bookmarked verses and notes in one place—tap any item to jump straight back.' },
-      { icon: '⚙️', title: 'Top Bar (AA • ☀️ • ? • ⚙️)', body: 'Resize text (<code>AA</code>), switch Light/Dark theme (<code>☀️</code>), open this Guide (<code>?</code>), or change Bible version, fonts &amp; Share (<code>⚙️</code>).' }
+      { icon: '⚙️', title: 'Top Bar (AA • ☀️ • ? • ⚙️)', body: 'Resize text (<code>AA</code>), switch Light/Dark theme (<code>☀️</code>), open this Guide (<code>?</code>), or change Bible version, fonts, daily reminders &amp; Share (<code>⚙️</code>).' }
     ],
     tipsCards: [
       {
         icon: '🔄',
         title: 'Compare Versions on Any Verse',
-        body: 'Tap any verse badge (like <em>Genesis 1:1</em>) or gently swipe left/right on a verse to switch between <strong>RSV-2CE ↔ BSB ↔ WEB</strong> and <strong>POC ↔ MOV</strong> without losing your place.'
+        body: 'Tap any verse badge (like <em>Genesis 1:1</em>) or gently swipe left/right on a verse to switch between <strong>NABRE ↔ RSV-2CE ↔ BSB ↔ WEB</strong> and <strong>POC ↔ MOV</strong> without losing your place.'
       },
       {
         icon: '🔊',
-        title: 'Hear One Verse Read Aloud',
-        body: 'Tap the speaker icon on any verse to hear it in English or Malayalam—great for kids learning and seniors resting their eyes.'
+        title: 'Listen Continuously, Verse by Verse',
+        body: 'Tap the speaker icon on any verse to hear it read aloud in English or Malayalam—it automatically continues to the next verse so kids and seniors can listen comfortably.'
+      },
+      {
+        icon: '🔔',
+        title: 'Daily Morning Reminder (5:00 AM)',
+        body: 'Turn on the gentle 5:00 AM daily reminder or add a phone calendar alarm in <strong>⚙️ Settings</strong> to begin each morning with God’s Word.'
       },
       {
         icon: '🌙',
         title: 'Bedtime Sleep Timer',
-        body: 'Tap the moon icon (🌙) on the right side of the audio bar to stop playback automatically after 15m, 30m, or the end of the episode.'
+        body: 'Tap the moon icon (🌙) on the right side of the audio bar to stop playback automatically after 15 min, 30 min, or the end of the reading.'
       },
       {
         icon: '🔤',
@@ -123,7 +128,7 @@ const HELP_COPY = {
     subtitle: 'കുട്ടികൾക്കും മുതിർന്നവർക്കും എളുപ്പത്തിൽ വായിക്കാനും കേൾക്കാനും',
     tabs: {
       about: '📖 ആപ്പിനെക്കുറിച്ച്',
-      howto: '🧭 ഉപയോഗിക്കാൻ',
+      howto: '🧭 ഉപയോഗരീതി',
       options: '🗂️ വിഭാഗങ്ങൾ',
       tips: '💡 എളുപ്പവഴികൾ'
     },
@@ -139,7 +144,7 @@ const HELP_COPY = {
       {
         icon: '⛪',
         title: 'ഈ ആപ്പ് എങ്ങനെ തുടങ്ങി?',
-        body: 'അമേരിക്കയിലെ <strong>സെന്റ് മേരീസ് സീറോ-മലബാർ ചർച്ച്, ഷാർലറ്റ് (NC)</strong> ഇടവകയും <strong>മരിയൻ വിമൻസ് മിനിസ്ട്രിയും</strong> ചേർന്ന് <strong>ഫാ. രാജീവ് വലിയവീട്ടിലിന്റെ</strong> നേതൃത്വത്തിൽ തുടങ്ങിയ ബൈബിൾ വായനാ പദ്ധതിയാണിത്. ഇന്ന് ലോകത്ത് എവിടെയുള്ളവർക്കും സൗജന്യമായി ഉപയോഗിക്കാം.'
+        body: 'അമേരിക്കയിലെ ഷാർലറ്റ് (NC) <strong>സെന്റ് മേരീസ് സീറോ-മലബാർ ഇടവകയും</strong> <strong>മരിയൻ വിമൻസ് മിനിസ്ട്രിയും</strong> ചേർന്ന് <strong>ഫാ. രാജീവ് വലിയവീട്ടിലിന്റെ</strong> നേതൃത്വത്തിൽ തുടങ്ങിയ ബൈബിൾ വായനാ പദ്ധതിയാണിത്. ഇന്ന് ലോകത്ത് എവിടെയുള്ള കുടുംബങ്ങൾക്കും ഇടവകകൾക്കും ഒരുമിച്ച് ഉപയോഗിക്കാവുന്ന ഒരു ആത്മീയ കൂട്ടാളിയായി ഇത് വളർന്നു.'
       },
       {
         icon: '🎙️',
@@ -151,7 +156,7 @@ const HELP_COPY = {
       {
         icon: '🗺️',
         title: 'ബൈബിൾ മുഴുവനായി എളുപ്പത്തിൽ മനസ്സിലാക്കാം',
-        body: 'ആദ്യം മുതൽ അവസാനം വരെ വായിക്കുമ്പോൾ പലപ്പോഴും ഇടയ്ക്കുവച്ചു വഴിതെറ്റാറുണ്ട്. എന്നാൽ <strong>12 ബൈബിൾ കാലഘട്ടങ്ങളായി (Timeline)</strong> ക്രമീകരിച്ചിരിക്കുന്നതിനാൽ ഉൽപത്തി മുതൽ വെളിപാട് വരെ ദൈവത്തിന്റെ സ്നേഹകഥ വ്യക്തമായി മനസ്സിലാകും.'
+        body: 'ആദ്യം മുതൽ അവസാനം വരെ വായിക്കുമ്പോൾ പലപ്പോഴും ഇടയ്ക്കുവച്ച് തുടർച്ച നഷ്ടപ്പെടാറുണ്ട്. എന്നാൽ <strong>12 ബൈബിൾ കാലഘട്ടങ്ങളായി (Timeline)</strong> ക്രമീകരിച്ചിരിക്കുന്നതിനാൽ ഉൽപത്തി മുതൽ വെളിപാട് വരെ ദൈവത്തിന്റെ രക്ഷാകരചരിത്രം വ്യക്തമായി മനസ്സിലാകും.'
       },
       {
         icon: '👨‍👩‍👧‍👦',
@@ -159,14 +164,14 @@ const HELP_COPY = {
         body: 'കുട്ടികൾക്ക് മലയാളവും ഇംഗ്ലീഷും ഒരുമിച്ച് വായിച്ചു പഠിക്കാം; ജോലിത്തിരക്കുള്ളവർക്ക് യാത്രയിലോ അടുക്കളയിലോ കേൾക്കാം; മുതിർന്നവർക്ക് വലിയ അക്ഷരങ്ങളിലും തെളിഞ്ഞ ശബ്ദത്തിലും കണ്ണിന് ആയാസമില്ലാതെ ഉപയോഗിക്കാം.'
       },
       {
-        icon: '✨',
+        icon: '🕊️',
         title: 'ദിവസവും വചനത്തോടൊപ്പം നടക്കാൻ',
-        body: '365 ദിവസത്തെ വായനാ പുരോഗതി കാണാനും, പ്രിയപ്പെട്ട വചനങ്ങളും പ്രാർത്ഥനാ കുറിപ്പുകളും സൂക്ഷിക്കാനും, <strong>Fellowship</strong> വഴി കുടുംബത്തോടൊപ്പം ഒരുമിച്ച് വായിക്കാനും സഹായിക്കുന്നു.'
+        body: '365 ദിവസത്തെ വായനാ പുരോഗതി കാണാനും, ക്രിസ്മസ്-നോമ്പ് തുടങ്ങിയ <strong>Special Editions</strong> വായിക്കാനും, പ്രിയപ്പെട്ട വചനങ്ങളും പ്രാർത്ഥനാ കുറിപ്പുകളും സൂക്ഷിക്കാനും <strong>Fellowship</strong> വഴി കുടുംബത്തോടൊപ്പം ഒരുമിച്ച് വായിക്കാനും സഹായിക്കുന്നു.'
       },
       {
         icon: '🌍',
         title: 'മലയാളവും ഇംഗ്ലീഷും • ഇന്റർനെറ്റ് ഇല്ലാതെയും വായിക്കാം',
-        body: 'മലയാളം (<strong>POC, MOV</strong>), ഇംഗ്ലീഷ് (<strong>RSV-2CE, BSB, WEB</strong>) ബൈബിളുകൾ ഒരേ സ്ക്രീനിലോ ഒറ്റ ഭാഷയായോ വായിക്കാം. നിങ്ങളുടെ കുറിപ്പുകളും ബുക്ക്‌മാർക്കുകളും ഫോണിൽ തന്നെ സുരക്ഷിതമായിരിക്കും; നെറ്റ് ഇല്ലാതെയും വായിക്കാം.'
+        body: 'മലയാളം (<strong>POC, MOV</strong>), ഇംഗ്ലീഷ് (<strong>NABRE, RSV-2CE, BSB, WEB</strong>) ബൈബിളുകൾ ഒരേ സ്ക്രീനിലോ ഒറ്റ ഭാഷയായോ വായിക്കാം. നിങ്ങളുടെ കുറിപ്പുകളും ബുക്ക്‌മാർക്കുകളും ഫോണിൽ തന്നെ സുരക്ഷിതമായിരിക്കും; നെറ്റ് ഇല്ലാതെയും വായിക്കാം.'
       }
     ],
     howtoSteps: [
@@ -177,7 +182,7 @@ const HELP_COPY = {
       },
       {
         num: '2',
-        title: 'തിരക്കുള്ളപ്പോൾ കേട്ടുപോകാം',
+        title: 'തിരക്കുള്ളപ്പോൾ ഓഡിയോ കേൾക്കാം',
         body: 'ജോലിക്ക് പോകുമ്പോഴോ നടക്കുമ്പോഴോ അടുക്കളയിലോ ആയിരിക്കുമ്പോൾ താഴെയുള്ള <strong>▶ Play</strong> തൊട്ട് കേൾക്കാം. <strong>ML</strong> (മലയാളം), <strong>EN</strong> (ഇംഗ്ലീഷ്) എപ്പോൾ വേണമെങ്കിലും മാറ്റാം; <strong>1x</strong> തൊട്ട് വേഗതയും ക്രമീകരിക്കാം.'
       },
       {
@@ -198,18 +203,23 @@ const HELP_COPY = {
       { icon: '📅', title: '365 Plan', body: '12 കാലഘട്ടങ്ങളും നിങ്ങൾ പൂർത്തിയാക്കിയ ദിവസങ്ങളും അഭിനന്ദന കാർഡുകളും ഇവിടെ കാണാം.' },
       { icon: '🤝', title: 'Fellowship', body: 'കുടുംബാംഗങ്ങളോടോ സുഹൃത്തുക്കളോടോ ഒരുമിച്ച് വായിക്കാനും പ്രാർത്ഥനകൾ പങ്കുവയ്ക്കാനും.' },
       { icon: '🔖', title: 'Saved', body: 'നിങ്ങൾ സേവ് ചെയ്ത വചനങ്ങളും കുറിപ്പുകളും ഒരിടത്ത്; തൊട്ടാൽ നേരെ ആ വചനത്തിലേക്ക് പോകാം.' },
-      { icon: '⚙️', title: 'മുകളിലെ ബട്ടണുകൾ (AA • ☀️ • ? • ⚙️)', body: 'അക്ഷരവലിപ്പം കൂട്ടാൻ <code>AA</code>, പകൽ/രാത്രി തീം മാറ്റാൻ <code>☀️</code>, സഹായത്തിന് <code>?</code>, ഫോണ്ടും വിവർത്തനവും മാറ്റാൻ <code>⚙️</code>.' }
+      { icon: '⚙️', title: 'മുകളിലെ ബട്ടണുകൾ (AA • ☀️ • ? • ⚙️)', body: 'അക്ഷരവലിപ്പം കൂട്ടാൻ <code>AA</code>, പകൽ/രാത്രി തീം മാറ്റാൻ <code>☀️</code>, സഹായത്തിന് <code>?</code>, ഫോണ്ടും വിവർത്തനവും പ്രഭാത ഓർമ്മപ്പെടുത്തലും മാറ്റാൻ <code>⚙️</code>.' }
     ],
     tipsCards: [
       {
         icon: '🔄',
         title: 'ഒരേ വചനത്തിന്റെ മറ്റു വിവർത്തനങ്ങൾ കാണാൻ',
-        body: 'ഏത് വചനത്തിന്റെയും നമ്പറിൽ തൊടുകയോ (ഉദാ: <em>Genesis 1:1</em>) വചനത്തിൽ ചെറുതായി ഇടത്തോട്ടോ വലത്തോട്ടോ നീക്കിയാലോ (swipe) <strong>RSV-2CE ↔ BSB ↔ WEB</strong>, <strong>POC ↔ MOV</strong> എന്നിവ തൽക്ഷണം മാറിവായിക്കാം.'
+        body: 'ഏത് വചനത്തിന്റെയും നമ്പറിൽ തൊട്ടാലോ (ഉദാ: <em>Genesis 1:1</em>) വചനത്തിൽ ചെറുതായി ഇടത്തോട്ടോ വലത്തോട്ടോ നീക്കിയാലോ (swipe) <strong>NABRE ↔ RSV-2CE ↔ BSB ↔ WEB</strong>, <strong>POC ↔ MOV</strong> എന്നിവ തൽക്ഷണം മാറിവായിക്കാം.'
       },
       {
         icon: '🔊',
-        title: 'ഒറ്റ വചനം മാത്രം വായിച്ചുകേൾക്കാൻ',
-        body: 'ഓരോ വചനത്തിലെയും സ്പീക്കർ ഐക്കണിൽ തൊട്ടാൽ ആ വചനം മാത്രം മലയാളത്തിലോ ഇംഗ്ലീഷിലോ കേൾക്കാം — കുട്ടികൾക്കും കണ്ണുകൾക്ക് ക്ഷീണമുള്ളവർക്കും ഏറെ സൗകര്യപ്രദം.'
+        title: 'വചനങ്ങൾ തുടർച്ചയായി വായിച്ചുകേൾക്കാൻ',
+        body: 'ഏതെങ്കിലും വചനത്തിലെ സ്പീക്കർ ഐക്കണിൽ തൊട്ടാൽ ആ വചനം മുതൽ തുടർച്ചയായി അടുത്തടുത്ത വചനങ്ങൾ മലയാളത്തിലോ ഇംഗ്ലീഷിലോ കേൾക്കാം — കുട്ടികൾക്കും മുതിർന്നവർക്കും ഏറെ സൗകര്യപ്രദം.'
+      },
+      {
+        icon: '🔔',
+        title: 'രാവിലെ 5:00 ഓർമ്മപ്പെടുത്തൽ',
+        body: 'ദിവസവും രാവിലെ ദൈവവചനത്തോടെ ദിവസം തുടങ്ങാൻ <strong>⚙️ Settings</strong>-ൽ രാവിലെ 5:00 മണിക്കുള്ള ഓർമ്മപ്പെടുത്തലോ ഫോൺ കലണ്ടർ അലാമോ ഓൺ ചെയ്യാം.'
       },
       {
         icon: '🌙',

@@ -1,11 +1,11 @@
 /**
- * EPHPHATHA SERVICE WORKER (v3.7.0)
+ * EPHPHATHA SERVICE WORKER (v3.7.1)
  * - HTML navigations: Network-First with Offline Cache Fallback (fresh deploys load immediately)
  * - Static JS / CSS / Fonts / JSON: Stale-While-Revalidate with normalized cache keys
- *   (strips `?v=` query strings so Cache Storage never stores duplicate copies per file)
+ *   (preserves `?v=` version query strings so deploys never serve mismatched stale modules)
  */
 
-const CACHE_NAME = 'ephphatha-sanctuary-v3.7.0';
+const CACHE_NAME = 'ephphatha-sanctuary-v3.7.1';
 const CORE_ASSETS = [
   './',
   './index.html',

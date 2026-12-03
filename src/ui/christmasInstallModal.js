@@ -25,16 +25,19 @@ export function buildBethlehemWhatsAppShareUrl(completedCount = 0) {
     : 'Come walk this peaceful 25-day journey toward Bethlehem with me! 🌟';
 
   const message = [
-    '🌟 *Journey to Bethlehem — 25-Day Christmas Bible Reading* 🌟',
-    '📖 *ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര (ഡിസംബർ 1 – 25)*',
+    '✝️ Praise be to Jesus Christ! • ഈശോ മിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ!',
     '',
-    '“And she gave birth to her firstborn son… and laid him in a manger.” — Luke 2:7',
+    '🌟 *Journey to Bethlehem — 25-Day Christmas Bible Reading*',
+    '📖 *ബെത്‌ലഹേമിലേക്കുള്ള യാത്ര (ഡിസംബർ 1 – 25)*',
     '',
-    'Let’s prepare our hearts for Christmas together with short daily Scripture readings (English & മലയാളം POC Bible), gentle reflections, and Bethlehem prayers.',
+    '_“And she gave birth to her firstborn son… and laid him in a manger.”_ — Luke 2:7',
+    '',
+    'Let’s prepare our hearts for Christmas together with short daily Scripture readings (English NABRE/RSV-2CE & മലയാളം POC Bible), quiet reflections, and Bethlehem prayers.',
     '',
     progressLine,
     '',
-    `👉 Open Ephphatha: ${appUrl}`
+    '👉 Open Ephphatha:',
+    appUrl
   ].join('\n');
 
   return `https://wa.me/?text=${encodeURIComponent(message)}`;

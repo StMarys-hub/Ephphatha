@@ -43,53 +43,56 @@ export function buildAppInviteMessage(url = '', langMode = 'bilingual') {
   const shareUrl = url || getAppInstallUrl();
   if (langMode === 'ml') {
     return [
-      '📖 എഫ്ഫാത്താ (Ephphatha — “തുറക്കപ്പെടുക” • മർക്കോസ് 7:34)',
+      '✝️ ഈശോ മിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ!',
       '',
-      'ഒരു വർഷം കൊണ്ട് 73 പുസ്തകങ്ങളുള്ള സമ്പൂർണ്ണ ബൈബിൾ വായിക്കാനും കേൾക്കാനും സഹായിക്കുന്ന മനോഹരമായ ഒരു സൗജന്യ ആപ്പ് ആണിത്.',
+      '📖 *എഫ്ഫാത്താ (Ephphatha — “തുറക്കപ്പെടുക” • മർക്കോസ് 7:34)*',
+      'ഒരു വർഷം കൊണ്ട് 73 പുസ്തകങ്ങളുള്ള വിശുദ്ധ ബൈബിൾ മലയാളത്തിലും (POC) ഇംഗ്ലീഷിലും (NABRE / RSV-2CE) വായിക്കാനും കേൾക്കാനും സഹായിക്കുന്ന പ്രാർത്ഥനാ കൂട്ടാളി.',
       '',
-      '✨ പ്രധാന സവിശേഷതകൾ:',
-      '• 365 ദിവസത്തെ ബൈബിൾ വായനാ പദ്ധതി (രക്ഷാചരിത്രത്തിലെ 12 ഘട്ടങ്ങൾ)',
-      '• മലയാളം (POC) & ഇംഗ്ലീഷ് (RSV-2CE) ബൈബിൾ ഒരേ സ്ക്രീനിൽ',
-      '• ദിവസേനയുള്ള മലയാളം & ഇംഗ്ലീഷ് ഓഡിയോ വായനയും ധ്യാനവും',
-      '• സ്വകാര്യ കുറിപ്പുകൾ, ബുക്ക്‌മാർക്കുകൾ & ഓഫ്‌ലൈൻ വായന',
+      '🕊️ *പ്രത്യേകതകൾ:*',
+      '• 365 ദിവസത്തെ ബൈബിൾ വായനാ പദ്ധതി (12 കാലഘട്ടങ്ങൾ)',
+      '• മലയാളം & ഇംഗ്ലീഷ് ഓഡിയോ വായനയും ധ്യാനവും',
+      '• പ്രാർത്ഥനാ കുറിപ്പുകൾ, ബുക്ക്‌മാർക്കുകൾ & ഓഫ്‌ലൈൻ വായന',
       '',
-      'കുട്ടികൾക്കും മുതിർന്നവർക്കും ഒരുപോലെ എളുപ്പത്തിൽ ഉപയോഗിക്കാം. നമുക്ക് ഒരുമിച്ച് ദൈവവചനം വായിച്ചു തുടങ്ങാം! 🙏',
+      'നമുക്ക് ഒരുമിച്ച് ദൈവവചനത്തോടൊപ്പം നടക്കാം! 🙏',
       '',
-      `📲 തുറക്കാനും ഫോണിൽ ഇൻസ്റ്റാൾ ചെയ്യാനും:`,
+      '📲 തുറക്കാനും ഇൻസ്റ്റാൾ ചെയ്യാനും:',
       shareUrl
     ].join('\n');
   }
 
   if (langMode === 'en') {
     return [
-      '📖 Ephphatha (“Be Opened” — Mark 7:34)',
+      '✝️ Praise be to Jesus Christ!',
       '',
-      'I wanted to share a wonderful free app that helps you read and listen to the entire 73-book Holy Bible in 365 days!',
+      '📖 *Ephphatha (“Be Opened” — Mark 7:34)*',
+      'I wanted to share a peaceful Bible-in-a-Year companion that helps families and parishes read and listen through all 73 books of the Holy Bible in 365 days.',
       '',
-      '✨ What makes it special:',
-      '• Daily 365-Day Bible in a Year plan across the 12 Periods of Salvation History',
-      '• Side-by-side English (RSV-2CE) & Malayalam (POC) Bible',
-      '• Daily English & Malayalam Audio Readings & Reflections',
-      '• Personal notes, bookmarks & offline reading — simple for kids, families & seniors',
+      '🕊️ *Inside the Sanctuary:*',
+      '• Daily 365-Day Bible plan across the 12 Periods of Salvation History',
+      '• Side-by-side English (NABRE & RSV-2CE) and Malayalam (POC) Bible',
+      '• Daily English & Malayalam audio readings and reflections',
+      '• Private prayer notes, bookmarks & offline reading for all ages',
       '',
-      'Give it a try today and let’s walk through God’s Word together! 🙏',
+      'Let’s walk through God’s Word together each day. 🙏',
       '',
-      `📲 Open & Install on your phone:`,
+      `📲 Open & save to your Home Screen:`,
       shareUrl
     ].join('\n');
   }
 
   return [
-    '📖 Ephphatha (എഫ്ഫാത്താ — “Be Opened” • Mark 7:34)',
+    '✝️ Praise be to Jesus Christ! • ഈശോ മിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ!',
     '',
-    'A free, peaceful Bible in a Year app to read & listen to the complete 73-book Holy Bible in 365 days — side-by-side in English (RSV-2CE) & Malayalam (POC)!',
+    '📖 *Ephphatha (എഫ്ഫാത്താ — “Be Opened” • Mark 7:34)*',
+    'A peaceful Bible-in-a-Year companion to read and listen through all 73 books of the Holy Bible in 365 days — side-by-side in English (NABRE / RSV-2CE) & Malayalam (POC).',
     '',
-    '✨ Includes:',
-    '• 365-Day Bible in a Year plan (12 Periods of Salvation History)',
-    '• Daily English & Malayalam Audio Readings & Reflections',
-    '• Private notes, bookmarks & offline reading for all ages',
+    '🕊️ *Inside:*',
+    '• 365-Day Salvation History plan (12 Periods)',
+    '• Daily English & Malayalam audio readings and reflections',
+    '• Private prayer notes, bookmarks & offline reading for kids, parents & seniors',
     '',
-    'ദൈവവചനം ദിവസവും വായിക്കാനും കേൾക്കാനും കുടുംബത്തോടൊപ്പം പങ്കുവയ്ക്കാനും ഈ ആപ്പ് ഉപയോഗിച്ചു നോക്കൂ! Let’s walk through God’s Word together 🙏',
+    'ദിവസവും ദൈവവചനം വായിക്കാനും കേൾക്കാനും കുടുംബത്തോടൊപ്പം പങ്കുവയ്ക്കാനും ഈ ആപ്പ് തുറന്നു നോക്കൂ.',
+    'Let’s walk through God’s Word together. 🙏',
     '',
     `📲 Open & Install App:`,
     shareUrl
@@ -583,7 +586,7 @@ export async function downloadQrA4Pdf() {
 
   ctx.fillStyle = '#3F3A36';
   ctx.font = '400 30px Georgia, serif';
-  const enNote = 'Journey through all 73 books of the Holy Bible in 365 days across the 12 Eras of Salvation History. Read side-by-side in English (RSV-2CE) and Malayalam (POC), listen to daily audio readings & reflections, and keep private notes — completely free and welcoming for kids, families, and seniors.';
+  const enNote = 'Journey through all 73 books of the Holy Bible in 365 days across the 12 Periods of Salvation History. Read side-by-side in English (NABRE / RSV-2CE) and Malayalam (POC), listen to daily audio readings & reflections, and keep private notes — welcoming for kids, families, and seniors.';
   let textY = 1514;
   for (const line of wrapPosterTextLines(ctx, enNote, W - 290)) {
     ctx.fillText(line, cx, textY);
@@ -608,10 +611,10 @@ export async function downloadQrA4Pdf() {
   const startX = cx - cardW - gapX / 2;
 
   const features = [
-    { title: '365-Day Salvation History Plan', sub: 'All 73 Holy Bible Books • 12 Biblical Eras' },
-    { title: 'English & Malayalam Side-by-Side', sub: 'RSV-2CE, BSB, WEB  •  Official POC Malayalam' },
+    { title: '365-Day Salvation History Plan', sub: 'All 73 Holy Bible Books • 12 Biblical Periods' },
+    { title: 'English & Malayalam Side-by-Side', sub: 'NABRE, RSV-2CE, BSB, WEB  •  Official POC Malayalam' },
     { title: 'Daily Audio Reading & Reflection', sub: 'Listen in Malayalam or English (Fr. Mike Schmitz)' },
-    { title: 'Free, Private & Offline Ready', sub: 'Works on Android, iPhone, iPad & Desktop' }
+    { title: 'Private & Offline Ready', sub: 'Works on Android, iPhone, iPad & Desktop' }
   ];
 
   features.forEach((f, idx) => {
@@ -652,7 +655,7 @@ export async function downloadQrA4Pdf() {
 
   ctx.fillStyle = '#78716C';
   ctx.font = '600 23px Inter, -apple-system, sans-serif';
-  ctx.fillText('Free for Personal, Family & Parish Use  •  Ephphatha (“Be Opened” — Mark 7:34)', cx, H - 108);
+  ctx.fillText('For Personal, Family & Parish Use  •  Ephphatha (“Be Opened” — Mark 7:34)', cx, H - 108);
 
   // Convert A4 canvas to JPEG bytes and wrap in a true ISO A4 PDF
   const jpegBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
