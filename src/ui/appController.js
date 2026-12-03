@@ -192,7 +192,7 @@ export async function bootstrapEphphathaApp() {
     syncFullscreenUiState();
 
     await initLocalVault().catch(() => {});
-    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js?v=3.7.1');
+    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js?v=3.7.2');
     await bootstrapChristmasSpecialApp();
     return;
   }

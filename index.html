@@ -23,8 +23,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=3.7.1" />
-  <link rel="stylesheet" href="./src/styles/christmasSpecial.css?v=3.7.1" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=3.7.2" />
+  <link rel="stylesheet" href="./src/styles/christmasSpecial.css?v=3.7.2" />
 </head>
 <body>
   <!-- ========================================================================
@@ -1767,17 +1767,19 @@
   <div class="modal-backdrop centered-modal-wrap hidden" id="help-guide-modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
     <div class="help-guide-card">
       <div class="verse-share-header help-modal-header">
-        <div class="help-header-titles">
+        <div class="help-header-top-row">
           <div class="period-recap-eyebrow" id="help-modal-eyebrow">❓ Ephphatha Guide</div>
+          <div class="help-header-controls">
+            <div class="help-lang-pill-group" id="help-lang-bar" role="group" aria-label="Help Language">
+              <button type="button" class="help-lang-pill active" data-help-lang="en" aria-pressed="true">EN</button>
+              <button type="button" class="help-lang-pill lang-ml" data-help-lang="ml" aria-pressed="false">മലയാളം</button>
+            </div>
+            <button type="button" class="verse-icon-btn" id="btn-close-help-modal" aria-label="Close Help Guide">✕</button>
+          </div>
+        </div>
+        <div class="help-header-titles">
           <h3 id="help-modal-title">Background &amp; How It Helps</h3>
           <div class="verse-share-ref" id="help-modal-subtitle">Simple daily Bible reading &amp; listening (Ages 10–80+)</div>
-        </div>
-        <div class="help-header-controls">
-          <div class="help-lang-pill-group" id="help-lang-bar" role="group" aria-label="Help Language">
-            <button type="button" class="help-lang-pill active" data-help-lang="en" aria-pressed="true">EN</button>
-            <button type="button" class="help-lang-pill lang-ml" data-help-lang="ml" aria-pressed="false">മലയാളം</button>
-          </div>
-          <button type="button" class="verse-icon-btn" id="btn-close-help-modal" aria-label="Close Help Guide">✕</button>
         </div>
       </div>
 
@@ -1946,6 +1948,6 @@
 
 
 
-  <script type="module" src="./src/ui/appBoot.js?v=3.7.1"></script>
+  <script type="module" src="./src/ui/appBoot.js?v=3.7.2"></script>
 </body>
 </html>

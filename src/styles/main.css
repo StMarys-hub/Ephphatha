@@ -5095,28 +5095,39 @@ body[data-lang-pref="en"] .canonical-verse-ml {
 }
 
 .help-modal-header {
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+.help-header-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding-bottom: 6px;
+  width: 100%;
+}
+
+.help-header-top-row .period-recap-eyebrow {
+  font-size: 0.78rem;
+  margin: 0;
+  white-space: nowrap;
 }
 
 .help-header-titles {
   min-width: 0;
-  flex: 1;
-}
-
-.help-header-titles .period-recap-eyebrow {
-  font-size: 0.78rem;
-  margin-bottom: 2px;
+  width: 100%;
 }
 
 .help-header-titles h3 {
-  font-size: 1.18rem;
+  font-size: clamp(1.04rem, 3.8vw, 1.2rem);
   line-height: 1.25;
+  margin: 0;
 }
 
 .help-header-titles .verse-share-ref {
-  font-size: 0.86rem;
+  font-size: clamp(0.8rem, 2.9vw, 0.88rem);
   line-height: 1.35;
   margin-top: 2px;
 }

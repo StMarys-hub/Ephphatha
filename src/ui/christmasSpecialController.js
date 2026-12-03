@@ -32,8 +32,7 @@ import {
   bindChristmasInstallBannerEvents,
   buildBethlehemWhatsAppShareUrl,
   isStandalonePwa,
-  renderChristmasInstallBannerHtml,
-  renderInstalledWhatsAppShareBannerHtml
+  renderChristmasInstallBannerHtml
 } from './christmasInstallModal.js?v=3.7.1';
 import {
   initChristmas5AmReminder,
@@ -414,7 +413,6 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
   container.innerHTML = `
     <div class="xmas-sanctuary-wrap">
       ${renderChristmasInstallBannerHtml()}
-      ${renderInstalledWhatsAppShareBannerHtml(stats.completedCount)}
 
       <!-- BETHLEHEM NIGHT HERO CARD -->
       <header class="xmas-hero-card">
