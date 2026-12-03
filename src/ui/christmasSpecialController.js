@@ -18,7 +18,7 @@ import {
   isChristmasDayComplete,
   loadChristmasProgress,
   toggleChristmasDayComplete
-} from '../domain/christmasSpecial.js?v=3.6.1';
+} from '../domain/christmasSpecial.js?v=3.6.4';
 import {
   ENGLISH_BIBLE_VERSIONS,
   fetchPassageWithFailover,

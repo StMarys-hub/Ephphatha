@@ -26,8 +26,107 @@ export const CHRISTMAS_SPECIAL_CONFIG = Object.freeze({
   storageKey: 'ephphatha_christmas_25_progress_v1'
 });
 
+export const CHRISTMAS_OVERRIDE_KEY = 'ephphatha_xmas_override_full';
+
+export function isFullAppOverrideActive() {
+  try {
+    return localStorage.getItem(CHRISTMAS_OVERRIDE_KEY) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+export function setFullAppOverride(unlockFullApp) {
+  try {
+    if (unlockFullApp) {
+      localStorage.setItem(CHRISTMAS_OVERRIDE_KEY, '1');
+    } else {
+      localStorage.removeItem(CHRISTMAS_OVERRIDE_KEY);
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * Checks secret URL parameter (`?mode=full` or `?mode=christmas`) on boot
+ * and cleans the query parameter from the address bar.
+ */
+export function syncChristmasModeFromUrl() {
+  if (typeof window === 'undefined' || !CHRISTMAS_SPECIAL_CONFIG.enabled) return;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const mode = (params.get('mode') || '').trim().toLowerCase();
+    if (mode === 'full' || mode === '365') {
+      setFullAppOverride(true);
+      params.delete('mode');
+      const nextSearch = params.toString();
+      const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + window.location.hash;
+      window.history.replaceState({}, '', cleanUrl);
+    } else if (mode === 'christmas' || mode === '25') {
+      setFullAppOverride(false);
+      params.delete('mode');
+      const nextSearch = params.toString();
+      const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + window.location.hash;
+      window.history.replaceState({}, '', cleanUrl);
+    }
+  } catch (_) { /* ignore */ }
+}
+
 export function isChristmasSpecialActive() {
-  return Boolean(CHRISTMAS_SPECIAL_CONFIG.enabled);
+  if (!CHRISTMAS_SPECIAL_CONFIG.enabled) return false;
+  return !isFullAppOverrideActive();
+}
+
+/**
+ * Invisible secret gesture to toggle between Christmas 25-Day Mode and Full 365-Day + Bible Mode:
+ *  - Tap the Ephphatha ΑΩ emblem (`.brand-emblem`) 7 times within 4 seconds, OR
+ *  - Press Ctrl+Shift+E (Windows/Linux) / Cmd+Shift+E (Mac)
+ * Zero visible UI footprint for regular users.
+ */
+export function bindHiddenModeUnlockGesture({ onToggle = null } = {}) {
+  if (typeof window === 'undefined' || !CHRISTMAS_SPECIAL_CONFIG.enabled) return;
+  if (window.__ephphathaHiddenUnlockBound) return;
+  window.__ephphathaHiddenUnlockBound = true;
+
+  const REQUIRED_TAPS = 7;
+  const WINDOW_MS = 5000;
+  let tapTimestamps = [];
+
+  const triggerToggle = () => {
+    const currentlyFull = isFullAppOverrideActive();
+    const nextFull = !currentlyFull;
+    setFullAppOverride(nextFull);
+    if (typeof onToggle === 'function') {
+      onToggle(nextFull);
+    } else {
+      window.location.reload();
+    }
+  };
+
+  const brandCluster = document.getElementById('btn-brand-home');
+  if (brandCluster) {
+    brandCluster.addEventListener('click', (e) => {
+      const now = Date.now();
+      tapTimestamps = tapTimestamps.filter(ts => now - ts <= WINDOW_MS);
+      tapTimestamps.push(now);
+      if (tapTimestamps.length >= REQUIRED_TAPS) {
+        e.preventDefault();
+        e.stopPropagation();
+        tapTimestamps = [];
+        triggerToggle();
+      }
+    });
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.shiftKey && String(e.key || '').toLowerCase() === 'e') {
+      e.preventDefault();
+      triggerToggle();
+    }
+  });
 }
 
 export const CHRISTMAS_SECTIONS = Object.freeze([

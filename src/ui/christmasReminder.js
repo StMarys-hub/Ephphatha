@@ -13,7 +13,7 @@ import {
   getChristmasDayByNumber,
   getChristmasTodayInfo,
   isChristmasDayComplete
-} from '../domain/christmasSpecial.js?v=3.6.1';
+} from '../domain/christmasSpecial.js?v=3.6.4';
 import { getChristmasReaderName } from '../adapters/christmasBeaconAdapter.js?v=3.6.3';
 
 const KEY_REMINDER_ENABLED = 'ephphatha_xmas_5am_enabled';

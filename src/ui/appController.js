@@ -105,8 +105,12 @@ import {
   getActiveVerseTexts,
   schedulePassageVersionPrefetch
 } from './verseVersionSwitcher.js?v=3.6.1';
-import { isChristmasSpecialActive } from '../domain/christmasSpecial.js?v=3.6.1';
-import { bootstrapChristmasSpecialApp } from './christmasSpecialController.js?v=3.6.3';
+import {
+  bindHiddenModeUnlockGesture,
+  isChristmasSpecialActive,
+  syncChristmasModeFromUrl
+} from '../domain/christmasSpecial.js?v=3.6.4';
+import { bootstrapChristmasSpecialApp } from './christmasSpecialController.js?v=3.6.4';
 
 const appState = {
   theme: localStorage.getItem('ephphatha_theme') || 'dark', // Default to Soft Matte Slate-Charcoal (#181B20)
@@ -140,6 +144,30 @@ export async function bootstrapEphphathaApp() {
   applyTheme(appState.theme);
   applyFontScale(appState.fontScale);
   applyTypographyAndLanguagePreferences();
+
+  // 1a. Secret URL / 7-tap / Ctrl+Shift+E hidden unlock for full 365-day & Bible features
+  syncChristmasModeFromUrl();
+  bindHiddenModeUnlockGesture({
+    onToggle: (unlockedFull) => {
+      const msg = unlockedFull
+        ? '🔓 Full 365-Day Sanctuary & 73-Book Bible unlocked…'
+        : '🌟 Returning to Journey to Bethlehem (25-Day Plan)…';
+      if (document.documentElement.getAttribute('data-mode') === 'christmas-special') {
+        let toast = document.getElementById('xmas-toast');
+        if (!toast) {
+          toast = document.createElement('div');
+          toast.id = 'xmas-toast';
+          toast.className = 'xmas-toast';
+          document.body.appendChild(toast);
+        }
+        toast.textContent = msg;
+        toast.classList.add('is-visible');
+      } else {
+        showCloudSyncToast(msg);
+      }
+      setTimeout(() => window.location.reload(), 450);
+    }
+  });
 
   // 1b. AD-HOC CHRISTMAS SPECIAL MODE (December 1 - 25: "Journey to Bethlehem")
   // Locks/hides the 365-day curriculum, audio bar, fellowship, auth, and cloud sync;
