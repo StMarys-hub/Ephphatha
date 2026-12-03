@@ -98,6 +98,9 @@ const SHEET_HEADERS = {
   ],
   [SHEET_NAMES.CHRISTMAS_STATS]: [
     'device_id',
+    'reader_name',
+    'device_label',
+    'location',
     'plan_id',
     'completed_count',
     'percent',
@@ -918,6 +921,9 @@ function handleSyncChristmasBeacon_(ss, payload) {
       return { ok: false, error: 'Missing deviceId' };
     }
 
+    var readerName = String(payload.readerName || payload.reader_name || '').trim().slice(0, 48);
+    var deviceLabel = String(payload.deviceLabel || payload.device_label || '').trim().slice(0, 64);
+    var location = String(payload.location || '').trim().slice(0, 80);
     var planId = String(payload.planId || payload.plan_id || 'journey-to-bethlehem-25').trim().slice(0, 64);
     var completedCount = Math.max(0, Math.min(25, Number(payload.completedCount || 0) || 0));
     var percent = Math.max(0, Math.min(100, Number(payload.percent || Math.round((completedCount / 25) * 100)) || 0));
@@ -935,18 +941,28 @@ function handleSyncChristmasBeacon_(ss, payload) {
     var existingVisits = 0;
     var existingFirstSeen = nowIso;
     var existingLastDay = lastOpenedDay;
+    var existingReaderName = '';
+    var existingDeviceLabel = '';
+    var existingLocation = '';
 
     for (var i = 1; i < data.length; i++) {
       if (String(data[i][0] || '').trim() === deviceId) {
         existingRowIndex = i + 1;
-        existingVisits = Number(data[i][10] || 0) || 0;
-        existingFirstSeen = String(data[i][11] || nowIso);
+        existingReaderName = String(data[i][1] || '').trim();
+        existingDeviceLabel = String(data[i][2] || '').trim();
+        existingLocation = String(data[i][3] || '').trim();
+        existingVisits = Number(data[i][13] || 0) || 0;
+        existingFirstSeen = String(data[i][14] || nowIso);
         if (!lastOpenedDay) {
-          existingLastDay = Number(data[i][5] || 0) || 0;
+          existingLastDay = Number(data[i][8] || 0) || 0;
         }
         break;
       }
     }
+
+    var finalName = (readerName && readerName !== 'Anonymous') ? readerName : (existingReaderName || 'Anonymous');
+    var finalDeviceLabel = deviceLabel || existingDeviceLabel || platform;
+    var finalLocation = location || existingLocation || timezone;
 
     var nextVisits = existingRowIndex > 0
       ? (eventType === 'app_open' ? existingVisits + 1 : Math.max(1, existingVisits))
@@ -954,6 +970,9 @@ function handleSyncChristmasBeacon_(ss, payload) {
 
     var rowValues = [
       deviceId,
+      finalName,
+      finalDeviceLabel,
+      finalLocation,
       planId,
       completedCount,
       percent,
@@ -1013,6 +1032,7 @@ function handleGetChristmasStats_(ss) {
   var finishedAll25Count = 0;
   var platformBreakdown = {};
   var installModeBreakdown = {};
+  var locationBreakdown = {};
   var perDayCompletions = {};
   for (var d = 1; d <= 25; d++) {
     perDayCompletions['day_' + d] = 0;
@@ -1023,20 +1043,23 @@ function handleGetChristmasStats_(ss) {
     if (!String(row[0] || '').trim()) continue;
     totalReaders++;
 
-    var cCount = Number(row[2] || 0) || 0;
+    var cCount = Number(row[5] || 0) || 0;
     totalReadingsCompleted += cCount;
     if (cCount >= 25) finishedAll25Count++;
 
-    var lastSeen = String(row[12] || '');
+    var lastSeen = String(row[15] || '');
     if (lastSeen.indexOf(todayPrefix) === 0) activeToday++;
 
-    var plat = String(row[6] || 'Unknown');
+    var plat = String(row[9] || 'Unknown');
     platformBreakdown[plat] = (platformBreakdown[plat] || 0) + 1;
 
-    var mode = String(row[7] || 'Browser');
+    var mode = String(row[10] || 'Browser');
     installModeBreakdown[mode] = (installModeBreakdown[mode] || 0) + 1;
 
-    var daysStr = String(row[4] || '');
+    var loc = String(row[3] || 'Unknown');
+    locationBreakdown[loc] = (locationBreakdown[loc] || 0) + 1;
+
+    var daysStr = String(row[7] || '');
     if (daysStr) {
       var parts = daysStr.split(',');
       for (var p = 0; p < parts.length; p++) {
@@ -1056,6 +1079,7 @@ function handleGetChristmasStats_(ss) {
     averageCompletedDays: totalReaders ? Number((totalReadingsCompleted / totalReaders).toFixed(1)) : 0,
     platformBreakdown: platformBreakdown,
     installModeBreakdown: installModeBreakdown,
+    locationBreakdown: locationBreakdown,
     perDayCompletions: perDayCompletions
   };
 }

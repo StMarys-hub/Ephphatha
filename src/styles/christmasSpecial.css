@@ -2473,3 +2473,146 @@ html[data-mode="christmas-special"][data-theme="light"] .xmas-wa-icon-badge {
   display: inline-block;
   flex-shrink: 0;
 }
+
+
+/* ============================================================================
+ * CONTINUOUS VERSE-BY-VERSE READING HIGHLIGHT & LISTEN CONTROLS
+ * ============================================================================ */
+.xmas-scripture-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.xmas-listen-all-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.xmas-listen-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--xmas-border-strong);
+  background: var(--xmas-card-elevated);
+  color: var(--xmas-gold-bright);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.xmas-listen-pill-btn:hover {
+  border-color: var(--xmas-gold);
+  background: var(--xmas-gold-soft);
+}
+
+.xmas-listen-pill-btn.is-playing {
+  background: var(--xmas-gold);
+  border-color: var(--xmas-gold);
+  color: var(--xmas-gold-ink);
+}
+
+.xmas-verse-item.is-reading-aloud {
+  border-color: var(--xmas-gold) !important;
+  background: color-mix(in srgb, var(--xmas-card-elevated) 84%, var(--xmas-gold) 16%) !important;
+  box-shadow: 0 0 0 1px var(--xmas-gold-soft);
+}
+
+
+/* ============================================================================
+ * OPTIONAL READER / FAMILY NAME GREETING BAR (ZERO LOGIN)
+ * ============================================================================ */
+.xmas-name-edit-pill {
+  cursor: pointer;
+}
+
+.xmas-name-edit-pill:hover {
+  border-color: var(--xmas-gold);
+}
+
+.xmas-name-greeting-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: rgba(16, 33, 59, 0.72);
+  border: 1px solid rgba(232, 188, 95, 0.3);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-name-greeting-bar {
+  background: #F5ECDC;
+  border-color: var(--xmas-border-strong);
+}
+
+.xmas-name-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #F6D484;
+}
+
+.xmas-name-label span {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-name-label {
+  color: #82540D;
+}
+
+.xmas-name-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 220px;
+}
+
+.xmas-name-input {
+  flex: 1;
+  min-width: 120px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 188, 95, 0.38);
+  background: rgba(11, 21, 38, 0.82);
+  color: #F5EFE4;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-name-input {
+  background: #FFFDF8;
+  color: #13233C;
+  border-color: var(--xmas-border-strong);
+}
+
+.xmas-name-save-btn {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: none;
+  background: var(--xmas-gold);
+  color: var(--xmas-gold-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.xmas-name-skip-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--xmas-border);
+  background: transparent;
+  color: var(--xmas-text-muted);
+  cursor: pointer;
+}

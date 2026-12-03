@@ -41,19 +41,23 @@ async function computeEdgeCohortToken(inviteCode) {
     .join('');
 }
 
-function enforceRateLimit(ip) {
+function enforceRateLimit(ip, limitRpm = 30) {
   const now = Date.now();
-  const entry = ipBuckets.get(ip) || { tokens: 30, lastRefill: now };
+  if (ipBuckets.size > 2000) {
+    ipBuckets.clear();
+  }
+  const key = `${ip}:${limitRpm}`;
+  const entry = ipBuckets.get(key) || { tokens: limitRpm, lastRefill: now };
   const elapsedSec = (now - entry.lastRefill) / 1000;
-  entry.tokens = Math.min(30, entry.tokens + elapsedSec * (30 / 60));
+  entry.tokens = Math.min(limitRpm, entry.tokens + elapsedSec * (limitRpm / 60));
   entry.lastRefill = now;
 
   if (entry.tokens < 1) {
-    ipBuckets.set(ip, entry);
+    ipBuckets.set(key, entry);
     return false;
   }
   entry.tokens -= 1;
-  ipBuckets.set(ip, entry);
+  ipBuckets.set(key, entry);
   return true;
 }
 
@@ -128,7 +132,7 @@ function isAllowedGoogleSheetsUrl(candidate) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const corsHeaders = {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
       'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
@@ -140,15 +144,15 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
+    const url = new URL(request.url);
     const clientIp = request.headers.get('CF-Connecting-IP') || '0.0.0.0';
-    if (!enforceRateLimit(clientIp)) {
-      return new Response(JSON.stringify({ error: 'Rate limit exceeded (max 30 req/min)' }), {
+    const rateLimitRpm = url.pathname === '/tts' ? 120 : 30;
+    if (!enforceRateLimit(clientIp, rateLimitRpm)) {
+      return new Response(JSON.stringify({ error: `Rate limit exceeded (max ${rateLimitRpm} req/min)` }), {
         status: 429,
         headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '60' }
       });
     }
-
-    const url = new URL(request.url);
 
     // ========================================================================
     // ROUTE 1: Automatic Folder Audio Discovery (`/discover/:folderId`)
@@ -540,6 +544,181 @@ export default {
       }
 
       return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    // ========================================================================
+    // ROUTE 3b: Natural Malayalam / English Neural TTS Audio (`/tts`)
+    // Fixes silent Malayalam TTS on iPad / iPhone Safari with cached MP3 audio:
+    //  1. Azure Neural (`ml-IN-SobhanaNeural`) if AZURE_TTS_KEY + AZURE_TTS_REGION set
+    //  2. Google Cloud WaveNet (`ml-IN-Wavenet-A`) if GOOGLE_TTS_API_KEY set
+    //  3. Zero-key Translate TTS MP3 fallback (works immediately on iPad/iPhone)
+    // ========================================================================
+    if (url.pathname === '/tts' && request.method === 'GET') {
+      const lang = (url.searchParams.get('lang') || 'ml').toLowerCase().slice(0, 5);
+      const rawText = sanitizeEdgeString(url.searchParams.get('text') || '', 260);
+      if (!rawText) {
+        return new Response(JSON.stringify({ error: 'Missing text parameter' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const cache = caches.default;
+      const cacheKey = new Request(url.toString(), { method: 'GET' });
+      const cachedResp = await cache.match(cacheKey);
+      if (cachedResp) return cachedResp;
+
+      let audioBuffer = null;
+      let providerUsed = 'none';
+
+      // 1. Azure Neural TTS (Studio-grade warm Kerala Malayalam: ml-IN-SobhanaNeural)
+      if (!audioBuffer && env.AZURE_TTS_KEY && env.AZURE_TTS_REGION) {
+        try {
+          const voiceName = lang === 'ml' ? 'ml-IN-SobhanaNeural' : 'en-US-AvaMultilingualNeural';
+          const xmlLang = lang === 'ml' ? 'ml-IN' : 'en-US';
+          const escapedXml = rawText
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&apos;');
+          const ssml = `<speak version='1.0' xml:lang='${xmlLang}'><voice name='${voiceName}'><prosody rate='-4%'>${escapedXml}</prosody></voice></speak>`;
+          const azResp = await fetch(
+            `https://${env.AZURE_TTS_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`,
+            {
+              method: 'POST',
+              headers: {
+                'Ocp-Apim-Subscription-Key': env.AZURE_TTS_KEY,
+                'Content-Type': 'application/ssml+xml',
+                'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+                'User-Agent': 'EphphathaSanctuary/3.6'
+              },
+              body: ssml
+            }
+          );
+          if (azResp.ok) {
+            audioBuffer = await azResp.arrayBuffer();
+            providerUsed = 'azure-neural';
+          }
+        } catch (_) { /* fall through */ }
+      }
+
+      // 2. Google Cloud WaveNet TTS (ml-IN-Wavenet-A)
+      if (!audioBuffer && env.GOOGLE_TTS_API_KEY) {
+        try {
+          const gResp = await fetch(
+            `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(env.GOOGLE_TTS_API_KEY)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                input: { text: rawText },
+                voice: {
+                  languageCode: lang === 'ml' ? 'ml-IN' : 'en-US',
+                  name: lang === 'ml' ? 'ml-IN-Wavenet-A' : 'en-US-Neural2-F'
+                },
+                audioConfig: { audioEncoding: 'MP3', speakingRate: 0.94 }
+              })
+            }
+          );
+          if (gResp.ok) {
+            const gJson = await gResp.json();
+            if (gJson && gJson.audioContent) {
+              const binStr = atob(gJson.audioContent);
+              const bytes = new Uint8Array(binStr.length);
+              for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+              audioBuffer = bytes.buffer;
+              providerUsed = 'google-wavenet';
+            }
+          }
+        } catch (_) { /* fall through */ }
+      }
+
+      // 3. Zero-key Translate TTS MP3 fallback (instant iPad/iPhone Malayalam support)
+      if (!audioBuffer) {
+        try {
+          const tl = lang === 'ml' ? 'ml' : 'en';
+          const fallbackUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(rawText)}`;
+          const tResp = await fetch(fallbackUrl, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (compatible; EphphathaSanctuary/3.6)',
+              'Referer': 'https://translate.google.com/'
+            }
+          });
+          if (tResp.ok) {
+            audioBuffer = await tResp.arrayBuffer();
+            providerUsed = 'translate-tts';
+          }
+        } catch (_) { /* fall through */ }
+      }
+
+      if (!audioBuffer || audioBuffer.byteLength === 0) {
+        return new Response(JSON.stringify({ error: 'TTS audio unavailable' }), {
+          status: 502,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const audioResp = new Response(audioBuffer, {
+        status: 200,
+        headers: {
+          ...corsHeaders,
+          'Content-Type': 'audio/mpeg',
+          'Cache-Control': 'public, max-age=2592000',
+          'X-Ephphatha-TTS-Provider': providerUsed
+        }
+      });
+      if (ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(cache.put(cacheKey, audioResp.clone()));
+      }
+      return audioResp;
+    }
+
+    // ========================================================================
+    // ROUTE 3c: Christmas Special Beacon Proxy with Cloudflare Geo (`request.cf`)
+    // Attaches coarse City, Region, Country silently (zero browser location prompt)
+    // and forwards to Google Sheets (`Christmas_25_Stats`).
+    // ========================================================================
+    if (url.pathname === '/api/christmas-beacon' && request.method === 'POST') {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (_) {
+        return new Response(JSON.stringify({ ok: false, error: 'Invalid JSON' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const cf = request.cf || {};
+      const locParts = [cf.city, cf.regionCode || cf.region, cf.country].filter(Boolean);
+      const cfLocation = locParts.length ? locParts.join(', ') : '';
+
+      const enrichedPayload = {
+        ...(body.payload || body || {}),
+        location: cfLocation || (body.payload && body.payload.location) || ''
+      };
+
+      const defaultSheetsUrl = 'https://script.google.com/macros/s/AKfycbyNDknOG3kaKl0Fuv94QbM_vd2Z6rh3C4m1ZUYtBURDX6_6ZFwc-BPHUXjyKmI4fsk/exec';
+      const headerSheetUrl = request.headers.get('X-Google-Sheet-Url');
+      const sheetsUrl = env.GOOGLE_SHEETS_WEBAPP_URL || (isAllowedGoogleSheetsUrl(headerSheetUrl) ? headerSheetUrl : defaultSheetsUrl);
+
+      const forwardPromise = fetch(sheetsUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'syncchristmasbeacon', payload: enrichedPayload })
+      }).catch(() => {});
+
+      if (ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(forwardPromise);
+      } else {
+        await forwardPromise;
+      }
+
+      return new Response(JSON.stringify({ ok: true, location: cfLocation }), {
         status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });

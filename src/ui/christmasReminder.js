@@ -14,6 +14,7 @@ import {
   getChristmasTodayInfo,
   isChristmasDayComplete
 } from '../domain/christmasSpecial.js?v=3.6.1';
+import { getChristmasReaderName } from '../adapters/christmasBeaconAdapter.js?v=3.6.3';
 
 const KEY_REMINDER_ENABLED = 'ephphatha_xmas_5am_enabled';
 const KEY_REMINDER_DISMISSED_DATE = 'ephphatha_xmas_5am_dismissed_date';
@@ -223,6 +224,8 @@ export function openMorningReminderModal({
   const day = getChristmasDayByNumber(todayInfo.featuredDay);
   const done = isChristmasDayComplete(day.day);
   const enabled = is5AmReminderEnabled();
+  const readerName = getChristmasReaderName();
+  const nameSuffix = readerName ? `, ${escapeHtml(readerName)}` : '';
   const notifPerm = ('Notification' in window) ? Notification.permission : 'unsupported';
 
   const backdrop = document.createElement('div');
@@ -241,7 +244,7 @@ export function openMorningReminderModal({
 
       <div class="xmas-reminder-kicker">✦ DAILY 5:00 AM CHRISTMAS REMINDER</div>
       <h3 id="xmas-reminder-title" class="xmas-reminder-title">
-        ${done ? `Praise be to Jesus Christ! — ${escapeHtml(day.dateLabel)} Complete` : `Praise be to Jesus Christ! — ${escapeHtml(day.dateLabel)} Reading`}
+        ${done ? `Praise be to Jesus Christ${nameSuffix}! — ${escapeHtml(day.dateLabel)} Complete` : `Praise be to Jesus Christ${nameSuffix}! — ${escapeHtml(day.dateLabel)} Reading`}
       </h3>
       <p class="xmas-reminder-sub-ml lang-ml" lang="ml">
         ${done

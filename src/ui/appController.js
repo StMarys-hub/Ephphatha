@@ -106,7 +106,7 @@ import {
   schedulePassageVersionPrefetch
 } from './verseVersionSwitcher.js?v=3.6.1';
 import { isChristmasSpecialActive } from '../domain/christmasSpecial.js?v=3.6.1';
-import { bootstrapChristmasSpecialApp } from './christmasSpecialController.js?v=3.6.2';
+import { bootstrapChristmasSpecialApp } from './christmasSpecialController.js?v=3.6.3';
 
 const appState = {
   theme: localStorage.getItem('ephphatha_theme') || 'dark', // Default to Soft Matte Slate-Charcoal (#181B20)

@@ -1,12 +1,14 @@
 /**
- * EPHPHATHA CHRISTMAS SPECIAL: ANONYMOUS PROGRESS BEACON ADAPTER (Option A)
- * Sends privacy-preserving, zero-login reading progress heartbeats to the
- * `Christmas_25_Stats` tab in your Ephphatha Google Sheet.
+ * EPHPHATHA CHRISTMAS SPECIAL: PROGRESS BEACON ADAPTER (Option 1)
+ * Sends reading progress + friendly device label + optional reader name +
+ * Cloudflare Edge city/region/country to the `Christmas_25_Stats` tab in Google Sheets.
  *
- * Privacy & Resilience Guarantees:
- *  - Zero PII: Uses only a random locally generated anonymous ID (`xmas_...`).
- *  - Never blocks UI: Fire-and-forget async POST with `keepalive: true`.
- *  - Offline-safe: Silently skips when offline or if Google Sheets is unreachable.
+ * Resilience & Privacy:
+ *  - Zero login / zero password required; reader name is completely optional.
+ *  - Routes through Cloudflare Edge `/api/christmas-beacon` to attach coarse
+ *    city/region/country (`request.cf`) with zero browser location prompt,
+ *    with automatic direct fallback to Google Sheets if Edge is unreachable.
+ *  - Never blocks UI: fire-and-forget async POST with `keepalive: true`.
  */
 
 import { getGoogleSheetsSyncUrl } from './googleSheetsAdapter.js?v=3.6.1';
@@ -17,10 +19,36 @@ import {
 } from '../domain/christmasSpecial.js?v=3.6.1';
 
 const STORAGE_KEY_ANON_ID = 'ephphatha_xmas_anon_device_id';
+const STORAGE_KEY_READER_NAME = 'ephphatha_xmas_reader_name';
 const STORAGE_KEY_LAST_OPEN_PING = 'ephphatha_xmas_last_open_ping_ms';
+const DEFAULT_EDGE_PROXY_URL = 'https://ephphatha-edge-proxy.jimmymj.workers.dev';
 const OPEN_PING_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 
 let debounceTimer = null;
+
+export function getChristmasReaderName() {
+  try {
+    return (localStorage.getItem(STORAGE_KEY_READER_NAME) || '').trim().slice(0, 40);
+  } catch (_) {
+    return '';
+  }
+}
+
+export function setChristmasReaderName(rawName) {
+  const clean = String(rawName || '')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
+  try {
+    if (clean) {
+      localStorage.setItem(STORAGE_KEY_READER_NAME, clean);
+    } else {
+      localStorage.removeItem(STORAGE_KEY_READER_NAME);
+    }
+  } catch (_) { /* ignore */ }
+  return clean;
+}
 
 function generateAnonymousDeviceId() {
   try {
@@ -56,6 +84,41 @@ function detectCoarsePlatform() {
   }
 }
 
+function detectFriendlyDeviceLabel() {
+  try {
+    const ua = navigator.userAgent || '';
+    const isIPad = /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isIPhone = /iPhone|iPod/i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    const isMac = /Macintosh|Mac OS X/i.test(ua) && !isIPad;
+    const isWin = /Windows/i.test(ua);
+
+    let browser = 'Browser';
+    if (/Edg\//i.test(ua)) browser = 'Edge';
+    else if (/CriOS|Chrome/i.test(ua)) browser = 'Chrome';
+    else if (/FxiOS|Firefox/i.test(ua)) browser = 'Firefox';
+    else if (/Safari/i.test(ua)) browser = 'Safari';
+
+    if (isIPad) {
+      const ver = (ua.match(/OS (\d+)_/) || [])[1];
+      return `iPad${ver ? ` (iPadOS ${ver})` : ''} • ${browser}`;
+    }
+    if (isIPhone) {
+      const ver = (ua.match(/OS (\d+)_/) || [])[1];
+      return `iPhone${ver ? ` (iOS ${ver})` : ''} • ${browser}`;
+    }
+    if (isAndroid) {
+      const ver = (ua.match(/Android (\d+)/) || [])[1];
+      return `Android${ver ? ` ${ver}` : ''} • ${browser}`;
+    }
+    if (isMac) return `Mac • ${browser}`;
+    if (isWin) return `Windows • ${browser}`;
+    return `Desktop • ${browser}`;
+  } catch (_) {
+    return 'Unknown Device';
+  }
+}
+
 function detectInstallMode() {
   try {
     const isStandalone =
@@ -85,25 +148,44 @@ function getCompletedDaysCsv(progressMap) {
   return days.join(',');
 }
 
+function getEdgeBeaconUrl() {
+  try {
+    const base = (localStorage.getItem('ephphatha_edge_proxy_url') || DEFAULT_EDGE_PROXY_URL).replace(/\/+$/, '');
+    return `${base}/api/christmas-beacon`;
+  } catch (_) {
+    return `${DEFAULT_EDGE_PROXY_URL}/api/christmas-beacon`;
+  }
+}
+
 async function postBeaconPayload(payload) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
 
-  const targetUrl = getGoogleSheetsSyncUrl();
-  if (!targetUrl) return false;
+  const sheetsUrl = getGoogleSheetsSyncUrl();
+  const edgeUrl = getEdgeBeaconUrl();
 
-  const body = JSON.stringify({
-    action: 'syncchristmasbeacon',
-    payload
-  });
-
+  // 1. Primary: Cloudflare Edge Worker `/api/christmas-beacon` (adds city/region/country via request.cf)
   try {
-    // Use text/plain to avoid CORS preflight failures with Google Apps Script Web Apps
-    await fetch(targetUrl, {
+    const edgeResp = await fetch(edgeUrl, {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(sheetsUrl ? { 'X-Google-Sheet-Url': sheetsUrl } : {})
+      },
+      body: JSON.stringify({ action: 'syncchristmasbeacon', payload })
+    });
+    if (edgeResp && edgeResp.ok) return true;
+  } catch (_) { /* fall back to direct Google Sheets below */ }
+
+  // 2. Direct Fallback: Google Sheets Web App URL
+  if (!sheetsUrl) return false;
+  try {
+    await fetch(sheetsUrl, {
       method: 'POST',
       mode: 'no-cors',
       keepalive: true,
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body
+      body: JSON.stringify({ action: 'syncchristmasbeacon', payload })
     });
     return true;
   } catch (_) {
@@ -112,8 +194,8 @@ async function postBeaconPayload(payload) {
 }
 
 /**
- * Queues a silent anonymous progress beacon to Google Sheets.
- * @param {{ eventType?: 'app_open'|'open_day'|'toggle_day', lastOpenedDay?: number, langMode?: string, progressMap?: object }} opts
+ * Queues a silent progress beacon to Google Sheets (via Cloudflare Edge geo enrichment).
+ * @param {{ eventType?: 'app_open'|'open_day'|'toggle_day'|'set_name', lastOpenedDay?: number, langMode?: string, progressMap?: object }} opts
  */
 export function sendChristmasBeacon({
   eventType = 'app_open',
@@ -136,6 +218,8 @@ export function sendChristmasBeacon({
 
   const payload = {
     deviceId: generateAnonymousDeviceId(),
+    readerName: getChristmasReaderName() || 'Anonymous',
+    deviceLabel: detectFriendlyDeviceLabel(),
     planId: CHRISTMAS_SPECIAL_CONFIG.planId,
     completedCount: stats.completedCount,
     percent: stats.percent,
@@ -151,7 +235,7 @@ export function sendChristmasBeacon({
   if (debounceTimer) {
     clearTimeout(debounceTimer);
   }
-  const delayMs = eventType === 'app_open' ? 1200 : 750;
+  const delayMs = eventType === 'app_open' ? 1200 : 600;
   debounceTimer = setTimeout(() => {
     postBeaconPayload(payload).catch(() => {});
   }, delayMs);

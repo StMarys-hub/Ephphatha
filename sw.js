@@ -4,7 +4,7 @@
  * preserving 100% offline readiness in Tier 4.
  */
 
-const CACHE_NAME = 'ephphatha-sanctuary-v3.6.2';
+const CACHE_NAME = 'ephphatha-sanctuary-v3.6.3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -40,6 +40,7 @@ const CORE_ASSETS = [
   './src/domain/crdtEngine.js',
   './src/adapters/indexedDbRepo.js',
   './src/adapters/christmasBeaconAdapter.js',
+  './src/adapters/christmasSpeechEngine.js',
   './src/adapters/bibleFailoverGateway.js',
   './src/adapters/fellowshipGateway.js',
   './src/adapters/googleSheetsAdapter.js',

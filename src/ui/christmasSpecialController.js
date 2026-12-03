@@ -38,8 +38,13 @@ import {
 import {
   initChristmas5AmReminder,
   openMorningReminderModal
-} from './christmasReminder.js?v=3.6.1';
-import { sendChristmasBeacon } from '../adapters/christmasBeaconAdapter.js?v=3.6.1';
+} from './christmasReminder.js?v=3.6.3';
+import {
+  getChristmasReaderName,
+  sendChristmasBeacon,
+  setChristmasReaderName
+} from '../adapters/christmasBeaconAdapter.js?v=3.6.3';
+import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.3';
 
 const VALID_LANG_MODES = ['bilingual', 'en', 'ml'];
 
@@ -221,13 +226,10 @@ function showChristmasToast(msg) {
   }, 3200);
 }
 
-function stopSpeech() {
-  try {
-    if (window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
-  } catch (_) { /* ignore */ }
-  christmasState.speakingVerseKey = null;
+function syncSpeechHighlightUi({ isPlaying, currentIndex, lang }) {
+  document.querySelectorAll('.xmas-verse-item.is-reading-aloud').forEach(el => {
+    el.classList.remove('is-reading-aloud');
+  });
   document.querySelectorAll('.xmas-speak-btn.speaking').forEach(btn => {
     btn.classList.remove('speaking');
     btn.setAttribute('aria-pressed', 'false');
@@ -235,32 +237,42 @@ function stopSpeech() {
     if (origLabel) btn.setAttribute('aria-label', origLabel);
     btn.textContent = '🔊';
   });
+
+  const listenEnBtn = document.getElementById('btn-xmas-listen-en');
+  const listenMlBtn = document.getElementById('btn-xmas-listen-ml');
+  if (listenEnBtn) {
+    const activeEn = isPlaying && lang === 'en';
+    listenEnBtn.classList.toggle('is-playing', activeEn);
+    listenEnBtn.setAttribute('aria-pressed', activeEn ? 'true' : 'false');
+    listenEnBtn.textContent = activeEn ? '⏹ Stop EN' : '▶ Listen EN';
+  }
+  if (listenMlBtn) {
+    const activeMl = isPlaying && lang === 'ml';
+    listenMlBtn.classList.toggle('is-playing', activeMl);
+    listenMlBtn.setAttribute('aria-pressed', activeMl ? 'true' : 'false');
+    listenMlBtn.textContent = activeMl ? '⏹ നിർത്തുക' : '▶ കേൾക്കാം (മല)';
+  }
+
+  if (isPlaying && currentIndex >= 0) {
+    const activeCard = document.querySelector(`.xmas-verse-item[data-xmas-verse-idx="${currentIndex}"]`);
+    if (activeCard) {
+      activeCard.classList.add('is-reading-aloud');
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      activeCard.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'nearest' });
+    }
+    const activeBtn = document.querySelector(`.xmas-speak-btn[data-xmas-speak-idx="${currentIndex}"]`);
+    if (activeBtn) {
+      activeBtn.classList.add('speaking');
+      activeBtn.setAttribute('aria-pressed', 'true');
+      activeBtn.setAttribute('aria-label', 'Stop continuous verse reading');
+      activeBtn.textContent = '⏹';
+    }
+  }
 }
 
-function speakText(text, langCode, btnEl, key) {
-  if (!('speechSynthesis' in window) || !text) return;
-  if (christmasState.speakingVerseKey === key) {
-    stopSpeech();
-    return;
-  }
-  stopSpeech();
-  try {
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = langCode === 'ml' ? 'ml-IN' : 'en-US';
-    utter.rate = 0.94;
-    christmasState.speakingVerseKey = key;
-    if (btnEl) {
-      btnEl.classList.add('speaking');
-      btnEl.setAttribute('aria-pressed', 'true');
-      btnEl.setAttribute('aria-label', 'Stop reading verse aloud');
-      btnEl.textContent = '⏹';
-    }
-    utter.onend = () => stopSpeech();
-    utter.onerror = () => stopSpeech();
-    window.speechSynthesis.speak(utter);
-  } catch (_) {
-    stopSpeech();
-  }
+function stopSpeech() {
+  christmasSpeechEngine.stop();
+  syncSpeechHighlightUi({ isPlaying: false, currentIndex: -1, lang: christmasSpeechEngine.currentLang });
 }
 
 function updateTopBarProgressPill() {
@@ -318,6 +330,11 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
   const featuredDay = getChristmasDayByNumber(todayInfo.featuredDay);
   const featuredDone = isChristmasDayComplete(featuredDay.day, christmasState.progressMap);
   const milestone = getMilestoneMessage(stats.completedCount);
+  const readerName = getChristmasReaderName();
+  let namePromptDismissed = false;
+  try {
+    namePromptDismissed = sessionStorage.getItem('ephphatha_xmas_name_prompt_dismissed') === '1';
+  } catch (_) { /* ignore */ }
 
   updateTopBarProgressPill();
 
@@ -411,9 +428,34 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
               <button type="button" class="xmas-reminder-pill-btn" id="btn-xmas-open-5am-reminder" title="Daily 5:00 AM Christmas reading reminder & phone alarm">
                 🔔 5:00 AM Reminder
               </button>
-              <span class="xmas-local-pill" title="Your reading checkmarks stay privately on this device">📱 Local Progress</span>
+              ${readerName ? `
+                <button type="button" class="xmas-local-pill xmas-name-edit-pill" id="btn-xmas-edit-name" title="Tap to update your greeting name">
+                  👤 ${escapeHtml(readerName)}
+                </button>
+              ` : `
+                <span class="xmas-local-pill" title="Your reading checkmarks stay privately on this device">📱 Local Progress</span>
+              `}
             </div>
           </div>
+
+          ${!readerName && !namePromptDismissed ? `
+            <form class="xmas-name-greeting-bar" id="form-xmas-reader-name" autocomplete="off">
+              <label for="input-xmas-reader-name" class="xmas-name-label">
+                Personalize your greeting <span>(optional)</span>:
+              </label>
+              <div class="xmas-name-input-row">
+                <input
+                  type="text"
+                  id="input-xmas-reader-name"
+                  class="xmas-name-input"
+                  maxlength="40"
+                  placeholder="Your Name or Family Name"
+                />
+                <button type="submit" class="xmas-name-save-btn">Save</button>
+                <button type="button" class="xmas-name-skip-btn" id="btn-xmas-skip-name" aria-label="Skip name prompt" title="Skip">✕</button>
+              </div>
+            </form>
+          ` : ''}
 
           <h2 class="xmas-hero-title">${escapeHtml(CHRISTMAS_SPECIAL_CONFIG.title)}</h2>
           <p class="xmas-hero-subtitle-ml lang-ml" lang="ml">${escapeHtml(CHRISTMAS_SPECIAL_CONFIG.titleMl)} — 25 ദിവസത്തെ ക്രിസ്മസ് ബൈബിൾ വായന</p>
@@ -578,6 +620,42 @@ function bindOverviewEvents(container) {
       manualTrigger: true
     });
   });
+
+  container.querySelector('#form-xmas-reader-name')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = container.querySelector('#input-xmas-reader-name');
+    const saved = setChristmasReaderName(input?.value || '');
+    if (saved) {
+      sendChristmasBeacon({
+        eventType: 'set_name',
+        langMode: christmasState.langMode,
+        progressMap: christmasState.progressMap
+      });
+      showChristmasToast(`🌟 Praise be to Jesus Christ, ${saved}!`);
+      renderOverviewScreen();
+    }
+  });
+
+  container.querySelector('#btn-xmas-skip-name')?.addEventListener('click', () => {
+    try {
+      sessionStorage.setItem('ephphatha_xmas_name_prompt_dismissed', '1');
+    } catch (_) { /* ignore */ }
+    document.getElementById('form-xmas-reader-name')?.remove();
+  });
+
+  container.querySelector('#btn-xmas-edit-name')?.addEventListener('click', () => {
+    const current = getChristmasReaderName();
+    const next = window.prompt('Enter your name or family name (leave blank for Anonymous):', current);
+    if (next === null) return;
+    const saved = setChristmasReaderName(next);
+    sendChristmasBeacon({
+      eventType: 'set_name',
+      langMode: christmasState.langMode,
+      progressMap: christmasState.progressMap
+    });
+    showChristmasToast(saved ? `👤 Greeting updated to ${saved}` : '👤 Switched to Anonymous');
+    renderOverviewScreen();
+  });
 }
 
 async function openChristmasDayReader(dayNum, { pushHash = true, preserveScroll = false, focusSelector = null } = {}) {
@@ -674,8 +752,14 @@ async function openChristmasDayReader(dayNum, { pushHash = true, preserveScroll 
       <!-- Scripture Passage Card -->
       <article class="xmas-scripture-card" aria-label="Scripture Reading">
         <div class="xmas-scripture-card-header">
-          <span class="xmas-scripture-label">📖 HOLY SCRIPTURE</span>
-          <span class="xmas-scripture-source-badge" id="xmas-scripture-source">Loading…</span>
+          <div class="xmas-scripture-title-group">
+            <span class="xmas-scripture-label">📖 HOLY SCRIPTURE</span>
+            <span class="xmas-scripture-source-badge" id="xmas-scripture-source">Loading…</span>
+          </div>
+          <div class="xmas-listen-all-group" id="xmas-listen-all-group">
+            ${showEn ? `<button type="button" class="xmas-listen-pill-btn" id="btn-xmas-listen-en" aria-pressed="false" title="Listen continuously in English">▶ Listen EN</button>` : ''}
+            ${showMl ? `<button type="button" class="xmas-listen-pill-btn lang-ml" lang="ml" id="btn-xmas-listen-ml" aria-pressed="false" title="Listen continuously in Malayalam">▶ കേൾക്കാം (മല)</button>` : ''}
+          </div>
         </div>
         <div id="xmas-verses-container" class="xmas-verses-container ${christmasState.langMode === 'ml' ? 'is-ml-only' : ''}" aria-live="polite">
           <div class="xmas-loading-state">
@@ -1031,7 +1115,7 @@ async function loadAndRenderScriptureVerses(day) {
 
       return `
         ${showChapterDivider ? `<div class="xmas-chapter-divider ${christmasState.langMode === 'ml' ? 'lang-ml' : ''}" ${christmasState.langMode === 'ml' ? 'lang="ml"' : ''}><span>${escapeHtml(chapterKey)}</span></div>` : ''}
-        <div class="xmas-verse-item">
+        <div class="xmas-verse-item" data-xmas-verse-idx="${idx}">
           <div class="xmas-verse-meta-row">
             <span class="xmas-verse-num-badge ${christmasState.langMode === 'ml' ? 'lang-ml' : ''}" ${christmasState.langMode === 'ml' ? 'lang="ml"' : ''}>${escapeHtml(displayRef)}</span>
             <button
@@ -1040,7 +1124,7 @@ async function loadAndRenderScriptureVerses(day) {
               data-xmas-speak-idx="${idx}"
               data-orig-label="${escapeHtml(origSpeakLabel)}"
               aria-pressed="false"
-              title="Listen to this verse"
+              title="Listen from this verse (continues automatically)"
               aria-label="${escapeHtml(origSpeakLabel)}"
             >🔊</button>
           </div>
@@ -1052,16 +1136,43 @@ async function loadAndRenderScriptureVerses(day) {
 
     versesEl.innerHTML = html;
 
+    const startContinuous = (startIdx, lang) => {
+      christmasSpeechEngine.startFromVerse(verses, startIdx, lang, {
+        onStateChange: syncSpeechHighlightUi,
+        onWarning: (msg) => showChristmasToast(msg)
+      });
+    };
+
     versesEl.querySelectorAll('[data-xmas-speak-idx]').forEach(btn => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-xmas-speak-idx'));
-        const v = verses[idx];
-        if (!v) return;
+        if (!verses[idx]) return;
         const lang = (christmasState.langMode === 'ml' || usedLocalPocOnly) ? 'ml' : 'en';
-        const txt = lang === 'ml' ? (v.ml || v.en) : (v.en || v.ml);
-        speakText(txt, lang, btn, `d${day.day}_v${idx}`);
+        startContinuous(idx, lang);
       });
     });
+
+    const listenEnBtn = document.getElementById('btn-xmas-listen-en');
+    if (listenEnBtn) {
+      listenEnBtn.onclick = () => {
+        if (christmasSpeechEngine.isPlaying && christmasSpeechEngine.currentLang === 'en') {
+          stopSpeech();
+        } else {
+          startContinuous(0, 'en');
+        }
+      };
+    }
+
+    const listenMlBtn = document.getElementById('btn-xmas-listen-ml');
+    if (listenMlBtn) {
+      listenMlBtn.onclick = () => {
+        if (christmasSpeechEngine.isPlaying && christmasSpeechEngine.currentLang === 'ml') {
+          stopSpeech();
+        } else {
+          startContinuous(0, 'ml');
+        }
+      };
+    }
   } catch (err) {
     if (reqId !== christmasState.activePassageRequestId) return;
     console.error('Christmas scripture load error:', err);
