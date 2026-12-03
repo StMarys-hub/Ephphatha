@@ -1,19 +1,17 @@
 /**
- * EPHPHATHA CHRISTMAS SPECIAL: CONTINUOUS VERSE-BY-VERSE SPEECH ENGINE
+ * EPHPHATHA CONTINUOUS VERSE-BY-VERSE SPEECH ENGINE
+ * Shared across Christmas 25-Day Plan, 365-Day Daily Reading, and 73-Book Canonical Bible.
  *
  * Features:
  *  1. Continuous auto-advance: tapping Listen on any verse reads that verse
- *     and automatically proceeds one by one through the rest of the passage.
- *  2. iPad / iPhone / Cross-Device Natural Malayalam Voice:
- *     - Reuses a single unlocked HTMLAudioElement inside the tap gesture so
- *       iOS/iPadOS Safari allows seamless multi-verse playback without autoplay blocks.
- *     - For Malayalam (`ml`), routes through the Cloudflare Edge `/tts` endpoint
- *       (Azure Neural `ml-IN-SobhanaNeural` / Google WaveNet / Translate TTS fallback)
- *       so iPads and iPhones—which lack a native Malayalam OS voice—play warm,
- *       natural Malayalam audio!
- *     - Automatically falls back to native `speechSynthesis` if a real `ml-IN`
- *       OS voice is installed and Edge `/tts` is unavailable.
- *  3. Natural English voice selection (prefers Enhanced/Natural/Google/Samantha voices).
+ *     and automatically proceeds one by one through the rest of the passage/chapter.
+ *  2. iPad / iPhone / Cross-Device Natural English & Malayalam Voice:
+ *     - Reuses a single `HTMLAudioElement` (`playsinline`, `crossOrigin="anonymous"`)
+ *       with zero unlock race conditions on iOS/iPadOS Safari.
+ *     - Streams cached MP3 audio via Cloudflare Edge `/tts` (Azure Neural / WaveNet /
+ *       Translate TTS fallback) + silent next-verse prefetching for zero stutter.
+ *     - Falls back to native `speechSynthesis` when offline or if Edge `/tts` fails twice.
+ *  3. Compatible with older iPads (iOS/iPadOS < 16.4 — no regex lookbehind).
  */
 
 const DEFAULT_EDGE_TTS_BASE = 'https://ephphatha-edge-proxy.jimmymj.workers.dev';
@@ -28,8 +26,7 @@ function getEdgeProxyBaseUrl() {
 }
 
 /**
- * Splits long Malayalam verses into <= 180-character natural sentence/clause chunks
- * so TTS audio streams start fast and never exceed provider length limits.
+ * Lookbehind-free sentence/clause splitter (safe on older iOS/iPadOS < 16.4 Safari).
  */
 function splitTextIntoChunks(text, maxLen = 180) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
@@ -37,13 +34,14 @@ function splitTextIntoChunks(text, maxLen = 180) {
   if (clean.length <= maxLen) return [clean];
 
   const chunks = [];
-  const sentences = clean.split(/(?<=[.?!;।])\s+/);
+  const sentences = clean.match(/[^.?!;।]+[.?!;।]*\s*/g) || [clean];
   let current = '';
 
-  for (const part of sentences) {
+  for (const rawPart of sentences) {
+    const part = rawPart.trim();
     if (!part) continue;
-    if ((current + ' ' + part).trim().length <= maxLen) {
-      current = (current ? current + ' ' : '') + part;
+    if ((current ? `${current} ${part}` : part).length <= maxLen) {
+      current = current ? `${current} ${part}` : part;
     } else {
       if (current) {
         chunks.push(current);
@@ -52,11 +50,10 @@ function splitTextIntoChunks(text, maxLen = 180) {
       if (part.length <= maxLen) {
         current = part;
       } else {
-        // Split long clause by commas or spaces
         const words = part.split(/\s+/);
         for (const w of words) {
-          if ((current + ' ' + w).trim().length <= maxLen) {
-            current = (current ? current + ' ' : '') + w;
+          if ((current ? `${current} ${w}` : w).length <= maxLen) {
+            current = current ? `${current} ${w}` : w;
           } else {
             if (current) chunks.push(current);
             current = w;
@@ -70,7 +67,7 @@ function splitTextIntoChunks(text, maxLen = 180) {
 }
 
 function pickBestNativeVoice(langCode) {
-  if (!('speechSynthesis' in window)) return null;
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices() || [];
   if (!voices.length) return null;
 
@@ -83,7 +80,6 @@ function pickBestNativeVoice(langCode) {
     );
   }
 
-  // English: prefer natural / enhanced / neural voices
   const enVoices = voices.filter(v => /^en(-|_|$)/i.test(v.lang));
   return (
     enVoices.find(v => /natural|neural|enhanced|premium/i.test(v.name)) ||
@@ -101,47 +97,21 @@ export class ChristmasSpeechEngine {
     this.runId = 0;
     this.currentIndex = -1;
     this.currentLang = 'en';
+    this.currentScopeId = '';
     this.verses = [];
     this.onStateChange = null;
     this.onWarning = null;
-    this.edgeTtsAvailable = null; // null = unknown, true/false cached per session
+    this.consecutiveEdgeFailures = 0;
   }
 
   ensureAudioElement() {
     if (!this.audioEl && typeof Audio !== 'undefined') {
       this.audioEl = new Audio();
       this.audioEl.preload = 'auto';
+      this.audioEl.crossOrigin = 'anonymous';
       this.audioEl.setAttribute('playsinline', '');
     }
     return this.audioEl;
-  }
-
-  /**
-   * Unlocks audio playback inside a direct user tap gesture on iPad/iPhone Safari.
-   */
-  unlockForMobileTap() {
-    const audio = this.ensureAudioElement();
-    if (!audio) return;
-    try {
-      // Silent tiny WAV data URI to prime Safari's media element on user tap
-      if (!audio.src || audio.paused) {
-        audio.muted = true;
-        audio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-        const p = audio.play();
-        if (p && typeof p.then === 'function') {
-          p.then(() => {
-            audio.pause();
-            audio.muted = false;
-          }).catch(() => {
-            audio.muted = false;
-          });
-        } else {
-          audio.muted = false;
-        }
-      }
-    } catch (_) {
-      audio.muted = false;
-    }
   }
 
   notifyState() {
@@ -191,16 +161,30 @@ export class ChristmasSpeechEngine {
         return;
       }
 
+      let settled = false;
+      const watchdog = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          reject(new Error('Audio playback timeout'));
+        }
+      }, 28000);
+
       const cleanup = () => {
+        clearTimeout(watchdog);
         audio.onended = null;
         audio.onerror = null;
       };
 
       audio.onended = () => {
+        if (settled) return;
+        settled = true;
         cleanup();
         resolve('ended');
       };
       audio.onerror = () => {
+        if (settled) return;
+        settled = true;
         cleanup();
         reject(new Error('Edge TTS audio load error'));
       };
@@ -210,6 +194,8 @@ export class ChristmasSpeechEngine {
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch((err) => {
+          if (settled) return;
+          settled = true;
           cleanup();
           reject(err);
         });
@@ -229,21 +215,38 @@ export class ChristmasSpeechEngine {
       }
 
       const voice = pickBestNativeVoice(langCode);
-      // On iPad/iPhone, Safari has no Malayalam OS voice — reject cleanly so caller can warn/fallback
       if (langCode === 'ml' && !voice) {
         reject(new Error('NO_NATIVE_ML_VOICE'));
         return;
       }
 
       try {
-        window.speechSynthesis.cancel();
+        if (window.speechSynthesis.speaking) {
+          window.speechSynthesis.cancel();
+        }
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = langCode === 'ml' ? 'ml-IN' : 'en-US';
         utter.rate = langCode === 'ml' ? 0.92 : 0.94;
         if (voice) utter.voice = voice;
 
-        utter.onend = () => resolve('ended');
+        let settled = false;
+        const watchdog = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            resolve('timeout');
+          }
+        }, 30000);
+
+        utter.onend = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(watchdog);
+          resolve('ended');
+        };
         utter.onerror = (evt) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(watchdog);
           if (evt && (evt.error === 'canceled' || evt.error === 'interrupted')) {
             resolve('cancelled');
           } else {
@@ -261,8 +264,8 @@ export class ChristmasSpeechEngine {
     const clean = String(text || '').trim();
     if (!clean || myRunId !== this.runId) return;
 
-    // 1. Prefer Natural Cloud Neural Audio via Cloudflare Edge `/tts` for BOTH English & Malayalam
-    if (this.edgeTtsAvailable !== false) {
+    // 1. Prefer Natural Cloud Audio via Cloudflare Edge `/tts` for BOTH English & Malayalam
+    if (this.consecutiveEdgeFailures < 2 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       const chunks = splitTextIntoChunks(clean, 180);
       const base = getEdgeProxyBaseUrl();
       const ttsLang = langCode === 'ml' ? 'ml' : 'en';
@@ -272,21 +275,20 @@ export class ChristmasSpeechEngine {
           const ttsUrl = `${base}/tts?lang=${ttsLang}&text=${encodeURIComponent(chunk)}`;
           await this.playAudioUrl(ttsUrl, myRunId);
         }
-        this.edgeTtsAvailable = true;
+        this.consecutiveEdgeFailures = 0;
         return;
       } catch (_) {
-        // Edge /tts not deployed yet or offline — fall back to native OS voice below
-        this.edgeTtsAvailable = false;
+        this.consecutiveEdgeFailures++;
       }
     }
 
-    // 2. Native OS voice fallback (offline or before Edge /tts is deployed)
+    // 2. Native OS voice fallback (offline or if Edge `/tts` is temporarily unreachable)
     try {
       await this.speakNativeUtterance(clean, langCode === 'ml' ? 'ml' : 'en', myRunId);
     } catch (err) {
       if (err && err.message === 'NO_NATIVE_ML_VOICE') {
         if (typeof this.onWarning === 'function') {
-          this.onWarning('Malayalam voice is not installed on this device yet. Deploy the updated Cloudflare Edge /tts route for natural Malayalam & English audio.');
+          this.onWarning('Malayalam audio requires an internet connection on iPad/iPhone.');
         }
       }
       throw err;
@@ -294,7 +296,8 @@ export class ChristmasSpeechEngine {
   }
 
   prefetchNextVerseAudio(verses, nextIndex, langCode) {
-    if (this.edgeTtsAvailable === false) return;
+    if (this.consecutiveEdgeFailures >= 2) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     if (!Array.isArray(verses) || nextIndex < 0 || nextIndex >= verses.length) return;
     const nextVerse = verses[nextIndex];
     const nextTxt = langCode === 'ml' ? (nextVerse?.ml || '') : (nextVerse?.en || nextVerse?.ml || '');
@@ -303,7 +306,6 @@ export class ChristmasSpeechEngine {
     const base = getEdgeProxyBaseUrl();
     const ttsLang = langCode === 'ml' ? 'ml' : 'en';
     const nextUrl = `${base}/tts?lang=${ttsLang}&text=${encodeURIComponent(chunks[0])}`;
-    // Warm Cloudflare Edge + browser cache silently while current verse plays
     fetch(nextUrl, { mode: 'cors' }).catch(() => {});
   }
 
@@ -311,12 +313,17 @@ export class ChristmasSpeechEngine {
    * Starts reading from `startIndex` and automatically continues verse-by-verse
    * to the end of `verses`. Tapping the currently-playing verse stops playback.
    */
-  async startFromVerse(verses, startIndex, langCode, { onStateChange = null, onWarning = null } = {}) {
+  async startFromVerse(verses, startIndex, langCode, { onStateChange = null, onWarning = null, scopeId = '' } = {}) {
     if (onStateChange) this.onStateChange = onStateChange;
     if (onWarning) this.onWarning = onWarning;
 
-    // Toggle off if tapping the exact verse & language already playing
-    if (this.isPlaying && this.currentIndex === startIndex && this.currentLang === langCode) {
+    // Toggle off if tapping the exact verse, language, and passage already playing
+    if (
+      this.isPlaying &&
+      this.currentIndex === startIndex &&
+      this.currentLang === langCode &&
+      this.currentScopeId === scopeId
+    ) {
       this.stop();
       return;
     }
@@ -324,12 +331,13 @@ export class ChristmasSpeechEngine {
     this.stop();
     if (!Array.isArray(verses) || startIndex < 0 || startIndex >= verses.length) return;
 
-    // Unlock HTMLAudioElement synchronously inside user gesture for iPad/iPhone Safari (EN & ML)
-    this.unlockForMobileTap();
+    // Fresh user tap resets transient Edge TTS failure counter so audio recovers automatically
+    this.consecutiveEdgeFailures = 0;
 
     const myRunId = ++this.runId;
     this.verses = verses;
     this.currentLang = langCode;
+    this.currentScopeId = scopeId;
     this.isPlaying = true;
 
     for (let i = startIndex; i < verses.length; i++) {
@@ -350,7 +358,6 @@ export class ChristmasSpeechEngine {
       try {
         await this.speakSingleVerseText(txt, langCode, myRunId);
       } catch (_) {
-        // Stop cleanly on unrecoverable error (e.g. missing iPad Malayalam voice before Edge /tts deploy)
         if (myRunId === this.runId) {
           this.stop();
         }
@@ -359,7 +366,6 @@ export class ChristmasSpeechEngine {
 
       if (myRunId !== this.runId) break;
 
-      // Gentle 350ms breath pause before advancing to the next verse
       if (i < verses.length - 1) {
         await new Promise(r => setTimeout(r, 350));
       }

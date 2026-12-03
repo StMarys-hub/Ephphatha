@@ -18,7 +18,7 @@ import {
   isChristmasDayComplete,
   loadChristmasProgress,
   toggleChristmasDayComplete
-} from '../domain/christmasSpecial.js?v=3.6.4';
+} from '../domain/christmasSpecial.js?v=3.6.5';
 import {
   ENGLISH_BIBLE_VERSIONS,
   fetchPassageWithFailover,
@@ -44,7 +44,7 @@ import {
   sendChristmasBeacon,
   setChristmasReaderName
 } from '../adapters/christmasBeaconAdapter.js?v=3.6.3';
-import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.3';
+import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
 
 const VALID_LANG_MODES = ['bilingual', 'en', 'ml'];
 

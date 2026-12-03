@@ -16,7 +16,7 @@ import {
   CHRISTMAS_SPECIAL_CONFIG,
   getChristmasStats,
   loadChristmasProgress
-} from '../domain/christmasSpecial.js?v=3.6.4';
+} from '../domain/christmasSpecial.js?v=3.6.5';
 
 const STORAGE_KEY_ANON_ID = 'ephphatha_xmas_anon_device_id';
 const STORAGE_KEY_READER_NAME = 'ephphatha_xmas_reader_name';

@@ -80,7 +80,7 @@ import {
   returnToCatalog,
   openCanonicalChapter,
   applyLanguageModeToReader
-} from './canonicalBibleController.js?v=3.6.1';
+} from './canonicalBibleController.js?v=3.6.5';
 import { getCanonicalBookByName, getCanonicalBookByPocId } from '../domain/canonicalBible.js';
 import {
   copyTextWithFallback,
@@ -109,8 +109,8 @@ import {
   bindHiddenModeUnlockGesture,
   isChristmasSpecialActive,
   syncChristmasModeFromUrl
-} from '../domain/christmasSpecial.js?v=3.6.4';
-import { bootstrapChristmasSpecialApp } from './christmasSpecialController.js?v=3.6.4';
+} from '../domain/christmasSpecial.js?v=3.6.5';
+import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
 
 const appState = {
   theme: localStorage.getItem('ephphatha_theme') || 'dark', // Default to Soft Matte Slate-Charcoal (#181B20)
@@ -191,6 +191,7 @@ export async function bootstrapEphphathaApp() {
     syncFullscreenUiState();
 
     await initLocalVault().catch(() => {});
+    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js?v=3.6.5');
     await bootstrapChristmasSpecialApp();
     return;
   }
@@ -1064,6 +1065,7 @@ async function loadActiveReadingSlot(daySchedule) {
 }
 
 function renderScriptureVerses(passageData) {
+  christmasSpeechEngine.stop();
   if (!passageData) return;
 
   const totalVerses = Array.isArray(passageData.verses) ? passageData.verses.length : 0;
@@ -1184,16 +1186,52 @@ function renderScriptureVerses(passageData) {
     const actions = document.createElement('div');
     actions.className = 'verse-actions';
 
-    // Listen Aloud (TTS) button for verse
+    // Listen Aloud (TTS) button for verse — continues automatically verse by verse
     const speakBtn = createVerseActionButton({
       icon: '🔊',
-      title: 'Read this verse aloud',
+      title: 'Listen from this verse (continues automatically)',
       onClick: () => {
-        const liveTexts = getActiveVerseTexts('reading', verseDomId, v.en, v.ml);
-        const speakMl = appState.langMode === 'ml' && liveTexts.ml;
-        audioEngine.speakVerseAloud(speakMl ? liveTexts.ml : liveTexts.en, speakMl ? 'ml-IN' : 'en-US');
+        if (typeof audioEngine.pause === 'function') {
+          audioEngine.pause();
+        }
+        const speakLang = appState.langMode === 'ml' ? 'ml' : 'en';
+        const passageVerses = Array.isArray(passageData.verses) ? passageData.verses : [];
+        const liveVerses = passageVerses.map((vv) => {
+          const vChKey = vv.chapter ? `${vv.chapter}_` : '';
+          const domId = `verse-card-${vChKey}${vv.verse}`;
+          const texts = getActiveVerseTexts('reading', domId, vv.en, vv.ml);
+          return { en: texts.en, ml: texts.ml };
+        });
+        christmasSpeechEngine.startFromVerse(liveVerses, idx, speakLang, {
+          scopeId: `reading_${appState.selectedDay}_${appState.activeReadingSlot || 'main'}`,
+          onStateChange: ({ isPlaying, currentIndex }) => {
+            document.querySelectorAll('#verses-list .verse-card.audio-active-verse').forEach(el => {
+              el.classList.remove('audio-active-verse');
+            });
+            document.querySelectorAll('#verses-list [data-reading-speak-idx]').forEach(b => {
+              b.classList.remove('is-speaking-verse');
+              b.textContent = '🔊';
+              b.title = 'Listen from this verse (continues automatically)';
+            });
+            if (isPlaying && currentIndex >= 0) {
+              const activeCard = document.querySelector(`#verses-list .verse-card[data-verse-index="${currentIndex}"]`);
+              if (activeCard) {
+                activeCard.classList.add('audio-active-verse');
+                activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }
+              const activeBtn = document.querySelector(`#verses-list [data-reading-speak-idx="${currentIndex}"]`);
+              if (activeBtn) {
+                activeBtn.classList.add('is-speaking-verse');
+                activeBtn.textContent = '⏹';
+                activeBtn.title = 'Stop continuous verse reading';
+              }
+            }
+          },
+          onWarning: (msg) => showCloudSyncToast(msg)
+        });
       }
     });
+    speakBtn.dataset.readingSpeakIdx = String(idx);
 
     // Bookmark / Highlight 1-tap button
     const bmBtn = createVerseActionButton({
@@ -2477,6 +2515,9 @@ function wireTelemetryStreams() {
 
   audioEngine.onStateChange(audioState => {
     const isPlaying = Boolean(audioState.isPlaying);
+    if (isPlaying && christmasSpeechEngine.isPlaying) {
+      christmasSpeechEngine.stop();
+    }
     const isEn = audioState.activeAudioSource === 'en';
     const playBtn = document.getElementById('btn-audio-play-pause');
     if (playBtn) {
@@ -2721,6 +2762,14 @@ function bindGlobalControls() {
   // Open Share App & QR Modal triggers (from banner, home, settings quick bar, and drawer)
   const hideSettingsDrawer = () => document.getElementById('settings-drawer-backdrop')?.classList.add('hidden');
   document.getElementById('btn-open-qr-banner')?.addEventListener('click', () => openQrShareModal());
+  document.getElementById('btn-home-special-editions')?.addEventListener('click', async () => {
+    try {
+      const mod = await import('./specialEditionsModal.js?v=3.6.5');
+      mod.openSpecialEditionsModal({ showToast: showCloudSyncToast });
+    } catch (err) {
+      console.error('Special Editions modal load error:', err);
+    }
+  });
   document.getElementById('btn-home-share-app')?.addEventListener('click', () => openQrShareModal());
   document.getElementById('btn-drawer-open-qr')?.addEventListener('click', () => {
     hideSettingsDrawer();
@@ -3690,6 +3739,7 @@ function initLectioDivinaWidget() {
 }
 
 function switchMainTab(tabName) {
+  christmasSpeechEngine.stop();
   appState.activeTab = tabName;
   const views = ['home', 'sanctuary', 'bible', 'curriculum', 'fellowship', 'vault'];
   views.forEach(v => {

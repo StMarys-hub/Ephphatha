@@ -24,6 +24,7 @@ import {
   schedulePassageVersionPrefetch,
   updateVerseActionButton
 } from './verseVersionSwitcher.js?v=3.6.1';
+import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
 
 export const canonicalState = {
   activeFilter: 'ALL',
@@ -229,6 +230,7 @@ export function renderBibleView() {
 }
 
 export function returnToCatalog() {
+  christmasSpeechEngine.stop();
   canonicalState.activeViewMode = 'catalog';
   document.getElementById('bible-reader-pane')?.classList.add('hidden');
   document.getElementById('bible-catalog-pane')?.classList.remove('hidden');
@@ -612,6 +614,7 @@ export function openBibleChapterModal(book) {
 }
 
 export async function openCanonicalChapter(pocId, chapterNum) {
+  christmasSpeechEngine.stop();
   const book = getCanonicalBookByPocId(pocId);
   const ch = Math.max(1, Math.min(Number(chapterNum), book.chapters));
 
@@ -752,6 +755,7 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
   versesStream.innerHTML = '';
 
   const verses = passageData.verses || [];
+  christmasSpeechEngine.stop();
   if (verses.length === 0) {
     versesStream.innerHTML = `<div style="text-align: center; padding: 2rem;">No verses available for this chapter.</div>`;
     return;
@@ -809,18 +813,54 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
     const actions = document.createElement('div');
     actions.className = 'verse-actions';
 
-    // Speak Button (TTS)
+    // Speak Button (TTS) — continues automatically verse by verse through the chapter
     const speakBtn = createVerseActionButton({
       icon: '🔊',
-      title: 'Listen to this verse aloud',
+      title: 'Listen from this verse (continues automatically)',
       onClick: () => {
-        if (deps.audioEngine) {
-          const liveTexts = getActiveVerseTexts('bible', vDomId, v.en, v.ml || '');
-          const speakMl = canonicalState.langMode === 'ml' && liveTexts.ml;
-          deps.audioEngine.speakVerseAloud(speakMl ? liveTexts.ml : liveTexts.en, speakMl ? 'ml-IN' : 'en-US');
+        if (deps.audioEngine && typeof deps.audioEngine.pause === 'function') {
+          deps.audioEngine.pause();
         }
+        const speakLang = canonicalState.langMode === 'ml' ? 'ml' : 'en';
+        const liveVerses = verses.map((vv) => {
+          const domId = `canonical-verse-${chapterNum}-${vv.verse}`;
+          const texts = getActiveVerseTexts('bible', domId, vv.en, vv.ml || '');
+          return { en: texts.en, ml: texts.ml };
+        });
+        christmasSpeechEngine.startFromVerse(liveVerses, idx, speakLang, {
+          scopeId: `bible_${book.pocId}_${chapterNum}`,
+          onStateChange: ({ isPlaying, currentIndex }) => {
+            versesStream.querySelectorAll('.verse-card.audio-active-verse').forEach(el => {
+              el.classList.remove('audio-active-verse');
+            });
+            versesStream.querySelectorAll('[data-bible-speak-idx]').forEach(b => {
+              b.classList.remove('is-speaking-verse');
+              b.textContent = '🔊';
+              b.title = 'Listen from this verse (continues automatically)';
+            });
+            if (isPlaying && currentIndex >= 0) {
+              const activeVerse = verses[currentIndex];
+              const activeDomId = `canonical-verse-${chapterNum}-${activeVerse?.verse}`;
+              const activeCard = document.getElementById(activeDomId);
+              if (activeCard) {
+                activeCard.classList.add('audio-active-verse');
+                activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }
+              const activeBtn = versesStream.querySelector(`[data-bible-speak-idx="${currentIndex}"]`);
+              if (activeBtn) {
+                activeBtn.classList.add('is-speaking-verse');
+                activeBtn.textContent = '⏹';
+                activeBtn.title = 'Stop continuous verse reading';
+              }
+            }
+          },
+          onWarning: (msg) => {
+            if (typeof deps.showToast === 'function') deps.showToast(msg);
+          }
+        });
       }
     });
+    speakBtn.dataset.bibleSpeakIdx = String(idx);
 
     // Bookmark / Highlight Button
     const bmBtn = createVerseActionButton({
@@ -1020,6 +1060,7 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
 }
 
 export function applyLanguageModeToReader() {
+  christmasSpeechEngine.stop();
   const mode = canonicalState.langMode;
   document.querySelectorAll('.canonical-verse-en').forEach(el => {
     el.style.display = (mode === 'bilingual' || mode === 'en') ? 'block' : 'none';

@@ -5558,3 +5558,194 @@ body[data-lang-pref="en"] .canonical-verse-ml {
 }
 
 
+
+
+/* ============================================================================
+ * SPECIAL EDITIONS HUB MODAL & CONTINUOUS VERSE SPEAK ACTIVE STATE (v3.6.5)
+ * ============================================================================ */
+.home-utility-btn.special-editions-accent {
+  grid-column: 1 / -1;
+  border-color: rgba(210, 158, 66, 0.58);
+  background: color-mix(in srgb, var(--bg-elevated-card) 90%, #E8BC5F 10%);
+}
+
+@media (min-width: 780px) {
+  .home-quick-utility-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .home-utility-btn.special-editions-accent {
+    grid-column: auto;
+  }
+}
+
+.se-modal-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 18px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
+  padding: 20px 22px 22px;
+}
+
+.se-close-btn {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.se-launch-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--period-bg-soft) !important;
+  border-color: var(--period-color) !important;
+  color: var(--period-text) !important;
+  font-weight: 700;
+}
+
+.se-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.se-modal-kicker {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--period-text);
+}
+
+.se-modal-title {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  color: var(--text-primary);
+}
+
+.se-modal-intro {
+  margin: 0 0 16px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.se-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.se-card {
+  padding: 15px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--se-accent, var(--period-color));
+  background: var(--bg-subtle-surface);
+}
+
+.se-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.se-icon {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: var(--bg-elevated-card);
+  border: 1px solid var(--border-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}
+
+.se-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.se-season {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.se-title {
+  margin: 2px 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: var(--text-primary);
+}
+
+.se-title-ml {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.se-status-pill {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: var(--bg-elevated-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.se-status-pill.active {
+  background: var(--status-success-bg);
+  border-color: var(--status-success);
+  color: var(--text-primary);
+}
+
+.se-desc {
+  margin: 10px 0 12px;
+  font-size: 0.86rem;
+  line-height: 1.52;
+  color: var(--text-secondary);
+}
+
+.se-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.se-progress-txt {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--period-text);
+}
+
+.se-soon-note {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.verse-icon-btn.is-speaking-verse {
+  border-color: var(--period-color);
+  background: var(--period-bg-soft);
+  color: var(--period-text);
+}
