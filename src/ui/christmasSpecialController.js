@@ -438,10 +438,10 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
             </div>
           </div>
 
-          ${!readerName && !namePromptDismissed ? `
+          ${((!readerName && !namePromptDismissed) || christmasState.editingReaderName) ? `
             <form class="xmas-name-greeting-bar" id="form-xmas-reader-name" autocomplete="off">
               <label for="input-xmas-reader-name" class="xmas-name-label">
-                Personalize your greeting <span>(optional)</span>:
+                ${christmasState.editingReaderName ? 'Update your greeting name' : 'Personalize your greeting <span>(optional)</span>'}:
               </label>
               <div class="xmas-name-input-row">
                 <input
@@ -449,10 +449,11 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
                   id="input-xmas-reader-name"
                   class="xmas-name-input"
                   maxlength="40"
+                  value="${escapeHtml(readerName)}"
                   placeholder="Your Name or Family Name"
                 />
                 <button type="submit" class="xmas-name-save-btn">Save</button>
-                <button type="button" class="xmas-name-skip-btn" id="btn-xmas-skip-name" aria-label="Skip name prompt" title="Skip">✕</button>
+                <button type="button" class="xmas-name-skip-btn" id="btn-xmas-skip-name" aria-label="Close name prompt" title="Close">✕</button>
               </div>
             </form>
           ` : ''}
@@ -625,36 +626,34 @@ function bindOverviewEvents(container) {
     e.preventDefault();
     const input = container.querySelector('#input-xmas-reader-name');
     const saved = setChristmasReaderName(input?.value || '');
-    if (saved) {
-      sendChristmasBeacon({
-        eventType: 'set_name',
-        langMode: christmasState.langMode,
-        progressMap: christmasState.progressMap
-      });
-      showChristmasToast(`🌟 Praise be to Jesus Christ, ${saved}!`);
-      renderOverviewScreen();
+    christmasState.editingReaderName = false;
+    if (!saved) {
+      try { sessionStorage.setItem('ephphatha_xmas_name_prompt_dismissed', '1'); } catch (_) { /* ignore */ }
     }
-  });
-
-  container.querySelector('#btn-xmas-skip-name')?.addEventListener('click', () => {
-    try {
-      sessionStorage.setItem('ephphatha_xmas_name_prompt_dismissed', '1');
-    } catch (_) { /* ignore */ }
-    document.getElementById('form-xmas-reader-name')?.remove();
-  });
-
-  container.querySelector('#btn-xmas-edit-name')?.addEventListener('click', () => {
-    const current = getChristmasReaderName();
-    const next = window.prompt('Enter your name or family name (leave blank for Anonymous):', current);
-    if (next === null) return;
-    const saved = setChristmasReaderName(next);
     sendChristmasBeacon({
       eventType: 'set_name',
       langMode: christmasState.langMode,
       progressMap: christmasState.progressMap
     });
-    showChristmasToast(saved ? `👤 Greeting updated to ${saved}` : '👤 Switched to Anonymous');
+    showChristmasToast(saved ? `🌟 Praise be to Jesus Christ, ${saved}!` : '👤 Switched to Anonymous');
     renderOverviewScreen();
+  });
+
+  container.querySelector('#btn-xmas-skip-name')?.addEventListener('click', () => {
+    christmasState.editingReaderName = false;
+    try {
+      sessionStorage.setItem('ephphatha_xmas_name_prompt_dismissed', '1');
+    } catch (_) { /* ignore */ }
+    document.getElementById('form-xmas-reader-name')?.remove();
+    document.getElementById('btn-xmas-edit-name')?.focus({ preventScroll: true });
+  });
+
+  container.querySelector('#btn-xmas-edit-name')?.addEventListener('click', () => {
+    try {
+      sessionStorage.removeItem('ephphatha_xmas_name_prompt_dismissed');
+    } catch (_) { /* ignore */ }
+    christmasState.editingReaderName = true;
+    renderOverviewScreen({ focusSelector: '#input-xmas-reader-name' });
   });
 }
 

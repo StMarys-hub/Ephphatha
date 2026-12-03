@@ -98,6 +98,7 @@ export class ChristmasSpeechEngine {
     this.currentIndex = -1;
     this.currentLang = 'en';
     this.currentScopeId = '';
+    this.playbackRate = 1;
     this.verses = [];
     this.onStateChange = null;
     this.onWarning = null;
@@ -114,7 +115,108 @@ export class ChristmasSpeechEngine {
     return this.audioEl;
   }
 
+  syncMediaSession() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    try {
+      if (!this.isPlaying) {
+        navigator.mediaSession.playbackState = 'none';
+        return;
+      }
+      if (window.MediaMetadata) {
+        const total = this.verses.length || 1;
+        const idx = Math.max(0, this.currentIndex) + 1;
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: `Verse ${idx} of ${total} (${this.currentLang === 'ml' ? 'മലയാളം' : 'English'})`,
+          artist: 'Ephphatha Scripture Reading',
+          album: 'Ephphatha Sanctuary',
+          artwork: [
+            { src: './icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: './icon-512.png', sizes: '512x512', type: 'image/png' }
+          ]
+        });
+      }
+      navigator.mediaSession.playbackState = 'playing';
+      navigator.mediaSession.setActionHandler('pause', () => this.stop());
+      navigator.mediaSession.setActionHandler('stop', () => this.stop());
+      navigator.mediaSession.setActionHandler('previoustrack', () => this.jumpRelative(-1));
+      navigator.mediaSession.setActionHandler('nexttrack', () => this.jumpRelative(1));
+    } catch (_) { /* ignore */ }
+  }
+
+  syncFloatingMiniBar() {
+    if (typeof document === 'undefined') return;
+    let bar = document.getElementById('ephphatha-tts-minibar');
+    if (!this.isPlaying || this.currentIndex < 0) {
+      if (bar) bar.remove();
+      return;
+    }
+
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'ephphatha-tts-minibar';
+      bar.className = 'eph-tts-minibar';
+      bar.setAttribute('role', 'region');
+      bar.setAttribute('aria-label', 'Verse reading audio controls');
+      bar.innerHTML = `
+        <button type="button" class="eph-tts-btn" data-tts-act="prev" aria-label="Previous verse" title="Previous verse">⏮</button>
+        <span class="eph-tts-label" id="eph-tts-label"></span>
+        <button type="button" class="eph-tts-btn eph-tts-speed" data-tts-act="speed" aria-label="Change reading speed" title="Reading speed">1x</button>
+        <button type="button" class="eph-tts-btn" data-tts-act="next" aria-label="Next verse" title="Next verse">⏭</button>
+        <button type="button" class="eph-tts-btn eph-tts-stop" data-tts-act="stop" aria-label="Stop reading aloud" title="Stop">⏹</button>
+      `;
+      bar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-tts-act]');
+        if (!btn) return;
+        const act = btn.getAttribute('data-tts-act');
+        if (act === 'stop') this.stop();
+        else if (act === 'prev') this.jumpRelative(-1);
+        else if (act === 'next') this.jumpRelative(1);
+        else if (act === 'speed') this.cyclePlaybackRate();
+      });
+      document.body.appendChild(bar);
+    }
+
+    const total = this.verses.length || 1;
+    const labelEl = bar.querySelector('#eph-tts-label');
+    if (labelEl) {
+      const langTag = this.currentLang === 'ml' ? 'മല' : 'EN';
+      labelEl.textContent = `🔊 ${langTag} • ${this.currentIndex + 1}/${total}`;
+    }
+    const speedBtn = bar.querySelector('[data-tts-act="speed"]');
+    if (speedBtn) {
+      speedBtn.textContent = `${this.playbackRate}x`;
+    }
+    const prevBtn = bar.querySelector('[data-tts-act="prev"]');
+    if (prevBtn) prevBtn.disabled = this.currentIndex <= 0;
+    const nextBtn = bar.querySelector('[data-tts-act="next"]');
+    if (nextBtn) nextBtn.disabled = this.currentIndex >= total - 1;
+  }
+
+  cyclePlaybackRate() {
+    const speeds = [0.85, 1, 1.15];
+    const nextIdx = (speeds.indexOf(this.playbackRate) + 1) % speeds.length;
+    this.playbackRate = speeds[nextIdx];
+    if (this.audioEl) {
+      try { this.audioEl.playbackRate = this.playbackRate; } catch (_) { /* ignore */ }
+    }
+    this.syncFloatingMiniBar();
+  }
+
+  jumpRelative(delta) {
+    if (!this.isPlaying || !Array.isArray(this.verses) || !this.verses.length) return;
+    const nextIdx = Math.max(0, Math.min(this.verses.length - 1, this.currentIndex + delta));
+    if (nextIdx === this.currentIndex) return;
+    const savedScope = this.currentScopeId;
+    this.startFromVerse(this.verses, nextIdx, this.currentLang, {
+      onStateChange: this.onStateChange,
+      onWarning: this.onWarning,
+      scopeId: savedScope
+    });
+  }
+
   notifyState() {
+    this.syncFloatingMiniBar();
+    this.syncMediaSession();
     if (typeof this.onStateChange === 'function') {
       try {
         this.onStateChange({
@@ -191,6 +293,7 @@ export class ChristmasSpeechEngine {
 
       audio.muted = false;
       audio.src = url;
+      audio.playbackRate = this.playbackRate || 1;
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch((err) => {
@@ -226,7 +329,7 @@ export class ChristmasSpeechEngine {
         }
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = langCode === 'ml' ? 'ml-IN' : 'en-US';
-        utter.rate = langCode === 'ml' ? 0.92 : 0.94;
+        utter.rate = Number(((langCode === 'ml' ? 0.92 : 0.94) * (this.playbackRate || 1)).toFixed(2));
         if (voice) utter.voice = voice;
 
         let settled = false;

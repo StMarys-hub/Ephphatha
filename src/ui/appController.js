@@ -33,6 +33,7 @@ import {
   deleteRecord,
   getAllRecordsMapSync,
   getAllRecordsSync,
+  getRecordAsync,
   getRecordSync,
   initLocalVault,
   onStorageLatency,
@@ -1004,7 +1005,7 @@ async function loadActiveReadingSlot(daySchedule) {
 
   // 1. Instant Cache Render: Check IndexedDB synchronously/instantly (<1ms)
   // This completely eliminates any app freeze or lag during rapid day switching!
-  const cached = getRecordSync('scripture_cache', refEn);
+  const cached = await getRecordAsync('scripture_cache', refEn);
   const expectedEnVer = (appState.preferredBibleVersion === 'BSB' || appState.preferredBibleVersion === 'WEB')
     ? appState.preferredBibleVersion
     : 'RSV2CE';
@@ -1335,7 +1336,13 @@ function renderScriptureVerses(passageData) {
       if (sel.length > 0) return;
       const liveTexts = getActiveVerseTexts('reading', verseDomId, v.en, v.ml);
       await toggleVerseBookmark(bookmarkId, displayRefEn, displayRefMl, { ...v, en: liveTexts.en, ml: liveTexts.ml });
-      renderScriptureVerses(appState.currentPassageData);
+      // Update single card highlight & bookmark button in-place so continuous verse TTS is never interrupted
+      const nowSaved = Boolean(getAllRecordsMapSync('bookmarks')?.[bookmarkId]);
+      card.classList.toggle('verse-highlighted', nowSaved);
+      bmBtn.classList.toggle('bookmarked', nowSaved);
+      bmBtn.setAttribute('aria-pressed', nowSaved ? 'true' : 'false');
+      bmBtn.title = nowSaved ? 'Remove highlight & bookmark' : 'Highlight & bookmark verse';
+      bmBtn.setAttribute('aria-label', bmBtn.title);
       renderVaultView();
     });
 
@@ -2771,6 +2778,7 @@ function bindGlobalControls() {
     }
   });
   document.getElementById('btn-home-share-app')?.addEventListener('click', () => openQrShareModal());
+  document.getElementById('btn-jump-day-157')?.addEventListener('click', () => selectDay(157));
   document.getElementById('btn-drawer-open-qr')?.addEventListener('click', () => {
     hideSettingsDrawer();
     openQrShareModal();

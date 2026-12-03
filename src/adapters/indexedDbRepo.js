@@ -108,7 +108,9 @@ export async function initLocalVault() {
 
       req.onsuccess = async (event) => {
         singleton.dbInstance = event.target.result;
-        await Promise.all(STORES.map(store => hydrateStoreToMemory(store))).catch(() => {});
+        // Hydrate lightweight state stores at boot; keep `scripture_cache` lazy on-demand to avoid mobile WebView OOM/jank
+        const bootStores = STORES.filter(s => s !== 'scripture_cache');
+        await Promise.all(bootStores.map(store => hydrateStoreToMemory(store))).catch(() => {});
         clearTimeout(guardTimer);
         finish(singleton.dbInstance);
       };
@@ -231,4 +233,32 @@ export function getAllRecordsSync(storeName) {
 
 export function getAllRecordsMapSync(storeName) {
   return { ...(memoryCache[storeName] || {}) };
+}
+
+
+/**
+ * On-demand async IndexedDB lookup (used for lazy `scripture_cache` without boot-time `getAll()`).
+ */
+export async function getRecordAsync(storeName, id) {
+  const key = String(id);
+  if (memoryCache[storeName] && memoryCache[storeName][key]) {
+    return memoryCache[storeName][key];
+  }
+  if (!singleton.dbInstance) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = singleton.dbInstance.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).get(key);
+      req.onsuccess = () => {
+        const val = req.result || null;
+        if (val && memoryCache[storeName]) {
+          memoryCache[storeName][key] = val;
+        }
+        resolve(val);
+      };
+      req.onerror = () => resolve(null);
+    } catch (_) {
+      resolve(null);
+    }
+  });
 }

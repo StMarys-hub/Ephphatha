@@ -1,10 +1,11 @@
 /**
- * EPHPHATHA SERVICE WORKER (NETWORK-FIRST WITH OFFLINE VAULT FALLBACK)
- * Ensures live code & manifest updates take effect immediately on refresh while
- * preserving 100% offline readiness in Tier 4.
+ * EPHPHATHA SERVICE WORKER (v3.7.0)
+ * - HTML navigations: Network-First with Offline Cache Fallback (fresh deploys load immediately)
+ * - Static JS / CSS / Fonts / JSON: Stale-While-Revalidate with normalized cache keys
+ *   (strips `?v=` query strings so Cache Storage never stores duplicate copies per file)
  */
 
-const CACHE_NAME = 'ephphatha-sanctuary-v3.6.5';
+const CACHE_NAME = 'ephphatha-sanctuary-v3.7.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -20,6 +21,7 @@ const CORE_ASSETS = [
   './assets/fonts/Rachana-Bold.woff2',
   './src/styles/main.css',
   './src/styles/christmasSpecial.css',
+  './src/ui/appBoot.js',
   './src/ui/appController.js',
   './src/ui/christmasSpecialController.js',
   './src/ui/christmasInstallModal.js',
@@ -54,6 +56,13 @@ const CORE_ASSETS = [
   './data/youtube_bible_in_a_year_365.json'
 ];
 
+function getNormalizedCacheKey(requestUrl) {
+  const u = new URL(requestUrl);
+  const ver = u.searchParams.get('v');
+  u.search = ver ? `?v=${encodeURIComponent(ver)}` : '';
+  return u.toString();
+}
+
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
@@ -61,7 +70,7 @@ self.addEventListener('install', (event) => {
       Promise.all(
         CORE_ASSETS.map((url) =>
           fetch(new Request(url, { cache: 'reload' }))
-            .then((res) => (res && res.ok ? cache.put(url, res) : null))
+            .then((res) => (res && res.ok ? cache.put(getNormalizedCacheKey(new URL(url, self.location.href).href), res) : null))
             .catch(() => null)
         )
       )
@@ -80,30 +89,51 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  // Never intercept cross-origin audio streams (e.g. Cloudflare Edge Worker HTTP 206 byte ranges)
+  // Never intercept cross-origin audio/TTS/API streams
   if (!event.request.url.startsWith(self.location.origin)) return;
 
-  // Bypass stale HTTP max-age caching on app code/HTML so modules stay version-locked
+  const normalizedKey = getNormalizedCacheKey(event.request.url);
   const reqUrl = new URL(event.request.url);
-  const isAppShellOrCode = event.request.mode === 'navigate' || /\.(?:html|js|css|json)$/i.test(reqUrl.pathname);
-  const networkReq = isAppShellOrCode
-    ? new Request(event.request, { cache: 'no-cache' })
-    : event.request;
+  const isNavigation = event.request.mode === 'navigate' || reqUrl.pathname.endsWith('/') || /\.html$/i.test(reqUrl.pathname);
 
-  // Network-First with Offline Cache Fallback (ignoreSearch lets ?v= match pre-cached CORE_ASSETS offline)
+  if (isNavigation) {
+    // Network-First for HTML so fresh versions take effect immediately
+    event.respondWith(
+      fetch(new Request(event.request, { cache: 'no-cache' }))
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(normalizedKey, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(normalizedKey))
+    );
+    return;
+  }
+
+  // Stale-While-Revalidate for static JS/CSS/Fonts/JSON (instant repeat mobile boot)
   event.respondWith(
-    fetch(networkReq)
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const clone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(normalizedKey).then((cachedResponse) => {
+        const networkFetch = fetch(event.request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              cache.put(normalizedKey, networkResponse.clone());
+            }
+            return networkResponse;
+          })
+          .catch(() => cachedResponse);
+
+        if (cachedResponse) {
+          event.waitUntil(networkFetch.catch(() => {}));
+          return cachedResponse;
         }
-        return networkResponse;
+        return networkFetch;
       })
-      .catch(() => caches.match(event.request, { ignoreSearch: true }))
+    )
   );
 });
-
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

@@ -2,7 +2,8 @@
 <html lang="en" data-theme="dark" data-font-scale="100">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https://bolls.life https://bible-api.com https://ephphatha-edge-proxy.jimmymj.workers.dev https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self';" />
   <meta name="theme-color" content="#181B20" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -21,23 +22,9 @@
   <link rel="preload" href="./assets/fonts/Manjari-Bold.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Manjari:wght@400;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=3.6.5" />
-  <link rel="stylesheet" href="./src/styles/christmasSpecial.css?v=3.6.5" />
-  <script>
-    // Capture Android/Desktop native PWA install prompt synchronously before ES modules load
-    window.__ephphathaInstallPrompt = null;
-    window.addEventListener('beforeinstallprompt', function (e) {
-      e.preventDefault();
-      window.__ephphathaInstallPrompt = e;
-      window.dispatchEvent(new CustomEvent('ephphatha:install-ready'));
-    });
-    window.addEventListener('appinstalled', function () {
-      window.__ephphathaInstallPrompt = null;
-      window.dispatchEvent(new CustomEvent('ephphatha:app-installed'));
-    });
-  </script>
+  <link rel="stylesheet" href="./src/styles/main.css?v=3.7.0" />
+  <link rel="stylesheet" href="./src/styles/christmasSpecial.css?v=3.7.0" />
 </head>
 <body>
   <!-- ========================================================================
@@ -621,7 +608,7 @@
                 Tap any day across the 12 periods to open its readings and audio.
               </p>
             </div>
-            <button type="button" class="ergonomic-btn" onclick="window.selectJumpDay && window.selectJumpDay(157)">
+            <button type="button" class="ergonomic-btn" id="btn-jump-day-157">
               📖 Day 157 (Mark 7:34)
             </button>
           </div>
@@ -1959,50 +1946,6 @@
 
 
 
-  <script type="module">
-    const APP_VERSION = '3.6.5';
-    const RECOVER_KEY = 'ephphatha_sw_recover_' + APP_VERSION;
-
-    async function recoverStaleMobileCacheOnce() {
-      try {
-        if (sessionStorage.getItem(RECOVER_KEY)) return;
-        sessionStorage.setItem(RECOVER_KEY, '1');
-        if ('caches' in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map((k) => caches.delete(k)));
-        }
-        if ('serviceWorker' in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(regs.map((r) => r.update().catch(() => r.unregister())));
-        }
-        window.location.reload();
-      } catch (_) {}
-    }
-
-    async function boot() {
-      try {
-        const mod = await import(`./src/ui/appController.js?v=${APP_VERSION}`);
-        window.selectJumpDay = (d) => {
-          if (document.documentElement.getAttribute('data-mode') === 'christmas-special') return;
-          return mod.selectDay(d);
-        };
-        await mod.bootstrapEphphathaApp();
-      } catch (err) {
-        console.error('Ephphatha boot error:', err);
-        await recoverStaleMobileCacheOnce();
-      }
-      if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-        navigator.serviceWorker.register('./sw.js', { scope: './' })
-          .then((reg) => reg.update().catch(() => {}))
-          .catch(() => {});
-      }
-    }
-
-    if (document.readyState === 'loading') {
-      window.addEventListener('DOMContentLoaded', boot, { once: true });
-    } else {
-      boot();
-    }
-  </script>
+  <script type="module" src="./src/ui/appBoot.js?v=3.7.0"></script>
 </body>
 </html>

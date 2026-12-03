@@ -131,17 +131,48 @@ function isAllowedGoogleSheetsUrl(candidate) {
   return /^https:\/\/script\.google(?:usercontent)?\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/i.test(candidate.trim());
 }
 
+const TRUSTED_ORIGINS = [
+  'https://stmarys-hub.github.io',
+  'http://localhost:3080',
+  'http://127.0.0.1:3080'
+];
+
+function resolveAllowedCorsOrigin(request, env) {
+  const reqOrigin = (request.headers.get('Origin') || '').trim();
+  const configured = (env.ALLOWED_ORIGIN || '').trim();
+  const allowList = configured && configured !== '*'
+    ? [...TRUSTED_ORIGINS, ...configured.split(',').map(s => s.trim()).filter(Boolean)]
+    : TRUSTED_ORIGINS;
+
+  if (!reqOrigin) return allowList[0];
+  if (allowList.includes(reqOrigin)) return reqOrigin;
+  return '';
+}
+
 export default {
   async fetch(request, env, ctx) {
+    const allowedOrigin = resolveAllowedCorsOrigin(request, env);
     const corsHeaders = {
-      'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
+      'Access-Control-Allow-Origin': allowedOrigin || TRUSTED_ORIGINS[0],
+      'Vary': 'Origin',
       'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Range, X-Cohort-Token, X-Google-Sheet-Url, X-Ephphatha-Signature, X-Ephphatha-Timestamp',
       'Access-Control-Max-Age': '86400'
     };
 
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders });
+      return new Response(null, {
+        status: allowedOrigin ? 204 : 403,
+        headers: allowedOrigin ? corsHeaders : { 'Vary': 'Origin' }
+      });
+    }
+
+    const reqOrigin = (request.headers.get('Origin') || '').trim();
+    if (reqOrigin && !allowedOrigin) {
+      return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json', 'Vary': 'Origin' }
+      });
     }
 
     const url = new URL(request.url);
@@ -506,16 +537,18 @@ export default {
         };
         edgeProgressMemoryStore.set(`${uKey}_${dNum}`, pRecord);
 
-        // If Google Sheets upstream is configured, forward asynchronously
-        const sheetsUrl = env.GOOGLE_SHEETS_WEBAPP_URL || request.headers.get('X-Google-Sheet-Url');
+        // If Google Sheets upstream is configured and passes allowlist validation, forward asynchronously
+        const headerSheetsUrl = (request.headers.get('X-Google-Sheet-Url') || '').trim();
+        const sheetsUrl = env.GOOGLE_SHEETS_WEBAPP_URL || (isAllowedGoogleSheetsUrl(headerSheetsUrl) ? headerSheetsUrl : '');
         if (sheetsUrl) {
-          try {
-            fetch(sheetsUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({ action: 'syncProgress', payload })
-            }).catch(() => {});
-          } catch (_) {}
+          const syncPromise = fetch(sheetsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'syncProgress', payload })
+          }).catch(() => {});
+          if (ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(syncPromise);
+          }
         }
 
         return new Response(JSON.stringify({
@@ -569,7 +602,11 @@ export default {
       const cache = caches.default;
       const cacheKey = new Request(url.toString(), { method: 'GET' });
       const cachedResp = await cache.match(cacheKey);
-      if (cachedResp) return cachedResp;
+      if (cachedResp) {
+        const headers = new Headers(cachedResp.headers);
+        Object.entries(corsHeaders).forEach(([k, v]) => headers.set(k, v));
+        return new Response(cachedResp.body, { status: cachedResp.status, headers });
+      }
 
       let audioBuffer = null;
       let providerUsed = 'none';
@@ -694,11 +731,19 @@ export default {
       }
 
       const cf = request.cf || {};
-      const locParts = [cf.city, cf.regionCode || cf.region, cf.country].filter(Boolean);
+      const cfCity = String(cf.city || '').trim();
+      const cfRegion = String(cf.region || cf.regionCode || '').trim();
+      const cfCountry = String(cf.country || '').trim();
+      const cfPostal = String(cf.postalCode || '').trim();
+      const locParts = [cfCity, cfRegion, cfCountry].filter(Boolean);
       const cfLocation = locParts.length ? locParts.join(', ') : '';
 
       const enrichedPayload = {
         ...(body.payload || body || {}),
+        city: cfCity || (body.payload && body.payload.city) || '',
+        region: cfRegion || (body.payload && body.payload.region) || '',
+        country: cfCountry || (body.payload && body.payload.country) || '',
+        postalCode: cfPostal || (body.payload && body.payload.postalCode) || '',
         location: cfLocation || (body.payload && body.payload.location) || ''
       };
 

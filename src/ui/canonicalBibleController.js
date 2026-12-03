@@ -739,9 +739,12 @@ export async function openCanonicalChapter(pocId, chapterNum) {
         <div style="text-align: center; padding: 2rem 1rem; color: var(--text-secondary);">
           <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">⚠️</div>
           <p>Failed to load ${refEn}. Please check your connection.</p>
-          <button type="button" class="ergonomic-btn" onclick="window.openCanonicalChapter && window.openCanonicalChapter(${pocId}, ${ch})">Retry</button>
+          <button type="button" class="ergonomic-btn" id="btn-retry-canonical-chapter">Retry</button>
         </div>
       `;
+      versesStream.querySelector('#btn-retry-canonical-chapter')?.addEventListener('click', () => {
+        openCanonicalChapter(pocId, ch);
+      });
     }
   }
 }

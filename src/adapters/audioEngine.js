@@ -384,14 +384,48 @@ export class EphphathaAudioEngine {
             : `Ephphatha • Period ${daySchedule.period?.code || ''} (${daySchedule.period?.name || ''})`,
           album: isEn
             ? 'The Bible in a Year (Ascension)'
-            : 'Ephphatha: Bible in a Year (Salvation History)'
+            : 'Ephphatha: Bible in a Year (Salvation History)',
+          artwork: [
+            { src: './icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: './icon-512.png', sizes: '512x512', type: 'image/png' }
+          ]
         });
         navigator.mediaSession.setActionHandler('play', () => this.play());
         navigator.mediaSession.setActionHandler('pause', () => this.pause());
         navigator.mediaSession.setActionHandler('seekbackward', () => this.skip(-15));
         navigator.mediaSession.setActionHandler('seekforward', () => this.skip(15));
+        navigator.mediaSession.setActionHandler('seekto', (details) => {
+          if (details && typeof details.seekTime === 'number' && this.htmlAudio && Number.isFinite(this.htmlAudio.duration)) {
+            this.htmlAudio.currentTime = Math.max(0, Math.min(this.htmlAudio.duration, details.seekTime));
+            this.updateMediaSessionPosition();
+          }
+        });
+        navigator.mediaSession.setActionHandler('previoustrack', () => {
+          if (typeof window.selectJumpDay === 'function' && this.currentDay > 1) {
+            window.selectJumpDay(this.currentDay - 1);
+          }
+        });
+        navigator.mediaSession.setActionHandler('nexttrack', () => {
+          if (typeof window.selectJumpDay === 'function' && this.currentDay < 365) {
+            window.selectJumpDay(this.currentDay + 1);
+          }
+        });
+        this.updateMediaSessionPosition();
       } catch (_) { /* ignore */ }
     }
+  }
+
+  updateMediaSessionPosition() {
+    if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
+    try {
+      if (this.htmlAudio && Number.isFinite(this.htmlAudio.duration) && this.htmlAudio.duration > 0) {
+        navigator.mediaSession.setPositionState({
+          duration: this.htmlAudio.duration,
+          playbackRate: this.htmlAudio.playbackRate || 1,
+          position: Math.min(this.htmlAudio.currentTime || 0, this.htmlAudio.duration)
+        });
+      }
+    } catch (_) { /* ignore */ }
   }
 
   startAmbientSanctuaryPad() {

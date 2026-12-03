@@ -10,7 +10,7 @@
  */
 
 import { checkRateLimit, decodeEntitiesForTextContent, sanitizeUserString, validateScripturePayload } from '../domain/securityEngine.js';
-import { getRecordSync, putRecord } from './indexedDbRepo.js';
+import { getRecordAsync, getRecordSync, putRecord } from './indexedDbRepo.js';
 
 export const ENGLISH_BIBLE_VERSIONS = ['NABRE', 'RSV2CE', 'BSB', 'WEB'];
 export const MALAYALAM_BIBLE_VERSIONS = ['POC', 'MOV'];
@@ -574,7 +574,7 @@ export async function initScriptureVault() {
       fallbackVaultMemory = await res.json();
       const passages = fallbackVaultMemory.passages || {};
       for (const [refKey, passageData] of Object.entries(passages)) {
-        const existing = getRecordSync('scripture_cache', refKey);
+        const existing = await getRecordAsync('scripture_cache', refKey);
         if (existing?.translation_en && existing.translation_en !== 'BSB') continue;
         await putRecord('scripture_cache', {
           id: refKey,
@@ -895,9 +895,9 @@ export async function fetchPassageWithFailover(passageRef, passageRefMl = '', op
   return serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, 'All Online Tiers Bypassed -> Local Vault');
 }
 
-function serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, reason) {
+async function serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, reason) {
   const vaultDirect = fallbackVaultMemory?.passages?.[passageRef];
-  const cached = getRecordSync('scripture_cache', passageRef);
+  const cached = await getRecordAsync('scripture_cache', passageRef);
   const isCachedPoc = cached?.translation_ml === 'POC' &&
     !cached?.verses?.some(v => !isUsableVerseText(v.ml));
   const passageObj = (cached && isCachedPoc)

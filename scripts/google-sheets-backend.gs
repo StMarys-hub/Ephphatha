@@ -97,22 +97,23 @@ const SHEET_HEADERS = {
     'created_at'
   ],
   [SHEET_NAMES.CHRISTMAS_STATS]: [
-    'device_id',
-    'reader_name',
-    'device_label',
-    'location',
-    'plan_id',
-    'completed_count',
-    'percent',
-    'completed_days',
-    'last_opened_day',
-    'platform',
-    'install_mode',
-    'lang_mode',
-    'timezone',
-    'visits_count',
-    'first_seen_at',
-    'last_seen_at'
+    'Device ID',
+    'Reader Name',
+    'Device',
+    'City',
+    'State / Region',
+    'Country',
+    'Postal Code',
+    'Days Done',
+    'Progress (%)',
+    'Completed Days',
+    'Last Day Read',
+    'App Mode',
+    'Language',
+    'Timezone',
+    'Visits',
+    'First Visit',
+    'Last Active'
   ]
 };
 
@@ -199,6 +200,10 @@ function handleRequest_(params, body) {
 
       case 'getchristmasstats':
         result.data = handleGetChristmasStats_(ss);
+        break;
+
+      case 'cleanupchristmasstats':
+        result.data = handleCleanupChristmasStats_(ss);
         break;
 
       default:
@@ -307,7 +312,96 @@ function normalizeSheetHeadersIfNeeded_(sheet, sheetName, canonicalHeaders) {
     }
   }
 
+  // SELF-HEALING FIX 3: Christmas_25_Stats has legacy headers (13, 14, or 16 cols)
+  if (sheetName === SHEET_NAMES.CHRISTMAS_STATS) {
+    var needsMigration = lastCol !== canonicalHeaders.length ||
+      String(currentHeaders[0] || '').trim() !== canonicalHeaders[0] ||
+      String(currentHeaders[3] || '').trim() !== canonicalHeaders[3];
+    if (needsMigration) {
+      migrateChristmasStatsSheet_(sheet, canonicalHeaders);
+      return;
+    }
+  }
+
   sheet.setFrozenRows(1);
+}
+
+/**
+ * Cleanly migrates any legacy Christmas_25_Stats schema (13/14/16 cols)
+ * to the clean 17-column schema with City, State / Region, Country, Postal Code.
+ */
+function migrateChristmasStatsSheet_(sheet, canonicalHeaders) {
+  var allValues = sheet.getDataRange().getValues();
+  var headerMap = {};
+  if (allValues.length > 0) {
+    for (var c = 0; c < allValues[0].length; c++) {
+      var key = String(allValues[0][c] || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (key) headerMap[key] = c;
+    }
+  }
+
+  var pick = function (row, keys, fallback) {
+    for (var k = 0; k < keys.length; k++) {
+      var idx = headerMap[keys[k]];
+      if (idx !== undefined && row[idx] !== '' && row[idx] !== undefined && row[idx] !== null) {
+        return row[idx];
+      }
+    }
+    return fallback;
+  };
+
+  var migratedRows = [canonicalHeaders];
+  for (var r = 1; r < allValues.length; r++) {
+    var row = allValues[r];
+    var devId = String(pick(row, ['deviceid'], '')).trim();
+    if (!devId) continue;
+    var daysDone = Math.max(0, Math.min(25, Number(pick(row, ['daysdone', 'completedcount'], 0)) || 0));
+    var pct = Math.max(0, Math.min(100, Number(pick(row, ['progress', 'percent'], Math.round((daysDone / 25) * 100))) || 0));
+    var device = String(pick(row, ['device', 'devicelabel', 'platform'], 'Unknown')).trim();
+    var tz = String(pick(row, ['timezone'], 'Unknown')).trim();
+    var city = String(pick(row, ['city'], '')).trim();
+    var region = String(pick(row, ['stateregion', 'region', 'state'], '')).trim();
+    var country = String(pick(row, ['country'], '')).trim();
+    var postal = String(pick(row, ['postalcode', 'zip'], '')).trim();
+
+    if (!city && !region && !country) {
+      var legacyLoc = String(pick(row, ['location'], '')).trim();
+      if (legacyLoc && legacyLoc.indexOf(',') !== -1) {
+        var lp = legacyLoc.split(',').map(function (s) { return s.trim(); });
+        city = lp[0] || '';
+        region = lp[1] || '';
+        country = lp[2] || '';
+      }
+    }
+
+    migratedRows.push([
+      devId,
+      String(pick(row, ['readername'], 'Anonymous')).trim() || 'Anonymous',
+      device,
+      city,
+      region,
+      country,
+      postal,
+      daysDone,
+      pct,
+      String(pick(row, ['completeddays'], '')).trim(),
+      Number(pick(row, ['lastdayread', 'lastopenedday'], 0)) || 0,
+      String(pick(row, ['appmode', 'installmode'], 'Browser')).trim(),
+      String(pick(row, ['language', 'langmode'], 'bilingual')).trim(),
+      tz,
+      Math.max(1, Number(pick(row, ['visits', 'visitscount'], 1)) || 1),
+      String(pick(row, ['firstvisit', 'firstseenat'], new Date().toISOString())),
+      String(pick(row, ['lastactive', 'lastseenat'], new Date().toISOString()))
+    ]);
+  }
+
+  sheet.clearContents();
+  sheet.getRange(1, 1, migratedRows.length, canonicalHeaders.length).setValues(migratedRows);
+  sheet.setFrozenRows(1);
+  formatHeaderRow_(sheet, canonicalHeaders.length);
+  try {
+    sheet.autoResizeColumns(1, canonicalHeaders.length);
+  } catch (_) {}
 }
 
 function headerExists_(headers, name) {
@@ -903,8 +997,8 @@ function handleSaveCohort_(ss, payload) {
 
 
 /**
- * 6. CHRISTMAS SPECIAL (25-DAY PLAN): ANONYMOUS PROGRESS BEACON UPSERT
- * Upserts one anonymous row per device_id into `Christmas_25_Stats` (zero PII).
+ * 6. CHRISTMAS SPECIAL (25-DAY PLAN): PROGRESS BEACON UPSERT
+ * Upserts one clean row per Device ID into `Christmas_25_Stats` (14 readable columns).
  */
 function handleSyncChristmasBeacon_(ss, payload) {
   var lock = LockService.getScriptLock();
@@ -922,14 +1016,15 @@ function handleSyncChristmasBeacon_(ss, payload) {
     }
 
     var readerName = String(payload.readerName || payload.reader_name || '').trim().slice(0, 48);
-    var deviceLabel = String(payload.deviceLabel || payload.device_label || '').trim().slice(0, 64);
-    var location = String(payload.location || '').trim().slice(0, 80);
-    var planId = String(payload.planId || payload.plan_id || 'journey-to-bethlehem-25').trim().slice(0, 64);
+    var deviceLabel = String(payload.deviceLabel || payload.device_label || payload.platform || 'Unknown').trim().slice(0, 64);
+    var city = String(payload.city || '').trim().slice(0, 60);
+    var region = String(payload.region || '').trim().slice(0, 60);
+    var country = String(payload.country || '').trim().slice(0, 32);
+    var postalCode = String(payload.postalCode || payload.postal_code || '').trim().slice(0, 24);
     var completedCount = Math.max(0, Math.min(25, Number(payload.completedCount || 0) || 0));
     var percent = Math.max(0, Math.min(100, Number(payload.percent || Math.round((completedCount / 25) * 100)) || 0));
     var completedDays = String(payload.completedDays || '').replace(/[^0-9,]/g, '').slice(0, 100);
     var lastOpenedDay = Math.max(0, Math.min(25, Number(payload.lastOpenedDay || 0) || 0));
-    var platform = String(payload.platform || 'Unknown').trim().slice(0, 32);
     var installMode = String(payload.installMode || 'Browser').trim().slice(0, 32);
     var langMode = String(payload.langMode || 'bilingual').trim().slice(0, 32);
     var timezone = String(payload.timezone || 'Unknown').trim().slice(0, 64);
@@ -943,26 +1038,35 @@ function handleSyncChristmasBeacon_(ss, payload) {
     var existingLastDay = lastOpenedDay;
     var existingReaderName = '';
     var existingDeviceLabel = '';
-    var existingLocation = '';
+    var existingCity = '';
+    var existingRegion = '';
+    var existingCountry = '';
+    var existingPostal = '';
 
     for (var i = 1; i < data.length; i++) {
       if (String(data[i][0] || '').trim() === deviceId) {
         existingRowIndex = i + 1;
         existingReaderName = String(data[i][1] || '').trim();
         existingDeviceLabel = String(data[i][2] || '').trim();
-        existingLocation = String(data[i][3] || '').trim();
-        existingVisits = Number(data[i][13] || 0) || 0;
-        existingFirstSeen = String(data[i][14] || nowIso);
+        existingCity = String(data[i][3] || '').trim();
+        existingRegion = String(data[i][4] || '').trim();
+        existingCountry = String(data[i][5] || '').trim();
+        existingPostal = String(data[i][6] || '').trim();
+        existingVisits = Number(data[i][14] || 0) || 0;
+        existingFirstSeen = String(data[i][15] || nowIso);
         if (!lastOpenedDay) {
-          existingLastDay = Number(data[i][8] || 0) || 0;
+          existingLastDay = Number(data[i][10] || 0) || 0;
         }
         break;
       }
     }
 
     var finalName = (readerName && readerName !== 'Anonymous') ? readerName : (existingReaderName || 'Anonymous');
-    var finalDeviceLabel = deviceLabel || existingDeviceLabel || platform;
-    var finalLocation = location || existingLocation || timezone;
+    var finalDeviceLabel = deviceLabel || existingDeviceLabel || 'Unknown';
+    var finalCity = city || existingCity;
+    var finalRegion = region || existingRegion;
+    var finalCountry = country || existingCountry;
+    var finalPostal = postalCode || existingPostal;
 
     var nextVisits = existingRowIndex > 0
       ? (eventType === 'app_open' ? existingVisits + 1 : Math.max(1, existingVisits))
@@ -972,13 +1076,14 @@ function handleSyncChristmasBeacon_(ss, payload) {
       deviceId,
       finalName,
       finalDeviceLabel,
-      finalLocation,
-      planId,
+      finalCity,
+      finalRegion,
+      finalCountry,
+      finalPostal,
       completedCount,
       percent,
       completedDays,
       lastOpenedDay || existingLastDay,
-      platform,
       installMode,
       langMode,
       timezone,
@@ -996,6 +1101,7 @@ function handleSyncChristmasBeacon_(ss, payload) {
     return {
       ok: true,
       deviceId: deviceId,
+      readerName: finalName,
       completedCount: completedCount,
       visitsCount: nextVisits,
       updatedAt: nowIso
@@ -1007,7 +1113,7 @@ function handleSyncChristmasBeacon_(ss, payload) {
 
 /**
  * 7. CHRISTMAS SPECIAL SUMMARY ANALYTICS (GET ?action=getchristmasstats)
- * Returns aggregate reader counts, active today, per-day completions, and platform breakdown.
+ * Returns aggregate reader counts, active today, per-day completions, and location/device breakdown.
  */
 function handleGetChristmasStats_(ss) {
   var sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
@@ -1018,8 +1124,9 @@ function handleGetChristmasStats_(ss) {
       totalReadingsCompleted: 0,
       finishedAll25Count: 0,
       averageCompletedDays: 0,
-      platformBreakdown: {},
+      deviceBreakdown: {},
       installModeBreakdown: {},
+      locationBreakdown: {},
       perDayCompletions: {}
     };
   }
@@ -1030,7 +1137,7 @@ function handleGetChristmasStats_(ss) {
   var activeToday = 0;
   var totalReadingsCompleted = 0;
   var finishedAll25Count = 0;
-  var platformBreakdown = {};
+  var deviceBreakdown = {};
   var installModeBreakdown = {};
   var locationBreakdown = {};
   var perDayCompletions = {};
@@ -1043,23 +1150,23 @@ function handleGetChristmasStats_(ss) {
     if (!String(row[0] || '').trim()) continue;
     totalReaders++;
 
-    var cCount = Number(row[5] || 0) || 0;
+    var cCount = Number(row[7] || 0) || 0;
     totalReadingsCompleted += cCount;
     if (cCount >= 25) finishedAll25Count++;
 
-    var lastSeen = String(row[15] || '');
+    var lastSeen = String(row[16] || '');
     if (lastSeen.indexOf(todayPrefix) === 0) activeToday++;
 
-    var plat = String(row[9] || 'Unknown');
-    platformBreakdown[plat] = (platformBreakdown[plat] || 0) + 1;
+    var dev = String(row[2] || 'Unknown');
+    deviceBreakdown[dev] = (deviceBreakdown[dev] || 0) + 1;
 
-    var mode = String(row[10] || 'Browser');
+    var mode = String(row[11] || 'Browser');
     installModeBreakdown[mode] = (installModeBreakdown[mode] || 0) + 1;
 
-    var loc = String(row[3] || 'Unknown');
-    locationBreakdown[loc] = (locationBreakdown[loc] || 0) + 1;
+    var locLabel = [row[3], row[4], row[5]].filter(Boolean).join(', ') || String(row[13] || 'Unknown');
+    locationBreakdown[locLabel] = (locationBreakdown[locLabel] || 0) + 1;
 
-    var daysStr = String(row[7] || '');
+    var daysStr = String(row[9] || '');
     if (daysStr) {
       var parts = daysStr.split(',');
       for (var p = 0; p < parts.length; p++) {
@@ -1077,9 +1184,32 @@ function handleGetChristmasStats_(ss) {
     totalReadingsCompleted: totalReadingsCompleted,
     finishedAll25Count: finishedAll25Count,
     averageCompletedDays: totalReaders ? Number((totalReadingsCompleted / totalReaders).toFixed(1)) : 0,
-    platformBreakdown: platformBreakdown,
+    deviceBreakdown: deviceBreakdown,
     installModeBreakdown: installModeBreakdown,
     locationBreakdown: locationBreakdown,
     perDayCompletions: perDayCompletions
   };
+}
+
+/**
+ * 8. ONE-CLICK CLEANUP & HEADER FORMATTER (?action=cleanupchristmasstats or Run in Apps Script)
+ */
+function handleCleanupChristmasStats_(ss) {
+  var sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
+  if (!sheet) {
+    ensureAllSheetsExist_(ss);
+    sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
+  }
+  migrateChristmasStatsSheet_(sheet, SHEET_HEADERS[SHEET_NAMES.CHRISTMAS_STATS]);
+  return {
+    ok: true,
+    sheetName: SHEET_NAMES.CHRISTMAS_STATS,
+    headers: SHEET_HEADERS[SHEET_NAMES.CHRISTMAS_STATS],
+    rowCount: Math.max(0, sheet.getLastRow() - 1)
+  };
+}
+
+function cleanupChristmasStatsSheet() {
+  var ss = getSpreadsheet_();
+  return handleCleanupChristmasStats_(ss);
 }
