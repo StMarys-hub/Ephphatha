@@ -11,7 +11,7 @@
  *  - Never blocks UI: fire-and-forget async POST with `keepalive: true`.
  */
 
-import { getGoogleSheetsSyncUrl } from './googleSheetsAdapter.js?v=3.6.1';
+import { getGoogleSheetsSyncUrl } from './googleSheetsAdapter.js?v=3.7.3';
 import {
   CHRISTMAS_SPECIAL_CONFIG,
   getChristmasStats,
@@ -21,10 +21,14 @@ import {
 const STORAGE_KEY_ANON_ID = 'ephphatha_xmas_anon_device_id';
 const STORAGE_KEY_READER_NAME = 'ephphatha_xmas_reader_name';
 const STORAGE_KEY_LAST_OPEN_PING = 'ephphatha_xmas_last_open_ping_ms';
+const STORAGE_KEY_FELLOWSHIP_GLIMPSE = 'ephphatha_xmas_fellowship_glimpse_v1';
 const DEFAULT_EDGE_PROXY_URL = 'https://ephphatha-edge-proxy.jimmymj.workers.dev';
 const OPEN_PING_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+const GLIMPSE_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes stale-while-revalidate
 
 let debounceTimer = null;
+let inflightGlimpsePromise = null;
+let cachedGlimpseMemory = null;
 
 export function getChristmasReaderName() {
   try {
@@ -239,4 +243,133 @@ export function sendChristmasBeacon({
   debounceTimer = setTimeout(() => {
     postBeaconPayload(payload).catch(() => {});
   }, delayMs);
+}
+
+function toSafeInt(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+}
+
+function sanitizeFellowshipGlimpse(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const totalReaders = toSafeInt(raw.totalReaders);
+  const activeToday = toSafeInt(raw.activeToday);
+  const totalReadingsCompleted = toSafeInt(raw.totalReadingsCompleted);
+  const finishedAll25Count = toSafeInt(raw.finishedAll25Count);
+
+  let communitiesCount = 0;
+  if (typeof raw.communitiesCount === 'number' && Number.isFinite(raw.communitiesCount)) {
+    communitiesCount = toSafeInt(raw.communitiesCount);
+  } else if (raw.locationBreakdown && typeof raw.locationBreakdown === 'object' && !Array.isArray(raw.locationBreakdown)) {
+    communitiesCount = Object.keys(raw.locationBreakdown)
+      .filter((k) => {
+        const clean = String(k || '').trim().toLowerCase();
+        return clean && clean !== 'unknown' && clean !== 'n/a';
+      }).length;
+  }
+
+  const rawFetchedAt = Number(raw.fetchedAt);
+  return {
+    totalReaders,
+    activeToday,
+    totalReadingsCompleted,
+    finishedAll25Count,
+    communitiesCount,
+    fetchedAt: Number.isFinite(rawFetchedAt) && rawFetchedAt > 0 ? rawFetchedAt : Date.now()
+  };
+}
+
+/**
+ * Instant synchronous read of the last cached Bethlehem Fellowship Glimpse (aggregate integers only).
+ */
+export function getCachedChristmasFellowshipGlimpse() {
+  if (cachedGlimpseMemory && cachedGlimpseMemory.totalReaders > 0) {
+    return { ...cachedGlimpseMemory };
+  }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_FELLOWSHIP_GLIMPSE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const clean = sanitizeFellowshipGlimpse(parsed);
+    if (clean && clean.totalReaders > 0) {
+      cachedGlimpseMemory = clean;
+      return { ...clean };
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Optimistically adjusts the cached total readings completed count when the current reader
+ * marks a day done or undone so the parish glimpse feels immediately alive.
+ */
+export function bumpCachedChristmasGlimpseReadingDelta(delta = 0) {
+  const d = Math.trunc(Number(delta));
+  if (!Number.isFinite(d) || d === 0) return;
+  try {
+    const current = getCachedChristmasFellowshipGlimpse();
+    if (!current) return;
+    current.totalReadingsCompleted = Math.max(0, current.totalReadingsCompleted + d);
+    // Refresh TTL briefly so an immediate re-render does not race ahead of the 600ms debounced POST beacon
+    current.fetchedAt = Date.now();
+    cachedGlimpseMemory = current;
+    localStorage.setItem(STORAGE_KEY_FELLOWSHIP_GLIMPSE, JSON.stringify(current));
+  } catch (_) { /* ignore */ }
+}
+
+/**
+ * Fetches aggregate-only Bethlehem fellowship progress (`?action=getchristmasstats`)
+ * with 5-minute TTL caching, in-flight deduplication, and silent offline fallback.
+ * Strictly discards any breakdown strings/PII and stores only aggregate integers.
+ */
+export async function fetchChristmasFellowshipGlimpse({ forceRefresh = false } = {}) {
+  const cached = getCachedChristmasFellowshipGlimpse();
+  if (!forceRefresh && cached && (Date.now() - cached.fetchedAt) < GLIMPSE_CACHE_TTL_MS) {
+    return cached;
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return cached;
+  }
+
+  const sheetsUrl = getGoogleSheetsSyncUrl();
+  if (!sheetsUrl) return cached;
+
+  if (inflightGlimpsePromise) {
+    return inflightGlimpsePromise;
+  }
+
+  inflightGlimpsePromise = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8500);
+    try {
+      const sep = sheetsUrl.includes('?') ? '&' : '?';
+      const resp = await fetch(`${sheetsUrl}${sep}action=getchristmasstats`, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: controller.signal
+      });
+      if (!resp || !resp.ok) return cached;
+      const json = await resp.json();
+      const payload = json && json.data ? json.data : json;
+      const clean = sanitizeFellowshipGlimpse({ ...payload, fetchedAt: Date.now() });
+      if (clean && clean.totalReaders > 0) {
+        cachedGlimpseMemory = clean;
+        try {
+          localStorage.setItem(STORAGE_KEY_FELLOWSHIP_GLIMPSE, JSON.stringify(clean));
+        } catch (_) { /* ignore */ }
+        return { ...clean };
+      }
+      return cached;
+    } catch (_) {
+      return cached;
+    } finally {
+      clearTimeout(timer);
+      inflightGlimpsePromise = null;
+    }
+  })();
+
+  return inflightGlimpsePromise;
 }

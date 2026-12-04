@@ -37,12 +37,15 @@ import {
 import {
   initChristmas5AmReminder,
   openMorningReminderModal
-} from './christmasReminder.js?v=3.6.3';
+} from './christmasReminder.js?v=3.7.4';
 import {
+  bumpCachedChristmasGlimpseReadingDelta,
+  fetchChristmasFellowshipGlimpse,
+  getCachedChristmasFellowshipGlimpse,
   getChristmasReaderName,
   sendChristmasBeacon,
   setChristmasReaderName
-} from '../adapters/christmasBeaconAdapter.js?v=3.6.3';
+} from '../adapters/christmasBeaconAdapter.js?v=3.7.4';
 import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
 
 const VALID_LANG_MODES = ['bilingual', 'en', 'ml'];
@@ -316,6 +319,234 @@ function getMilestoneMessage(completedCount) {
   return null;
 }
 
+let glimpseShowTimer = null;
+let glimpseHideTimer = null;
+let glimpseCleanupTimer = null;
+let glimpseRafId1 = null;
+let glimpseRafId2 = null;
+let glimpseScheduleSeq = 0;
+let glimpseRemainingMs = 0;
+let glimpseTimerStartedAt = 0;
+let lastGlimpseShownAt = 0;
+const GLIMPSE_SHOW_DELAY_MS = 1200;
+const GLIMPSE_VISIBLE_DURATION_MS = 8200;
+const GLIMPSE_REAPPEAR_COOLDOWN_MS = 90 * 1000;
+
+const NATIVITY_STAR_MANGER_SVG = `<svg class="xmas-glimpse-nativity-svg" viewBox="0 0 36 36" width="24" height="24" fill="none" aria-hidden="true">
+  <circle class="nativity-halo" cx="18" cy="9" r="6" fill="rgba(246, 212, 132, 0.16)"/>
+  <path class="nativity-star" d="M18 2.5L19.1 7.4L23.5 9L19.1 10.6L18 16L16.9 10.6L12.5 9L16.9 7.4L18 2.5Z" fill="#F6D484"/>
+  <path class="nativity-beam" d="M18 15.5V22.5" stroke="rgba(246, 212, 132, 0.45)" stroke-width="1" stroke-linecap="round" stroke-dasharray="1.5 2"/>
+  <path class="nativity-manger" d="M6.5 28.5L18 19.5L29.5 28.5" stroke="#F6D484" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+  <path class="nativity-manger" d="M13.5 29.5L15.6 25.2H20.4L22.5 29.5" stroke="#F6D484" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="nativity-base" d="M12.8 29.5H23.2" stroke="rgba(246, 212, 132, 0.65)" stroke-width="1.2" stroke-linecap="round"/>
+  <circle class="nativity-child" cx="18" cy="24.2" r="1.5" fill="#FFF3D1"/>
+</svg>`;
+
+function clearFellowshipGlimpseTimers() {
+  if (glimpseShowTimer) { clearTimeout(glimpseShowTimer); glimpseShowTimer = null; }
+  if (glimpseHideTimer) { clearTimeout(glimpseHideTimer); glimpseHideTimer = null; }
+  if (glimpseCleanupTimer) { clearTimeout(glimpseCleanupTimer); glimpseCleanupTimer = null; }
+  if (glimpseRafId1) { cancelAnimationFrame(glimpseRafId1); glimpseRafId1 = null; }
+  if (glimpseRafId2) { cancelAnimationFrame(glimpseRafId2); glimpseRafId2 = null; }
+}
+
+function dismissFellowshipGlimpse(immediate = false) {
+  glimpseScheduleSeq++;
+  clearFellowshipGlimpseTimers();
+  glimpseRemainingMs = 0;
+  glimpseTimerStartedAt = 0;
+  const el = document.getElementById('xmas-fellowship-glimpse');
+  if (!el) return;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  el.classList.remove('is-visible');
+  el.inert = true;
+  if (immediate || reducedMotion) {
+    el.classList.add('hidden');
+  } else {
+    glimpseCleanupTimer = setTimeout(() => {
+      glimpseCleanupTimer = null;
+      el.classList.add('hidden');
+    }, 1750);
+  }
+}
+
+function renderFellowshipGlimpseInnerHtml(glimpse) {
+  const toSafeCount = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+  };
+  if (!glimpse) return '';
+  const readers = toSafeCount(glimpse.totalReaders);
+  if (readers < 1) return '';
+  const readings = toSafeCount(glimpse.totalReadingsCompleted);
+  const communities = toSafeCount(glimpse.communitiesCount);
+  const finished = toSafeCount(glimpse.finishedAll25Count);
+
+  const statItems = [
+    { value: readers.toLocaleString(), label: readers === 1 ? 'pilgrim' : 'with you' }
+  ];
+  if (readings > 0) {
+    statItems.push({ value: readings.toLocaleString(), label: readings === 1 ? 'reading' : 'readings' });
+  }
+  if (communities > 1) {
+    statItems.push({ value: communities.toLocaleString(), label: 'communities' });
+  }
+  if (finished > 0) {
+    statItems.push({ value: finished.toLocaleString(), label: 'reached Bethlehem' });
+  }
+
+  const statsHtml = statItems.map((s) => `
+    <div class="xmas-glimpse-stat">
+      <strong class="xmas-glimpse-stat-num">${s.value}</strong>
+      <span class="xmas-glimpse-stat-lbl">${s.label}</span>
+    </div>
+  `).join('');
+
+  const mlLine = readers === 1
+    ? 'ബെത്‌ലഹേമിലേക്കുള്ള ഈ പ്രാർത്ഥനായാത്രയിൽ നിങ്ങൾ തനിച്ചല്ല — സഭ മുഴുവൻ നിങ്ങളോടൊപ്പമുണ്ട്.'
+    : `${readers.toLocaleString()} പേർ നിങ്ങളോടൊപ്പം ബെത്‌ലഹേമിലേക്കുള്ള ഈ പ്രാർത്ഥനായാത്രയിലുണ്ട്.`;
+
+  const readerName = getChristmasReaderName();
+  const greetingHtml = readerName
+    ? `<div class="xmas-glimpse-greeting">Peace be with you, <strong>${escapeHtml(readerName)}</strong> — you are not walking alone.</div>`
+    : `<div class="xmas-glimpse-greeting">Peace be with you — <strong>you are not walking alone.</strong></div>`;
+
+  return `
+    <div class="xmas-glimpse-emblem" aria-hidden="true">${NATIVITY_STAR_MANGER_SVG}</div>
+    <div class="xmas-glimpse-text">
+      ${greetingHtml}
+      <div class="xmas-glimpse-stats-row">${statsHtml}</div>
+      <div class="xmas-glimpse-ml lang-ml" lang="ml">${mlLine}</div>
+    </div>
+    <button type="button" class="xmas-glimpse-close" aria-label="Dismiss fellowship glimpse" title="Dismiss"><span aria-hidden="true">✕</span></button>
+  `;
+}
+
+function ensureFloatingFellowshipGlimpseEl() {
+  let el = document.getElementById('xmas-fellowship-glimpse');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'xmas-fellowship-glimpse';
+    el.className = 'xmas-fellowship-glimpse hidden';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.setAttribute('aria-atomic', 'true');
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.xmas-glimpse-close') || e.target.closest('#xmas-fellowship-glimpse')) {
+        dismissFellowshipGlimpse(false);
+      }
+    });
+    const pauseDismiss = () => {
+      if (glimpseHideTimer) {
+        clearTimeout(glimpseHideTimer);
+        glimpseHideTimer = null;
+        if (glimpseTimerStartedAt > 0) {
+          glimpseRemainingMs = Math.max(0, glimpseRemainingMs - (Date.now() - glimpseTimerStartedAt));
+          glimpseTimerStartedAt = 0;
+        }
+      }
+    };
+    const resumeDismiss = () => {
+      if (el.classList.contains('is-visible') && !el.matches(':hover') && !el.contains(document.activeElement)) {
+        if (glimpseHideTimer) clearTimeout(glimpseHideTimer);
+        const delay = Math.max(400, glimpseRemainingMs || 0);
+        glimpseTimerStartedAt = Date.now();
+        glimpseHideTimer = setTimeout(() => {
+          glimpseHideTimer = null;
+          dismissFellowshipGlimpse(false);
+        }, delay);
+      }
+    };
+    el.addEventListener('mouseenter', pauseDismiss);
+    el.addEventListener('mouseleave', resumeDismiss);
+    el.addEventListener('focusin', pauseDismiss);
+    el.addEventListener('focusout', resumeDismiss);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') dismissFellowshipGlimpse(false);
+    });
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+function showFloatingFellowshipGlimpse(glimpse) {
+  if (!glimpse || glimpse.totalReaders < 1) return;
+  if (christmasState.screen !== 'overview') return;
+  const html = renderFellowshipGlimpseInnerHtml(glimpse);
+  if (!html) return;
+
+  const el = ensureFloatingFellowshipGlimpseEl();
+  clearFellowshipGlimpseTimers();
+  el.innerHTML = '';
+  el.inert = false;
+  el.classList.remove('hidden');
+  lastGlimpseShownAt = Date.now();
+  glimpseRemainingMs = GLIMPSE_VISIBLE_DURATION_MS;
+  glimpseTimerStartedAt = 0;
+
+  glimpseRafId1 = requestAnimationFrame(() => {
+    glimpseRafId1 = null;
+    if (christmasState.screen !== 'overview') {
+      dismissFellowshipGlimpse(true);
+      return;
+    }
+    el.innerHTML = html;
+    glimpseRafId2 = requestAnimationFrame(() => {
+      glimpseRafId2 = null;
+      if (christmasState.screen !== 'overview') {
+        dismissFellowshipGlimpse(true);
+        return;
+      }
+      el.classList.add('is-visible');
+      glimpseTimerStartedAt = Date.now();
+      glimpseHideTimer = setTimeout(() => {
+        glimpseHideTimer = null;
+        dismissFellowshipGlimpse(false);
+      }, glimpseRemainingMs);
+    });
+  });
+}
+
+function scheduleChristmasFellowshipGlimpse() {
+  if (christmasState.screen !== 'overview') {
+    dismissFellowshipGlimpse(true);
+    return;
+  }
+
+  // Respect calm cooldown without cancelling an active visible/fading glimpse's timers
+  const recentlyShown = lastGlimpseShownAt > 0 && (Date.now() - lastGlimpseShownAt) < GLIMPSE_REAPPEAR_COOLDOWN_MS;
+  const cached = getCachedChristmasFellowshipGlimpse();
+
+  // Always refresh silently in background if TTL expired, without forcing a popup during cooldown
+  const livePromise = fetchChristmasFellowshipGlimpse().catch(() => cached);
+  if (recentlyShown) return;
+
+  const seq = ++glimpseScheduleSeq;
+  if (glimpseShowTimer) { clearTimeout(glimpseShowTimer); glimpseShowTimer = null; }
+
+  if (cached && cached.totalReaders >= 1) {
+    glimpseShowTimer = setTimeout(() => {
+      glimpseShowTimer = null;
+      if (seq !== glimpseScheduleSeq) return;
+      showFloatingFellowshipGlimpse(cached);
+    }, GLIMPSE_SHOW_DELAY_MS);
+    return;
+  }
+
+  livePromise.then((fresh) => {
+    if (seq !== glimpseScheduleSeq) return;
+    if (!fresh || fresh.totalReaders < 1) return;
+    if (christmasState.screen !== 'overview') return;
+    if (lastGlimpseShownAt > 0 && (Date.now() - lastGlimpseShownAt) < GLIMPSE_REAPPEAR_COOLDOWN_MS) return;
+    if (glimpseShowTimer) { clearTimeout(glimpseShowTimer); glimpseShowTimer = null; }
+    glimpseShowTimer = setTimeout(() => {
+      glimpseShowTimer = null;
+      if (seq !== glimpseScheduleSeq) return;
+      showFloatingFellowshipGlimpse(fresh);
+    }, 400);
+  });
+}
+
 function renderOverviewScreen({ focusSelector = null } = {}) {
   const container = document.getElementById('view-christmas');
   if (!container) return;
@@ -561,6 +792,7 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
 
   bindOverviewEvents(container);
   bindChristmasInstallBannerEvents(container, { showToast: showChristmasToast });
+  scheduleChristmasFellowshipGlimpse();
 
   if (focusSelector) {
     const focusEl = container.querySelector(focusSelector);
@@ -578,6 +810,9 @@ function bindOverviewEvents(container) {
       const isSpotlight = btn.id === 'btn-xmas-spotlight-toggle';
       const result = toggleChristmasDayComplete(dayNum);
       christmasState.progressMap = result.progressMap;
+      if (result.saved) {
+        bumpCachedChristmasGlimpseReadingDelta(result.completed ? 1 : -1);
+      }
       const dayObj = getChristmasDayByNumber(dayNum);
       const stats = getChristmasStats(result.progressMap);
       if (!result.saved) {
@@ -663,6 +898,7 @@ async function openChristmasDayReader(dayNum, { pushHash = true, preserveScroll 
   const day = getChristmasDayByNumber(dayNum);
   const section = getChristmasSectionById(day.sectionId);
   christmasState.screen = 'reader';
+  dismissFellowshipGlimpse(true);
   christmasState.selectedDay = day.day;
   christmasState.progressMap = loadChristmasProgress();
 
@@ -907,6 +1143,9 @@ function bindReaderEvents(container, day) {
   const handleToggle = () => {
     const res = toggleChristmasDayComplete(day.day);
     christmasState.progressMap = res.progressMap;
+    if (res.saved) {
+      bumpCachedChristmasGlimpseReadingDelta(res.completed ? 1 : -1);
+    }
     const stats = getChristmasStats(res.progressMap);
     if (!res.saved) {
       showChristmasToast('⚠️ Could not save locally — browser storage may be restricted.');

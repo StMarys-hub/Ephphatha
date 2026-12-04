@@ -270,6 +270,338 @@ html[data-mode="christmas-special"][data-theme="light"] .xmas-candle-dot.lit {
   color: #82540D;
 }
 
+/* ============================================================================
+   BETHLEHEM FELLOWSHIP GLIMPSE (Slow Translucent Nativity Stats Whisper)
+   Rises slowly from bottom with airy frosted glass, Star & Manger emblem,
+   encouraging fellowship greeting & stats, and gentle dissolve exit.
+   ============================================================================ */
+.xmas-fellowship-glimpse {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 42;
+  width: min(92vw, 408px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  border-radius: 15px;
+  overflow: hidden;
+  contain: layout style;
+  background:
+    radial-gradient(circle at 26px 22px, rgba(246, 212, 132, 0.16) 0%, transparent 56%),
+    linear-gradient(135deg, rgba(10, 18, 34, 0.54) 0%, rgba(18, 30, 52, 0.44) 100%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  backdrop-filter: blur(16px) saturate(130%);
+  border: 1px solid rgba(246, 212, 132, 0.30);
+  box-shadow:
+    0 12px 32px rgba(4, 9, 20, 0.26),
+    0 1px 0 rgba(255, 244, 214, 0.16) inset;
+  color: #FAF3E3;
+  cursor: pointer;
+  opacity: 0;
+  transform: translate(-50%, 84px);
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition:
+    opacity 1.65s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 1.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.xmas-fellowship-glimpse.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+  transition:
+    opacity 2.15s cubic-bezier(0.22, 0.85, 0.3, 1),
+    transform 2.4s cubic-bezier(0.22, 0.85, 0.3, 1);
+}
+
+/* Single gentle starlight sheen across the card upon entrance */
+.xmas-fellowship-glimpse::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 20%,
+    rgba(246, 212, 132, 0.12) 48%,
+    rgba(255, 244, 214, 0.18) 52%,
+    transparent 78%
+  );
+  transform: translateX(-125%);
+  pointer-events: none;
+}
+
+.xmas-fellowship-glimpse.is-visible::before {
+  animation: xmasGlimpseSheen 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.55s 1 forwards;
+}
+
+.xmas-fellowship-glimpse.hidden {
+  display: none;
+}
+
+.xmas-glimpse-emblem {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(246, 212, 132, 0.1);
+  border: 1px solid rgba(246, 212, 132, 0.24);
+}
+
+.xmas-glimpse-nativity-svg {
+  display: block;
+  filter: drop-shadow(0 0 6px rgba(246, 212, 132, 0.45));
+  animation: xmasNativityGlow 3.8s ease-in-out infinite;
+}
+
+@keyframes xmasGlimpseSheen {
+  0% {
+    transform: translateX(-125%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+@keyframes xmasNativityGlow {
+  0%, 100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-fellowship-glimpse,
+  .xmas-fellowship-glimpse.is-visible {
+    transition: none;
+    transform: translate(-50%, 0);
+  }
+  .xmas-fellowship-glimpse::before,
+  .xmas-glimpse-nativity-svg {
+    animation: none !important;
+  }
+}
+
+.xmas-glimpse-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.xmas-glimpse-greeting {
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.28;
+  overflow-wrap: break-word;
+  color: rgba(250, 243, 227, 0.96);
+  text-shadow: 0 1px 5px rgba(4, 9, 20, 0.78);
+}
+
+.xmas-glimpse-greeting strong {
+  color: #F8DC96;
+  font-weight: 700;
+}
+
+.xmas-glimpse-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.xmas-glimpse-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.xmas-glimpse-stat-num {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #F8DC96;
+  line-height: 1.1;
+  text-shadow: 0 1px 6px rgba(4, 9, 20, 0.78);
+}
+
+.xmas-glimpse-stat-lbl {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: rgba(250, 243, 227, 0.92);
+  text-shadow: 0 1px 5px rgba(4, 9, 20, 0.72);
+}
+
+.xmas-glimpse-ml {
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: rgba(250, 243, 227, 0.9);
+  text-shadow: 0 1px 5px rgba(4, 9, 20, 0.75);
+}
+
+.xmas-glimpse-close {
+  flex-shrink: 0;
+  align-self: flex-start;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(250, 243, 227, 0.9);
+  font-size: 0.72rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.xmas-glimpse-close:hover {
+  background: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
+.xmas-glimpse-close:focus-visible {
+  outline: 2px solid #F6D484;
+  outline-offset: 2px;
+  background: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-fellowship-glimpse {
+  background:
+    radial-gradient(circle at 26px 22px, rgba(184, 134, 42, 0.14) 0%, transparent 56%),
+    linear-gradient(135deg, rgba(253, 249, 240, 0.68) 0%, rgba(247, 238, 220, 0.60) 100%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  backdrop-filter: blur(16px) saturate(130%);
+  border-color: rgba(154, 107, 22, 0.34);
+  box-shadow:
+    0 10px 26px rgba(24, 38, 62, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.65) inset;
+  color: #16263E;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-emblem {
+  background: rgba(184, 134, 42, 0.12);
+  border-color: rgba(154, 107, 22, 0.26);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-nativity-svg {
+  filter: drop-shadow(0 1px 2px rgba(130, 84, 13, 0.22));
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-nativity-svg .nativity-halo {
+  fill: rgba(184, 134, 42, 0.20);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-nativity-svg .nativity-star {
+  fill: #9A6412;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-nativity-svg .nativity-beam {
+  stroke: rgba(138, 90, 16, 0.48);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-nativity-svg .nativity-manger {
+  stroke: #8A5A10;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-nativity-svg .nativity-base {
+  stroke: rgba(138, 90, 16, 0.68);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-nativity-svg .nativity-child {
+  fill: #C2821B;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-greeting {
+  color: #16263E;
+  text-shadow: 0 1px 3px rgba(255, 252, 245, 0.85);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-greeting strong {
+  color: #7A4E0B;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-stat-num {
+  color: #7A4E0B;
+  text-shadow: 0 1px 3px rgba(255, 252, 245, 0.85);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-stat-lbl {
+  color: #16263E;
+  text-shadow: 0 1px 3px rgba(255, 252, 245, 0.85);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-ml {
+  color: #243754;
+  text-shadow: 0 1px 3px rgba(255, 252, 245, 0.85);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-close {
+  background: rgba(22, 38, 62, 0.08);
+  border-color: rgba(22, 38, 62, 0.14);
+  color: #243754;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-close:hover {
+  background: rgba(22, 38, 62, 0.16);
+  color: #13233C;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-glimpse-close:focus-visible {
+  outline: 2px solid #7A4E0B;
+  outline-offset: 2px;
+  background: rgba(22, 38, 62, 0.16);
+  color: #13233C;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .xmas-fellowship-glimpse {
+    background: linear-gradient(135deg, rgba(10, 18, 34, 0.92) 0%, rgba(18, 30, 52, 0.88) 100%);
+  }
+  html[data-mode="christmas-special"][data-theme="light"] .xmas-fellowship-glimpse {
+    background: linear-gradient(135deg, rgba(253, 249, 240, 0.95) 0%, rgba(247, 238, 220, 0.93) 100%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .xmas-fellowship-glimpse {
+    background: #101C32;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-mode="christmas-special"][data-theme="light"] .xmas-fellowship-glimpse {
+    background: #FAF3E5;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .xmas-fellowship-glimpse {
+    gap: 8px;
+    padding: 7px 10px;
+  }
+  .xmas-glimpse-emblem {
+    width: 28px;
+    height: 28px;
+  }
+  .xmas-glimpse-stats-row {
+    gap: 2px 9px;
+  }
+}
+
 html[data-mode="christmas-special"][data-theme="light"] .xmas-today-spotlight {
   background: linear-gradient(135deg, #FBF3E2 0%, #F3E6CE 100%);
   border-color: var(--xmas-border-strong);

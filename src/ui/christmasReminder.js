@@ -14,7 +14,7 @@ import {
   getChristmasTodayInfo,
   isChristmasDayComplete
 } from '../domain/christmasSpecial.js?v=3.6.5';
-import { getChristmasReaderName } from '../adapters/christmasBeaconAdapter.js?v=3.6.3';
+import { getChristmasReaderName } from '../adapters/christmasBeaconAdapter.js?v=3.7.4';
 
 const KEY_REMINDER_ENABLED = 'ephphatha_xmas_5am_enabled';
 const KEY_REMINDER_DISMISSED_DATE = 'ephphatha_xmas_5am_dismissed_date';
