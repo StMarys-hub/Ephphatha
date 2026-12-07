@@ -54,7 +54,7 @@ export function renderDailyFocusCardHtml(day, langMode = 'bilingual', now = new 
 
   const kickerLabel = isDay25
     ? (isMlOnly ? '✝️ തിരുപ്പിറവി തിരുനാൾ • വായനാപരിശോധന' : '✝️ FEAST OF THE NATIVITY • READING FOCUS CHECK')
-    : (isMlOnly ? '✝️ മംഗളവാർത്താക്കാലം (സുവാറാ) • വായനാപരിശോധന' : '✝️ SEASON OF SUVARA • READING FOCUS CHECK');
+    : (isMlOnly ? '✝️ മംഗളവാർത്താക്കാലം • വായനാപരിശോധന' : '✝️ SEASON OF SUBARA • READING FOCUS CHECK');
 
   if (!unlockInfo.unlocked) {
     return `
@@ -295,7 +295,7 @@ export function renderOverviewYaldaCardHtml(stats, langMode = 'bilingual', now =
           ${showEn && showMl ? `<p class="xmas-yalda-card-ml lang-ml" lang="ml">ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര — തിരുപ്പിറവി ക്രിസ്മസ് ക്വിസ് (10 ചോദ്യങ്ങൾ)</p>` : ''}
           ${showEn ? `
             <p class="xmas-yalda-card-desc">
-              Celebrate Christmas Day (the Feast of the Nativity) with 10 thoughtful questions — one at a time — across our 25-day Season of <em>Suvara</em> readings, concluding with a traditional Syro-Malabar Christmas blessing.
+              Celebrate Christmas Day (the Feast of the Nativity) with 10 thoughtful questions — one at a time — across our 25-day Season of <em>Subara</em> (Annunciation) readings, concluding with a traditional Syro-Malabar Christmas blessing.
             </p>
           ` : `
             <p class="xmas-yalda-card-desc lang-ml" lang="ml">

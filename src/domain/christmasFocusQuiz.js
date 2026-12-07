@@ -78,8 +78,8 @@ export const DAILY_FOCUS_QUESTIONS = Object.freeze([
   {
     day: 1,
     verseClue: 'Isaiah 7:12-13',
-    pastoralGreetingEn: 'Slama (Peace) to you, dear friend, as we begin our Season of Suvara! Let us check how closely your heart followed Isaiah’s exchange with King Ahaz today.',
-    pastoralGreetingMl: 'ഈശോമിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ! മംഗളവാർത്താക്കാലത്തെ (സുവാറാ) നമ്മുടെ ഈ യാത്ര തുടങ്ങുമ്പോൾ, ആഹാസ് രാജാവും ഏശയ്യാ പ്രവാചകനും തമ്മിൽ നടന്ന സംഭാഷണം എത്ര ശ്രദ്ധയോടെ വായിച്ചുവെന്ന് നോക്കാം.',
+    pastoralGreetingEn: 'Shlama (Peace) to you, dear friend, as we begin our Season of Subara (Annunciation)! Let us check how closely your heart followed Isaiah’s exchange with King Ahaz today.',
+    pastoralGreetingMl: 'ഈശോമിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ! മംഗളവാർത്താക്കാലത്തെ നമ്മുടെ ഈ യാത്ര തുടങ്ങുമ്പോൾ, ആഹാസ് രാജാവും ഏശയ്യാ പ്രവാചകനും തമ്മിൽ നടന്ന സംഭാഷണം എത്ര ശ്രദ്ധയോടെ വായിച്ചുവെന്ന് നോക്കാം.',
     questionEn: 'In Isaiah 7:10-14, before the sign of Emmanuel is announced, why did King Ahaz refuse to ask the Lord for a sign — and how did Isaiah answer the house of David?',
     questionMl: 'ഏശയ്യാ 7:10-14-ൽ, ഇമ്മാനുവേലിന്റെ അടയാളം പറയുന്നതിനു മുൻപ് ആഹാസ് രാജാവ് അടയാളം ചോദിക്കാൻ കൂട്ടാക്കാതിരുന്നത് എന്തുകൊണ്ടാണ്? അപ്പോൾ ഏശയ്യാ ദാവീദിന്റെ ഭവനത്തോട് എന്തു പറഞ്ഞു?',
     options: [
@@ -97,8 +97,8 @@ export const DAILY_FOCUS_QUESTIONS = Object.freeze([
   {
     day: 2,
     verseClue: 'Isaiah 9:4 (NABRE 9:3)',
-    pastoralGreetingEn: 'Peace be with you on Day 2 of Suvara! Beyond the famous titles of the newborn Child, Isaiah recalls a vivid Old Testament deliverance.',
-    pastoralGreetingMl: 'സുവാറാ യാത്രയുടെ രണ്ടാം ദിനത്തിൽ സമാധാനം ആശംസിക്കുന്നു! പിറക്കാനിരിക്കുന്ന ശിശുവിന്റെ പേരുകൾ എല്ലാവർക്കുമറിയാം — എന്നാൽ അതിനു തൊട്ടുമുൻപ് ഏശയ്യാ ഓർമ്മിപ്പിക്കുന്ന ആ പഴയനിയമ ദിനം ശ്രദ്ധിച്ചോ?',
+    pastoralGreetingEn: 'Peace be with you on Day 2 of Subara! Beyond the famous titles of the newborn Child, Isaiah recalls a vivid Old Testament deliverance.',
+    pastoralGreetingMl: 'മംഗളവാർത്താക്കാല യാത്രയുടെ രണ്ടാം ദിനത്തിൽ സമാധാനം ആശംസിക്കുന്നു! പിറക്കാനിരിക്കുന്ന ശിശുവിന്റെ പേരുകൾ എല്ലാവർക്കുമറിയാം — എന്നാൽ അതിനു തൊട്ടുമുൻപ് ഏശയ്യാ ഓർമ്മിപ്പിക്കുന്ന ആ പഴയനിയമ ദിനം ശ്രദ്ധിച്ചോ?',
     questionEn: 'In Isaiah 9:2-7, to which historical day of deliverance does the prophet compare God shattering the yoke and rod of the oppressor?',
     questionMl: 'ഏശയ്യാ 9:2-7-ൽ, മർദ്ദകന്റെ നുകവും ദണ്ഡും തകർത്തുകളയുന്നതിനെ ഏതു പഴയനിയമ വിജയദിനത്തോടാണ് പ്രവാചകൻ ഉപമിക്കുന്നത്?',
     options: [
@@ -192,8 +192,8 @@ export const DAILY_FOCUS_QUESTIONS = Object.freeze([
   {
     day: 7,
     verseClue: 'Luke 1:26, 29',
-    pastoralGreetingEn: 'A blessed Suvara day to you! Every Syro-Malabar Catholic knows Mother Mary’s Fiat — let us check two subtle details at the opening of Gabriel’s visit.',
-    pastoralGreetingMl: 'അനുഗ്രഹീതമായ സുവാറാ ദിനം! പരിശുദ്ധ അമ്മയുടെ "ഇതാ കർത്താവിന്റെ ദാസി" നമുക്കെല്ലാവർക്കും കാണാപ്പാഠമാണ് — എന്നാൽ ഗബ്രിയേൽ ദൂതൻ എത്തിയ തുടക്കത്തിലെ രണ്ടു ചെറിയ കാര്യങ്ങൾ ശ്രദ്ധിച്ചോ?',
+    pastoralGreetingEn: 'A blessed Subara (Annunciation) day to you! Every Syro-Malabar Catholic knows Mother Mary’s Fiat — let us check two subtle details at the opening of Gabriel’s visit.',
+    pastoralGreetingMl: 'അനുഗ്രഹീതമായ മംഗളവാർത്താ ദിനം! പരിശുദ്ധ അമ്മയുടെ "ഇതാ കർത്താവിന്റെ ദാസി" നമുക്കെല്ലാവർക്കും കാണാപ്പാഠമാണ് — എന്നാൽ ഗബ്രിയേൽ ദൂതൻ എത്തിയ തുടക്കത്തിലെ രണ്ടു ചെറിയ കാര്യങ്ങൾ ശ്രദ്ധിച്ചോ?',
     questionEn: 'In Luke 1:26-38, in which month of Elizabeth’s pregnancy was Gabriel sent to Nazareth, and what was Mary’s immediate inner reaction to his first greeting?',
     questionMl: 'ലൂക്കാ 1:26-38-ൽ, എലിസബത്ത് ഗർഭിണിയായതിന്റെ എത്രാം മാസത്തിലാണ് ഗബ്രിയേൽ ദൂതൻ നസറത്തിലേക്കു വന്നത്? ദൂതന്റെ ആദ്യ അഭിവാദനം കേട്ടപ്പോൾ മറിയത്തിന് ആദ്യം എന്തു തോന്നി?',
     options: [
@@ -382,7 +382,7 @@ export const DAILY_FOCUS_QUESTIONS = Object.freeze([
   {
     day: 17,
     verseClue: 'Genesis 12:1',
-    pastoralGreetingEn: 'Blessings as we complete Section 3! Today we paired the Protoevangelium of Eden (Genesis 3:15) with God’s call to Abram.',
+    pastoralGreetingEn: 'Blessings as we complete Section 3! Today we paired the first Good News promised in Eden (Genesis 3:15) with God’s call to Abram.',
     pastoralGreetingMl: 'മൂന്നാം ഭാഗം പൂർത്തിയാക്കുമ്പോൾ അനുഗ്രഹങ്ങൾ! ഏദനിലെ ആദ്യ വാഗ്ദാനവും അബ്രാമിനോടുള്ള ദൈവവിളിയും ഇന്ന് നാം ഒരുമിച്ചു വായിച്ചു.',
     questionEn: 'In Genesis 12:1, what exact three things did the Lord command Abram to leave behind before going to the land God would show him?',
     questionMl: 'ഉൽപത്തി 12:1-ൽ, ദൈവം കാണിച്ചുതരുന്ന നാട്ടിലേക്കു പുറപ്പെടുന്നതിനു മുൻപ് ഏതു മൂന്നു കാര്യങ്ങൾ വിട്ടുപോരാനാണ് കർത്താവ് അബ്രാമിനോടു പറഞ്ഞത്?',
@@ -670,7 +670,7 @@ export const YALDA_FINALE_QUIZ = Object.freeze({
   titleEn: 'Christmas Day Finale: Journey to Bethlehem Quiz',
   titleMl: 'തിരുപ്പിറവി ക്രിസ്മസ് ക്വിസ്: ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര',
   blessingGreetingEn:
-    'Praise be to Jesus Christ! A joyful and blessed Feast of the Nativity (Christmas) to you and your loved ones! Glory to God in the highest, and on earth peace and good hope to all! You have walked faithfully through the Season of Suvara toward Bethlehem. Let us celebrate together with 10 thoughtful questions — one at a time — drawn from across our entire 25-day Journey to Bethlehem.',
+    'Praise be to Jesus Christ! A joyful and blessed Feast of the Nativity (Christmas) to you and your loved ones! Glory to God in the highest, and on earth peace and good hope to all! You have walked faithfully through the Season of Subara (Annunciation) toward Bethlehem. Let us celebrate together with 10 thoughtful questions — one at a time — drawn from across our entire 25-day Journey to Bethlehem.',
   blessingGreetingMl:
     'ഈശോമിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ! നിങ്ങൾക്കും കുടുംബത്തിനും അനുഗ്രഹീതമായ തിരുപ്പിറവി (ക്രിസ്മസ്) ആശംസകൾ! അത്യുന്നതങ്ങളിൽ ദൈവത്തിന് സ്തുതി, ഭൂമിയിൽ മനുഷ്യർക്ക് സമാധാനവും പ്രത്യാശയും! മംഗളവാർത്താക്കാലത്തിലൂടെ ബേത്‌ലെഹെമിലേക്കു നടന്ന ഈ 25 ദിവസത്തെ യാത്രയെ 10 നല്ല ചോദ്യങ്ങളിലൂടെ നമുക്കൊരുമിച്ച് ആഘോഷിക്കാം.',
   questions: Object.freeze([
@@ -883,7 +883,7 @@ export function getYaldaFinaleOutcome(score, total = YALDA_FINALE_QUIZ.questions
   let tierBadgeEn = '🕯️ Faithful Seeker of Bethlehem';
   let tierBadgeMl = '🕯️ ബേത്‌ലെഹെമിലെ വിശ്വസ്ത യാത്രികൻ';
   let messageEn =
-    'Thank you for walking with such love and openness toward the manger! Every verse you pondered this Suvara season is a living seed of grace in your heart. Revisit your favorite passages whenever you wish — Infant Jesus delights in your company!';
+    'Thank you for walking with such love and openness toward the manger! Every verse you pondered this Season of Subara (Annunciation) is a living seed of grace in your heart. Revisit your favorite passages whenever you wish — Infant Jesus delights in your company!';
   let messageMl =
     'ഇത്രയും സ്നേഹത്തോടെ പുൽത്തൊട്ടിയിലേക്കു നടന്നതിന് ഹൃദയം നിറഞ്ഞ നന്ദി! ഈ മംഗളവാർത്താക്കാലത്ത് നിങ്ങൾ ധ്യാനിച്ച ഓരോ വചനവും ഹൃദയത്തിലെ കൃപയുടെ വിത്താണ്. ഇഷ്ടപ്പെട്ട വചനങ്ങൾ എപ്പോൾ വേണമെങ്കിലും വീണ്ടും വായിക്കൂ — ഉണ്ണിയേശു എന്നും നിങ്ങളോടൊപ്പമുണ്ടാകട്ടെ!';
 
@@ -912,7 +912,7 @@ export function getYaldaFinaleOutcome(score, total = YALDA_FINALE_QUIZ.questions
     messageEn,
     messageMl,
     blessingEn:
-      '“Glory to God in the highest, and on earth peace and good hope to humankind!” May the Newborn Christ Child — Emmanuel, God with us — bless you, your family, and your home with His abiding Slama (peace), joy, and grace, in the name of the Father, and of the Son, and of the Holy Spirit. Amen.',
+      '“Glory to God in the highest, and on earth peace and good hope to humankind!” May the Newborn Christ Child — Emmanuel, God with us — bless you, your family, and your home with His abiding Shlama (peace), joy, and grace, in the name of the Father, and of the Son, and of the Holy Spirit. Amen.',
     blessingMl:
       '“അത്യുന്നതങ്ങളിൽ ദൈവത്തിന് സ്തുതി, ഭൂമിയിൽ മനുഷ്യർക്ക് സമാധാനവും പ്രത്യാശയും!” ബേത്‌ലെഹെമിൽ പിറന്ന ഇമ്മാനുവേലായ ഉണ്ണിയേശു നിങ്ങളെയും കുടുംബത്തെയും ഭവനത്തെയും തന്റെ സമാധാനത്താലും സന്തോഷത്താലും കൃപയാലും അനുഗ്രഹിക്കട്ടെ — പിതാവിന്റെയും പുത്രന്റെയും പരിശുദ്ധാത്മാവിന്റെയും നാമത്തിൽ. ആമേൻ.'
   };
