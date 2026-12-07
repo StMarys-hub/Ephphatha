@@ -5,7 +5,7 @@
  * and removes duplicate Manjari download since Manjari-*.woff2 is preloaded locally).
  */
 
-const APP_VERSION = '3.7.5';
+const APP_VERSION = '3.7.6';
 const RECOVER_KEY = `ephphatha_sw_recover_${APP_VERSION}`;
 
 // 1. Capture native PWA install prompt synchronously

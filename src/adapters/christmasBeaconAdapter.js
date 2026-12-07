@@ -17,6 +17,10 @@ import {
   getChristmasStats,
   loadChristmasProgress
 } from '../domain/christmasSpecial.js?v=3.6.5';
+import {
+  getDailyFocusStats,
+  loadYaldaQuizRecord
+} from '../domain/christmasFocusQuiz.js?v=3.7.6';
 
 const STORAGE_KEY_ANON_ID = 'ephphatha_xmas_anon_device_id';
 const STORAGE_KEY_READER_NAME = 'ephphatha_xmas_reader_name';
@@ -198,8 +202,8 @@ async function postBeaconPayload(payload) {
 }
 
 /**
- * Queues a silent progress beacon to Google Sheets (via Cloudflare Edge geo enrichment).
- * @param {{ eventType?: 'app_open'|'open_day'|'toggle_day'|'set_name', lastOpenedDay?: number, langMode?: string, progressMap?: object }} opts
+ * Queues a silent progress & quiz-attendance beacon to Google Sheets (via Cloudflare Edge geo enrichment).
+ * @param {{ eventType?: 'app_open'|'open_day'|'toggle_day'|'set_name'|'focus_check'|'yalda_quiz', lastOpenedDay?: number, langMode?: string, progressMap?: object }} opts
  */
 export function sendChristmasBeacon({
   eventType = 'app_open',
@@ -219,6 +223,17 @@ export function sendChristmasBeacon({
 
   const map = progressMap || loadChristmasProgress();
   const stats = getChristmasStats(map);
+  const focusStats = getDailyFocusStats();
+  const yaldaRecord = loadYaldaQuizRecord();
+  const quizAttended = Boolean(
+    eventType === 'focus_check' ||
+    eventType === 'yalda_quiz' ||
+    focusStats.answeredCount > 0 ||
+    yaldaRecord !== null
+  );
+  const yaldaQuizScore = yaldaRecord
+    ? `${yaldaRecord.bestScore}/${yaldaRecord.totalQuestions}`
+    : '';
 
   const payload = {
     deviceId: generateAnonymousDeviceId(),
@@ -233,6 +248,9 @@ export function sendChristmasBeacon({
     installMode: detectInstallMode(),
     langMode: String(langMode || 'bilingual'),
     timezone: detectTimezone(),
+    focusChecksCount: focusStats.answeredCount,
+    quizAttended,
+    yaldaQuizScore,
     eventType
   };
 

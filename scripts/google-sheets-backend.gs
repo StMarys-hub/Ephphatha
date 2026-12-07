@@ -113,7 +113,10 @@ const SHEET_HEADERS = {
     'Timezone',
     'Visits',
     'First Visit',
-    'Last Active'
+    'Last Active',
+    'Focus Checks',
+    'Quiz Attended',
+    'Yalda Quiz Score'
   ]
 };
 
@@ -391,7 +394,10 @@ function migrateChristmasStatsSheet_(sheet, canonicalHeaders) {
       tz,
       Math.max(1, Number(pick(row, ['visits', 'visitscount'], 1)) || 1),
       String(pick(row, ['firstvisit', 'firstseenat'], new Date().toISOString())),
-      String(pick(row, ['lastactive', 'lastseenat'], new Date().toISOString()))
+      String(pick(row, ['lastactive', 'lastseenat'], new Date().toISOString())),
+      Math.max(0, Math.min(25, Number(pick(row, ['focuschecks', 'focuscheckscount'], 0)) || 0)),
+      String(pick(row, ['quizattended'], 'No')).trim() || 'No',
+      String(pick(row, ['yaldaquizscore', 'quizscore'], '')).trim()
     ]);
   }
 
@@ -1008,6 +1014,8 @@ function handleSyncChristmasBeacon_(ss, payload) {
     if (!sheet) {
       ensureAllSheetsExist_(ss);
       sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
+    } else if (sheet.getLastColumn() !== SHEET_HEADERS[SHEET_NAMES.CHRISTMAS_STATS].length) {
+      migrateChristmasStatsSheet_(sheet, SHEET_HEADERS[SHEET_NAMES.CHRISTMAS_STATS]);
     }
 
     var deviceId = String(payload.deviceId || payload.device_id || '').trim().slice(0, 64);
@@ -1028,7 +1036,17 @@ function handleSyncChristmasBeacon_(ss, payload) {
     var installMode = String(payload.installMode || 'Browser').trim().slice(0, 32);
     var langMode = String(payload.langMode || 'bilingual').trim().slice(0, 32);
     var timezone = String(payload.timezone || 'Unknown').trim().slice(0, 64);
+    var focusChecksCount = Math.max(0, Math.min(25, Number(payload.focusChecksCount || payload.focus_checks_count || 0) || 0));
+    var yaldaQuizScore = String(payload.yaldaQuizScore || payload.yalda_quiz_score || '').replace(/[^0-9/]/g, '').slice(0, 12);
     var eventType = String(payload.eventType || 'app_open').trim().toLowerCase();
+    var incomingQuizAttended = Boolean(
+      payload.quizAttended === true ||
+      String(payload.quizAttended || '').toLowerCase() === 'yes' ||
+      eventType === 'focus_check' ||
+      eventType === 'yalda_quiz' ||
+      focusChecksCount > 0 ||
+      Boolean(yaldaQuizScore)
+    );
     var nowIso = new Date().toISOString();
 
     var data = sheet.getDataRange().getValues();
@@ -1042,6 +1060,9 @@ function handleSyncChristmasBeacon_(ss, payload) {
     var existingRegion = '';
     var existingCountry = '';
     var existingPostal = '';
+    var existingFocusChecks = 0;
+    var existingQuizAttended = 'No';
+    var existingYaldaQuizScore = '';
 
     for (var i = 1; i < data.length; i++) {
       if (String(data[i][0] || '').trim() === deviceId) {
@@ -1054,6 +1075,9 @@ function handleSyncChristmasBeacon_(ss, payload) {
         existingPostal = String(data[i][6] || '').trim();
         existingVisits = Number(data[i][14] || 0) || 0;
         existingFirstSeen = String(data[i][15] || nowIso);
+        existingFocusChecks = Math.max(0, Math.min(25, Number(data[i][17] || 0) || 0));
+        existingQuizAttended = String(data[i][18] || 'No').trim() || 'No';
+        existingYaldaQuizScore = String(data[i][19] || '').trim();
         if (!lastOpenedDay) {
           existingLastDay = Number(data[i][10] || 0) || 0;
         }
@@ -1067,6 +1091,9 @@ function handleSyncChristmasBeacon_(ss, payload) {
     var finalRegion = region || existingRegion;
     var finalCountry = country || existingCountry;
     var finalPostal = postalCode || existingPostal;
+    var finalFocusChecks = Math.max(existingFocusChecks, focusChecksCount);
+    var finalYaldaQuizScore = yaldaQuizScore || existingYaldaQuizScore;
+    var finalQuizAttended = (incomingQuizAttended || existingQuizAttended === 'Yes' || finalFocusChecks > 0 || Boolean(finalYaldaQuizScore)) ? 'Yes' : 'No';
 
     var nextVisits = existingRowIndex > 0
       ? (eventType === 'app_open' ? existingVisits + 1 : Math.max(1, existingVisits))
@@ -1089,7 +1116,10 @@ function handleSyncChristmasBeacon_(ss, payload) {
       timezone,
       nextVisits,
       existingFirstSeen,
-      nowIso
+      nowIso,
+      finalFocusChecks,
+      finalQuizAttended,
+      finalYaldaQuizScore
     ];
 
     if (existingRowIndex > 0) {

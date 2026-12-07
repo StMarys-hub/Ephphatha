@@ -45,8 +45,19 @@ import {
   getChristmasReaderName,
   sendChristmasBeacon,
   setChristmasReaderName
-} from '../adapters/christmasBeaconAdapter.js?v=3.7.4';
+} from '../adapters/christmasBeaconAdapter.js?v=3.7.6';
 import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
+import {
+  DAILY_FOCUS_STORAGE_KEY,
+  YALDA_QUIZ_STORAGE_KEY
+} from '../domain/christmasFocusQuiz.js?v=3.7.6';
+import {
+  bindDailyFocusEvents,
+  closeYaldaQuizModal,
+  openYaldaQuizModal,
+  renderDailyFocusCardHtml,
+  renderOverviewYaldaCardHtml
+} from './christmasFocusQuizUi.js?v=3.7.6';
 
 const VALID_LANG_MODES = ['bilingual', 'en', 'ml'];
 
@@ -753,6 +764,9 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
         </aside>
       ` : ''}
 
+      <!-- CHRISTMAS DAY FINALE: JOURNEY TO BETHLEHEM QUIZ & FOCUS SUMMARY -->
+      ${renderOverviewYaldaCardHtml(stats, christmasState.langMode)}
+
       <!-- 4 POSTER SECTIONS (25 DAYS TOTAL) -->
       <div class="xmas-sections-stack">
         ${sectionsHtml}
@@ -888,6 +902,39 @@ function bindOverviewEvents(container) {
     christmasState.editingReaderName = true;
     renderOverviewScreen({ focusSelector: '#input-xmas-reader-name' });
   });
+
+  container.querySelector('#btn-start-christmas-quiz')?.addEventListener('click', () => {
+    launchYaldaQuiz();
+  });
+}
+
+function launchYaldaQuiz() {
+  stopSpeech();
+  dismissFellowshipGlimpse(true);
+  sendChristmasBeacon({
+    eventType: 'yalda_quiz',
+    lastOpenedDay: christmasState.selectedDay || 25,
+    langMode: christmasState.langMode,
+    progressMap: christmasState.progressMap
+  });
+  openYaldaQuizModal({
+    langMode: christmasState.langMode,
+    readerName: getChristmasReaderName(),
+    showToast: showChristmasToast,
+    onQuizFinished: () => {
+      sendChristmasBeacon({
+        eventType: 'yalda_quiz',
+        lastOpenedDay: 25,
+        langMode: christmasState.langMode,
+        progressMap: christmasState.progressMap
+      });
+    },
+    onComplete: () => {
+      if (christmasState.screen === 'overview') {
+        renderOverviewScreen();
+      }
+    }
+  });
 }
 
 async function openChristmasDayReader(dayNum, { pushHash = true, preserveScroll = false, focusSelector = null } = {}) {
@@ -1001,6 +1048,9 @@ async function openChristmasDayReader(dayNum, { pushHash = true, preserveScroll 
           </div>
         </div>
       </article>
+
+      <!-- Daily Reading Focus Check (Season of Suvara) -->
+      ${renderDailyFocusCardHtml(day, christmasState.langMode)}
 
       <!-- Grow in the Christmas Spirit Card -->
       <section class="xmas-spirit-card" aria-label="Grow in the Christmas Spirit">
@@ -1186,6 +1236,20 @@ function bindReaderEvents(container, day) {
   document.getElementById('btn-xmas-reader-top-toggle')?.addEventListener('click', handleToggle);
   document.getElementById('btn-xmas-reader-bottom-toggle')?.addEventListener('click', handleToggle);
   document.getElementById('btn-xmas-share-day')?.addEventListener('click', () => shareChristmasDayReflection(day));
+
+  bindDailyFocusEvents(container, day, {
+    langMode: christmasState.langMode,
+    showToast: showChristmasToast,
+    onOpenYaldaQuiz: () => launchYaldaQuiz(),
+    onFocusUpdated: () => {
+      sendChristmasBeacon({
+        eventType: 'focus_check',
+        lastOpenedDay: day.day,
+        langMode: christmasState.langMode,
+        progressMap: christmasState.progressMap
+      });
+    }
+  });
 
   document.getElementById('btn-xmas-prev-day')?.addEventListener('click', () => {
     if (day.day > 1) openChristmasDayReader(day.day - 1);
@@ -1461,6 +1525,7 @@ export async function bootstrapChristmasSpecialApp() {
 
   // Handle browser back/forward between overview and day reader
   window.addEventListener('popstate', () => {
+    closeYaldaQuizModal();
     const match = String(window.location.hash || '').match(/^#christmas-day-(\d+)$/);
     if (match) {
       openChristmasDayReader(Number(match[1]), { pushHash: false });
@@ -1469,13 +1534,35 @@ export async function bootstrapChristmasSpecialApp() {
     }
   });
 
-  // Sync local progress across tabs on the same device
+  // Sync local progress, focus checks, and quiz scores across tabs on the same device
   window.addEventListener('storage', (e) => {
-    if (e.key !== CHRISTMAS_SPECIAL_CONFIG.storageKey) return;
+    const relevantKeys = [
+      CHRISTMAS_SPECIAL_CONFIG.storageKey,
+      DAILY_FOCUS_STORAGE_KEY,
+      YALDA_QUIZ_STORAGE_KEY
+    ];
+    if (e.key !== null && !relevantKeys.includes(e.key)) return;
     christmasState.progressMap = loadChristmasProgress();
     if (christmasState.screen === 'overview') {
       renderOverviewScreen();
-    } else {
+    } else if (e.key === DAILY_FOCUS_STORAGE_KEY) {
+      // Scoped update of focus card only — never interrupt active scripture audio
+      const viewEl = document.getElementById('view-christmas');
+      const card = viewEl?.querySelector('#xmas-daily-focus-card');
+      if (card) {
+        const day = getChristmasDayByNumber(christmasState.selectedDay);
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = renderDailyFocusCardHtml(day, christmasState.langMode);
+        if (wrapper.firstElementChild) {
+          card.replaceWith(wrapper.firstElementChild);
+          bindDailyFocusEvents(viewEl, day, {
+            langMode: christmasState.langMode,
+            showToast: showChristmasToast,
+            onOpenYaldaQuiz: () => launchYaldaQuiz()
+          });
+        }
+      }
+    } else if (e.key === CHRISTMAS_SPECIAL_CONFIG.storageKey || e.key === null) {
       openChristmasDayReader(christmasState.selectedDay, { pushHash: false, preserveScroll: true });
     }
   });

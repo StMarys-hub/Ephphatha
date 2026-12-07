@@ -1,11 +1,11 @@
 /**
- * EPHPHATHA SERVICE WORKER (v3.7.5)
+ * EPHPHATHA SERVICE WORKER (v3.7.6)
  * - HTML navigations: Network-First with Offline Cache Fallback (fresh deploys load immediately)
  * - Static JS / CSS / Fonts / JSON: Stale-While-Revalidate with normalized cache keys
  *   (preserves `?v=` version query strings so deploys never serve mismatched stale modules)
  */
 
-const CACHE_NAME = 'ephphatha-sanctuary-v3.7.5';
+const CACHE_NAME = 'ephphatha-sanctuary-v3.7.6';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -24,6 +24,7 @@ const CORE_ASSETS = [
   './src/ui/appBoot.js',
   './src/ui/appController.js',
   './src/ui/christmasSpecialController.js',
+  './src/ui/christmasFocusQuizUi.js',
   './src/ui/christmasInstallModal.js',
   './src/ui/christmasReminder.js',
   './src/ui/specialEditionsModal.js',
@@ -33,6 +34,7 @@ const CORE_ASSETS = [
   './src/ui/helpGuideModal.js',
   './src/utils/qrCode.js',
   './src/domain/christmasSpecial.js',
+  './src/domain/christmasFocusQuiz.js',
   './src/domain/specialEditionsRegistry.js',
   './src/domain/canonicalBible.js',
   './src/domain/periods.js',
@@ -123,7 +125,12 @@ self.addEventListener('fetch', (event) => {
             }
             return networkResponse;
           })
-          .catch(() => cachedResponse);
+          .catch(() => {
+            if (cachedResponse) return cachedResponse;
+            const unversioned = new URL(event.request.url);
+            unversioned.search = '';
+            return cache.match(unversioned.toString());
+          });
 
         if (cachedResponse) {
           event.waitUntil(networkFetch.catch(() => {}));
