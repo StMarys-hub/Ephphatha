@@ -53,7 +53,7 @@ export function renderDailyFocusCardHtml(day, langMode = 'bilingual', now = new 
   const isDay25 = day.day === 25;
 
   const kickerLabel = isDay25
-    ? (isMlOnly ? '✝️ യൽദാ തിരുനാൾ • വായനാപരിശോധന' : '✝️ FEAST OF YALDA • READING FOCUS CHECK')
+    ? (isMlOnly ? '✝️ തിരുപ്പിറവി തിരുനാൾ • വായനാപരിശോധന' : '✝️ FEAST OF THE NATIVITY • READING FOCUS CHECK')
     : (isMlOnly ? '✝️ മംഗളവാർത്താക്കാലം (സുവാറാ) • വായനാപരിശോധന' : '✝️ SEASON OF SUVARA • READING FOCUS CHECK');
 
   if (!unlockInfo.unlocked) {
@@ -184,10 +184,10 @@ export function renderDailyFocusCardHtml(day, langMode = 'bilingual', now = new 
         <div class="xmas-day25-quiz-cta">
           <div class="xmas-day25-quiz-cta-text">
             <strong class="${isMlOnly ? 'lang-ml' : ''}" ${isMlOnly ? 'lang="ml"' : ''}>
-              ${isMlOnly ? '🌟 യൽദാ ക്രിസ്മസ് ദിന ക്വിസ്' : '🌟 Christmas Day Finale: Journey to Bethlehem Quiz'}
+              ${isMlOnly ? '🌟 ക്രിസ്മസ് ദിന ക്വിസ്' : '🌟 Christmas Day Finale: Journey to Bethlehem Quiz'}
             </strong>
             <span class="${isMlOnly ? 'lang-ml' : ''}" ${isMlOnly ? 'lang="ml"' : ''}>
-              ${isMlOnly ? '10 ചോദ്യങ്ങളിലൂടെ ബേത്‌ലെഹെം യാത്ര ആഘോഷിക്കാം — സീറോ-മലബാർ യൽദാ ആശീർവാദത്തോടെ!' : 'Celebrate Yalda with 10 interactive questions and a traditional Syro-Malabar Christmas blessing!'}
+              ${isMlOnly ? '10 ചോദ്യങ്ങളിലൂടെ ബേത്‌ലെഹെം യാത്ര ആഘോഷിക്കാം — സീറോ-മലബാർ ക്രിസ്മസ് ആശീർവാദത്തോടെ!' : 'Celebrate the Nativity with 10 interactive questions and a traditional Syro-Malabar Christmas blessing!'}
             </span>
           </div>
           <button type="button" class="xmas-primary-btn" id="btn-day25-start-yalda-quiz">
@@ -262,18 +262,18 @@ export function renderOverviewYaldaCardHtml(stats, langMode = 'bilingual', now =
 
   const badgeText = isMlOnly
     ? (isYalda
-      ? '🌟 യൽദാ ക്രിസ്മസ് ദിന ക്വിസ് • ഇന്ന്'
+      ? '🌟 തിരുപ്പിറവി (ക്രിസ്മസ്) ക്വിസ് • ഇന്ന്'
       : (stats.allComplete
-        ? '🌟 25 വായനകളും പൂർത്തിയായി • യൽദാ ക്വിസ്'
+        ? '🌟 25 വായനകളും പൂർത്തിയായി • ക്രിസ്മസ് ക്വിസ്'
         : (daysLeft > 0
-          ? `🎄 ക്രിസ്മസ് ദിന ക്വിസ് • യൽദായ്ക്ക് ${daysLeft} ദിവസം`
+          ? `🎄 ക്രിസ്മസ് ദിന ക്വിസ് • ക്രിസ്മസിന് ${daysLeft} ദിവസം`
           : '🎄 ക്രിസ്മസ് ദിന ക്വിസ് • ബേത്‌ലെഹെം യാത്ര')))
     : (isYalda
-      ? '🌟 YALDA (CHRISTMAS DAY) FINALE • LIVE TODAY'
+      ? '🌟 CHRISTMAS DAY FINALE • LIVE TODAY'
       : (stats.allComplete
-        ? '🌟 ALL 25 READINGS COMPLETE • YALDA FINALE READY'
+        ? '🌟 ALL 25 READINGS COMPLETE • CHRISTMAS FINALE READY'
         : (daysLeft > 0
-          ? `🎄 CHRISTMAS DAY FINALE • ${daysLeft} ${daysLeft === 1 ? 'DAY' : 'DAYS'} TO YALDA`
+          ? `🎄 CHRISTMAS DAY FINALE • ${daysLeft} ${daysLeft === 1 ? 'DAY' : 'DAYS'} TO CHRISTMAS`
           : '🎄 CHRISTMAS DAY FINALE • JOURNEY TO BETHLEHEM QUIZ')));
 
   const ctaLabel = quizRecord
@@ -291,15 +291,15 @@ export function renderOverviewYaldaCardHtml(stats, langMode = 'bilingual', now =
 
       <div class="xmas-yalda-card-body">
         <div class="xmas-yalda-card-copy">
-          ${showEn ? `<h3 id="xmas-yalda-card-title">Journey to Bethlehem — Christmas Quiz</h3>` : `<h3 id="xmas-yalda-card-title" class="lang-ml" lang="ml">ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര — യൽദാ ക്രിസ്മസ് ക്വിസ്</h3>`}
-          ${showEn && showMl ? `<p class="xmas-yalda-card-ml lang-ml" lang="ml">ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര — യൽദാ ക്രിസ്മസ് ക്വിസ് (10 ചോദ്യങ്ങൾ)</p>` : ''}
+          ${showEn ? `<h3 id="xmas-yalda-card-title">Journey to Bethlehem — Christmas Quiz</h3>` : `<h3 id="xmas-yalda-card-title" class="lang-ml" lang="ml">ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര — ക്രിസ്മസ് ക്വിസ്</h3>`}
+          ${showEn && showMl ? `<p class="xmas-yalda-card-ml lang-ml" lang="ml">ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര — തിരുപ്പിറവി ക്രിസ്മസ് ക്വിസ് (10 ചോദ്യങ്ങൾ)</p>` : ''}
           ${showEn ? `
             <p class="xmas-yalda-card-desc">
-              Celebrate Christmas Day (<em>Yalda</em>) with 10 thoughtful questions — one at a time — across our 25-day Season of <em>Suvara</em> readings, concluding with a traditional Syro-Malabar Christmas blessing.
+              Celebrate Christmas Day (the Feast of the Nativity) with 10 thoughtful questions — one at a time — across our 25-day Season of <em>Suvara</em> readings, concluding with a traditional Syro-Malabar Christmas blessing.
             </p>
           ` : `
             <p class="xmas-yalda-card-desc lang-ml" lang="ml">
-              25 ദിവസത്തെ സുവാറാ വായനകളെ ആസ്പദമാക്കിയുള്ള 10 ആഴമേറിയ ചോദ്യങ്ങളിലൂടെ യൽദാ ക്രിസ്മസ് ആഘോഷിക്കാം — സീറോ-മലബാർ ക്രിസ്മസ് ആശീർവാദത്തോടെ!
+              25 ദിവസത്തെ മംഗളവാർത്താക്കാല വായനകളെ ആസ്പദമാക്കിയുള്ള 10 നല്ല ചോദ്യങ്ങളിലൂടെ തിരുപ്പിറവി ആഘോഷിക്കാം — സീറോ-മലബാർ ക്രിസ്മസ് ആശീർവാദത്തോടെ!
             </p>
           `}
           <div class="xmas-yalda-mini-stats">
@@ -435,14 +435,14 @@ export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', sh
       overlay.innerHTML = `
         <div class="xmas-quiz-sheet">
           <div class="xmas-quiz-topbar">
-            <span class="xmas-quiz-kicker">🌟 ${isMlOnly ? 'യൽദാ ക്രിസ്മസ് ക്വിസ്' : 'YALDA (CHRISTMAS DAY) FINALE'}</span>
+            <span class="xmas-quiz-kicker">🌟 ${isMlOnly ? 'തിരുപ്പിറവി ക്രിസ്മസ് ക്വിസ്' : 'CHRISTMAS DAY FINALE QUIZ'}</span>
             <button type="button" class="xmas-quiz-close-btn" id="btn-xmas-quiz-close" aria-label="Close Christmas Quiz">✕</button>
           </div>
 
           <div class="xmas-quiz-greeting-body">
             <div class="xmas-quiz-star-seal" aria-hidden="true">✦</div>
             <h2 class="xmas-quiz-title ${isMlOnly ? 'lang-ml' : ''}" id="xmas-quiz-modal-title" tabindex="-1" ${isMlOnly ? 'lang="ml"' : ''}>
-              ${isMlOnly ? `അനുഗ്രഹീതമായ യൽദാ ആശംസകൾ${cleanName}!` : `Happy Yalda${cleanName}!`}
+              ${isMlOnly ? `അനുഗ്രഹീതമായ ക്രിസ്മസ് ആശംസകൾ${cleanName}!` : `Merry Christmas${cleanName}!`}
             </h2>
             ${showEn && showMl ? `<p class="xmas-quiz-subtitle-ml lang-ml" lang="ml">${escapeHtml(YALDA_FINALE_QUIZ.titleMl)}</p>` : ''}
 
@@ -454,7 +454,7 @@ export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', sh
             <div class="xmas-quiz-meta-pills">
               <span>📖 ${isMlOnly ? `${total} ചോദ്യങ്ങൾ` : `${total} Interactive Questions`}</span>
               <span>🕊️ ${isMlOnly ? 'ഓരോ ചോദ്യമായി' : 'One Question at a Time'}</span>
-              <span>✝️ ${isMlOnly ? 'യൽദാ ആശീർവാദം' : 'Syro-Malabar Yalda Blessing'}</span>
+              <span>✝️ ${isMlOnly ? 'ക്രിസ്മസ് ആശീർവാദം' : 'Syro-Malabar Christmas Blessing'}</span>
             </div>
 
             <div class="xmas-quiz-footer-row">
@@ -562,7 +562,7 @@ export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', sh
               <div class="xmas-quiz-footer-row">
                 <button type="button" class="xmas-primary-btn xmas-quiz-cta-btn" id="btn-xmas-quiz-next">
                   <span>${isLast
-                    ? (isMlOnly ? 'സ്കോറും യൽദാ ആശീർവാദവും കാണാം →' : 'See Final Score &amp; Yalda Blessing →')
+                    ? (isMlOnly ? 'സ്കോറും ക്രിസ്മസ് ആശീർവാദവും കാണാം →' : 'See Final Score &amp; Christmas Blessing →')
                     : (isMlOnly ? `അടുത്ത ചോദ്യം (${session.currentIndex + 2}/${total}) →` : `Next Question (${session.currentIndex + 2}/${total}) →`)}</span>
                 </button>
               </div>
@@ -624,7 +624,7 @@ export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', sh
     overlay.innerHTML = `
       <div class="xmas-quiz-sheet">
         <div class="xmas-quiz-topbar">
-          <span class="xmas-quiz-kicker">🌟 ${isMlOnly ? 'യൽദാ ക്വിസ് പൂർത്തിയായി' : 'YALDA FINALE COMPLETE'}</span>
+          <span class="xmas-quiz-kicker">🌟 ${isMlOnly ? 'ക്രിസ്മസ് ക്വിസ് പൂർത്തിയായി' : 'CHRISTMAS QUIZ COMPLETE'}</span>
           <button type="button" class="xmas-quiz-close-btn" id="btn-xmas-quiz-close" aria-label="Close Christmas Quiz">✕</button>
         </div>
 
@@ -640,7 +640,7 @@ export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', sh
           ${showEn && showMl ? `<p class="xmas-quiz-tier-ml lang-ml" lang="ml">${escapeHtml(outcome.tierBadgeMl)}</p>` : ''}
 
           <h2 class="xmas-quiz-title ${isMlOnly ? 'lang-ml' : ''}" id="xmas-quiz-modal-title" tabindex="-1" ${isMlOnly ? 'lang="ml"' : ''}>
-            ${isMlOnly ? `ക്രിസ്മസ് &amp; യൽദാ ആശംസകൾ${cleanName}!` : `Merry Christmas &amp; Happy Yalda${cleanName}!`}
+            ${isMlOnly ? `അനുഗ്രഹീതമായ ക്രിസ്മസ് ആശംസകൾ${cleanName}!` : `Merry Christmas${cleanName}!`}
           </h2>
 
           <div class="xmas-quiz-pastoral-card">
@@ -650,7 +650,7 @@ export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', sh
 
           <div class="xmas-quiz-blessing-box">
             <div class="xmas-quiz-blessing-label ${isMlOnly ? 'lang-ml' : ''}" ${isMlOnly ? 'lang="ml"' : ''}>
-              ✝️ ${isMlOnly ? 'സീറോ-മലബാർ യൽദാ ആശീർവാദം' : 'Traditional Syro-Malabar Yalda Blessing'}
+              ✝️ ${isMlOnly ? 'സീറോ-മലബാർ ക്രിസ്മസ് ആശീർവാദം' : 'Traditional Syro-Malabar Christmas Blessing'}
             </div>
             ${showEn ? `<p class="xmas-quiz-blessing-en">${escapeHtml(outcome.blessingEn)}</p>` : ''}
             ${showMl ? `<p class="xmas-quiz-blessing-ml lang-ml" lang="ml">${escapeHtml(outcome.blessingMl)}</p>` : ''}
@@ -658,7 +658,7 @@ export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', sh
 
           <div class="xmas-quiz-result-actions">
             <button type="button" class="xmas-primary-btn" id="btn-xmas-quiz-share">
-              <span>📤 ${isMlOnly ? 'സ്കോർ പങ്കുവയ്ക്കാം' : 'Share My Yalda Score'}</span>
+              <span>📤 ${isMlOnly ? 'സ്കോർ പങ്കുവയ്ക്കാം' : 'Share My Christmas Score'}</span>
             </button>
             <button type="button" class="xmas-secondary-btn" id="btn-xmas-quiz-retake">
               <span>🔄 ${isMlOnly ? 'വീണ്ടും കളിക്കാം' : 'Retake Quiz'}</span>
@@ -683,20 +683,20 @@ export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', sh
     overlay.querySelector('#btn-xmas-quiz-share')?.addEventListener('click', async () => {
       const text = isMlOnly
         ? [
-            `🌟 ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര — യൽദാ ക്രിസ്മസ് ക്വിസ്`,
+            `🌟 ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര — തിരുപ്പിറവി ക്രിസ്മസ് ക്വിസ്`,
             `സ്കോർ: ${outcome.score}/${outcome.total} (${outcome.tierBadgeMl})`,
             ``,
             `✝️ “അത്യുന്നതങ്ങളിൽ ദൈവത്തിന് സ്തുതി, ഭൂമിയിൽ മനുഷ്യർക്ക് സമാധാനവും പ്രത്യാശയും!” അനുഗ്രഹീതമായ ക്രിസ്മസ് ആശംസകൾ!`
           ].join('\n')
         : [
-            `🌟 Journey to Bethlehem — Yalda Christmas Quiz`,
+            `🌟 Journey to Bethlehem — Christmas Day Quiz`,
             `Score: ${outcome.score}/${outcome.total} (${outcome.tierBadgeEn})`,
             ``,
-            `✝️ “Glory to God in the highest, and on earth peace and good hope to humankind!” Happy Yalda / Merry Christmas!`
+            `✝️ “Glory to God in the highest, and on earth peace and good hope to humankind!” Merry Christmas!`
           ].join('\n');
       try {
         if (navigator.share) {
-          await navigator.share({ title: 'Journey to Bethlehem — Yalda Quiz', text });
+          await navigator.share({ title: 'Journey to Bethlehem — Christmas Quiz', text });
           return;
         }
       } catch (err) {
@@ -705,7 +705,7 @@ export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', sh
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           await navigator.clipboard.writeText(text);
-          if (typeof showToast === 'function') showToast('📋 Yalda quiz score & blessing copied!');
+          if (typeof showToast === 'function') showToast('📋 Christmas quiz score & blessing copied!');
           return;
         }
       } catch (_) { /* ignore */ }

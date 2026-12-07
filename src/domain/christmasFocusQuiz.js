@@ -515,7 +515,7 @@ export const DAILY_FOCUS_QUESTIONS = Object.freeze([
   {
     day: 24,
     verseClue: 'Matthew 2:3, 7',
-    pastoralGreetingEn: 'Blessed Christmas Eve (Yalda Vigil)! Everyone knows the Magi’s three gifts — let us test your focus on what unfolded earlier in Jerusalem.',
+    pastoralGreetingEn: 'Blessed Christmas Eve! Everyone knows the Magi’s three gifts — let us test your focus on what unfolded earlier in Jerusalem.',
     pastoralGreetingMl: 'അനുഗ്രഹീതമായ ക്രിസ്മസ് രാവ്! ജ്ഞാനികൾ കൊണ്ടുവന്ന മൂന്നു കാഴ്ചകൾ എല്ലാവർക്കുമറിയാം — എന്നാൽ അതിനു മുൻപ് ജെറുസലേമിൽ നടന്ന രണ്ടു കാര്യങ്ങൾ ശ്രദ്ധിച്ചോ?',
     questionEn: 'In Matthew 2:3-7, who else was troubled along with King Herod when the Magi arrived — and what specific detail did Herod secretly ascertain from the Magi?',
     questionMl: 'മത്തായി 2:3-7-ൽ, ജ്ഞാനികൾ എത്തിയപ്പോൾ ഹേറോദേസ് രാജാവിനോടൊപ്പം മറ്റാരൊക്കെയാണ് അസ്വസ്ഥരായത്? ഹേറോദേസ് ജ്ഞാനികളെ രഹസ്യമായി വിളിച്ച് ചോദിച്ചറിഞ്ഞത് എന്താണ്?',
@@ -534,8 +534,8 @@ export const DAILY_FOCUS_QUESTIONS = Object.freeze([
   {
     day: 25,
     verseClue: 'John 1:12-13',
-    pastoralGreetingEn: 'Happy Yalda — Merry Christmas, dear friend! Glory to God in the highest! Let us check a profound theological detail right before John 1:14.',
-    pastoralGreetingMl: 'അനുഗ്രഹീതമായ യൽദാ (ക്രിസ്മസ്) ആശംസകൾ! അത്യുന്നതങ്ങളിൽ ദൈവത്തിന് സ്തുതി! യോഹന്നാൻ 1:14-ന് തൊട്ടുമുൻപുള്ള ആഴമേറിയ ഒരു വചനം ശ്രദ്ധിച്ചോ?',
+    pastoralGreetingEn: 'Merry Christmas, dear friend! Glory to God in the highest! Let us check a profound theological detail right before John 1:14.',
+    pastoralGreetingMl: 'അനുഗ്രഹീതമായ തിരുപ്പിറവി (ക്രിസ്മസ്) ആശംസകൾ! അത്യുന്നതങ്ങളിൽ ദൈവത്തിന് സ്തുതി! യോഹന്നാൻ 1:14-ന് തൊട്ടുമുൻപുള്ള ആഴമേറിയ ഒരു വചനം ശ്രദ്ധിച്ചോ?',
     questionEn: 'In John 1:12-13, those who receive the Word and believe in His name become children of God — born NOT of which exact three human origins?',
     questionMl: 'യോഹന്നാൻ 1:12-13-ൽ, വചനത്തെ സ്വീകരിച്ച് അവിടുത്തെ നാമത്തിൽ വിശ്വസിക്കുന്നവർ ദൈവമക്കളായി ജനിക്കുന്നത് ഏതു മൂന്നു കാര്യങ്ങളിൽനിന്നല്ല എന്നാണ് പറയുന്നത്?',
     options: [
@@ -545,8 +545,8 @@ export const DAILY_FOCUS_QUESTIONS = Object.freeze([
       { key: 'D', en: 'Not of water, nor of fire, nor of earthly breath', ml: 'വെള്ളത്തിൽനിന്നോ അഗ്നിയിൽനിന്നോ ഭൗമിക ശ്വാസത്തിൽനിന്നോ അല്ല' }
     ],
     correctIndex: 0,
-    feedbackCorrectEn: 'Hallelujah and Happy Yalda! We are born of God — "not by natural generation (blood), nor by human choice (will of the flesh), nor by a man’s decision" (John 1:13) — because the Word became flesh for us! Now celebrate with the Christmas Day Finale Quiz!',
-    feedbackCorrectMl: 'ഹല്ലേലൂയാ, ഏവർക്കും സന്തോഷകരമായ യൽദാ ആശംസകൾ! "രക്തത്തിൽനിന്നോ ശാരീരികാഭിലാഷത്തിൽനിന്നോ പുരുഷന്റെ ഇച്ഛയിൽനിന്നോ അല്ല, ദൈവത്തിൽനിന്നത്രേ" നാം ജനിക്കുന്നത് (യോഹന്നാൻ 1:13)! ഇനി ക്രിസ്മസ് ദിന ക്വിസ് കളിക്കാം!',
+    feedbackCorrectEn: 'Hallelujah and Merry Christmas! We are born of God — "not by natural generation (blood), nor by human choice (will of the flesh), nor by a man’s decision" (John 1:13) — because the Word became flesh for us! Now celebrate with the Christmas Day Finale Quiz!',
+    feedbackCorrectMl: 'ഹല്ലേലൂയാ, ഏവർക്കും സന്തോഷകരമായ ക്രിസ്മസ് ആശംസകൾ! "രക്തത്തിൽനിന്നോ ശാരീരികാഭിലാഷത്തിൽനിന്നോ പുരുഷന്റെ ഇച്ഛയിൽനിന്നോ അല്ല, ദൈവത്തിൽനിന്നത്രേ" നാം ജനിക്കുന്നത് (യോഹന്നാൻ 1:13)! ഇനി ക്രിസ്മസ് ദിന ക്വിസ് കളിക്കാം!',
     feedbackGentleEn: 'Savor John 1:13 this Christmas Day: children of God are born "not of blood, nor of the will of the flesh, nor of the will of man, but of God."',
     feedbackGentleMl: 'യോഹന്നാൻ 1:13 ഹൃദയത്തിൽ സൂക്ഷിക്കാം: "രക്തത്തിൽനിന്നോ ശാരീരികാഭിലാഷത്തിൽനിന്നോ പുരുഷന്റെ ഇച്ഛയിൽനിന്നോ അല്ല, ദൈവത്തിൽനിന്നത്രേ" നാം ദൈവമക്കളാകുന്നത്.'
   }
@@ -668,11 +668,11 @@ export function getDailyFocusStats(focusMap = null) {
 
 export const YALDA_FINALE_QUIZ = Object.freeze({
   titleEn: 'Christmas Day Finale: Journey to Bethlehem Quiz',
-  titleMl: 'യൽദാ ക്രിസ്മസ് ക്വിസ്: ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര',
+  titleMl: 'തിരുപ്പിറവി ക്രിസ്മസ് ക്വിസ്: ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര',
   blessingGreetingEn:
-    'Praise be to Jesus Christ! A joyful and blessed Yalda (Christmas) to you and your loved ones! Glory to God in the highest, and on earth peace and good hope to all! You have walked faithfully through the Season of Suvara toward Bethlehem. Let us celebrate together with 10 thoughtful questions — one at a time — drawn from across our entire 25-day Journey to Bethlehem.',
+    'Praise be to Jesus Christ! A joyful and blessed Feast of the Nativity (Christmas) to you and your loved ones! Glory to God in the highest, and on earth peace and good hope to all! You have walked faithfully through the Season of Suvara toward Bethlehem. Let us celebrate together with 10 thoughtful questions — one at a time — drawn from across our entire 25-day Journey to Bethlehem.',
   blessingGreetingMl:
-    'ഈശോമിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ! നിങ്ങൾക്കും കുടുംബത്തിനും അനുഗ്രഹീതമായ യൽദാ (ക്രിസ്മസ്) ആശംസകൾ! അത്യുന്നതങ്ങളിൽ ദൈവത്തിന് സ്തുതി, ഭൂമിയിൽ മനുഷ്യർക്ക് സമാധാനവും പ്രത്യാശയും! മംഗളവാർത്താക്കാലത്തിലൂടെ ബേത്‌ലെഹെമിലേക്കു നടന്ന ഈ 25 ദിവസത്തെ യാത്രയെ 10 നല്ല ചോദ്യങ്ങളിലൂടെ നമുക്കൊരുമിച്ച് ആഘോഷിക്കാം.',
+    'ഈശോമിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ! നിങ്ങൾക്കും കുടുംബത്തിനും അനുഗ്രഹീതമായ തിരുപ്പിറവി (ക്രിസ്മസ്) ആശംസകൾ! അത്യുന്നതങ്ങളിൽ ദൈവത്തിന് സ്തുതി, ഭൂമിയിൽ മനുഷ്യർക്ക് സമാധാനവും പ്രത്യാശയും! മംഗളവാർത്താക്കാലത്തിലൂടെ ബേത്‌ലെഹെമിലേക്കു നടന്ന ഈ 25 ദിവസത്തെ യാത്രയെ 10 നല്ല ചോദ്യങ്ങളിലൂടെ നമുക്കൊരുമിച്ച് ആഘോഷിക്കാം.',
   questions: Object.freeze([
     {
       id: 1,
@@ -895,8 +895,8 @@ export function getYaldaFinaleOutcome(score, total = YALDA_FINALE_QUIZ.questions
     messageMl =
       'അതിമനോഹരം! വചനങ്ങൾ ഹൃദയത്തിൽ സംഗ്രഹിച്ച് ധ്യാനിച്ച പരിശുദ്ധ അമ്മയെപ്പോലെയും നക്ഷത്രത്തെ പിന്തുടർന്ന ജ്ഞാനികളെപ്പോലെയും നിങ്ങൾ തിരുവചനം അത്രയും ശ്രദ്ധയോടെ ഹൃദയത്തിലേറ്റി. ഈ ക്രിസ്മസ് വെളിച്ചം വർഷം മുഴുവൻ നിങ്ങളുടെ വീട്ടിൽ പ്രശോഭിക്കട്ടെ!';
   } else if (ratio >= 0.7) {
-    tierBadgeEn = '⭐ Joyful Shepherd of Yalda';
-    tierBadgeMl = '⭐ യൽദായുടെ സന്തോഷ ഇടയൻ';
+    tierBadgeEn = '⭐ Joyful Shepherd of Bethlehem';
+    tierBadgeMl = '⭐ ബേത്‌ലെഹെമിലെ സന്തോഷ ഇടയൻ';
     messageEn =
       'Well done, dear friend! Like the shepherds hurrying to Bethlehem with eager hearts, you walked attentively through the prophecies, the Annunciation, and the Nativity. May the angels’ song of peace echo in your family this Christmas!';
     messageMl =
@@ -912,9 +912,9 @@ export function getYaldaFinaleOutcome(score, total = YALDA_FINALE_QUIZ.questions
     messageEn,
     messageMl,
     blessingEn:
-      '“Glory to God in the highest, and on earth peace and good hope to humankind!” May the Newborn Lord of Yalda — Emmanuel, God with us — bless you, your family, and your home with His abiding Slama (peace), joy, and grace, in the name of the Father, and of the Son, and of the Holy Spirit. Amen.',
+      '“Glory to God in the highest, and on earth peace and good hope to humankind!” May the Newborn Christ Child — Emmanuel, God with us — bless you, your family, and your home with His abiding Slama (peace), joy, and grace, in the name of the Father, and of the Son, and of the Holy Spirit. Amen.',
     blessingMl:
-      '“അത്യുന്നതങ്ങളിൽ ദൈവത്തിന് സ്തുതി, ഭൂമിയിൽ മനുഷ്യർക്ക് സമാധാനവും പ്രത്യാശയും!” യൽദാ തിരുനാളിൽ പിറന്ന ഇമ്മാനുവേലായ ഉണ്ണിയേശു നിങ്ങളെയും കുടുംബത്തെയും ഭവനത്തെയും തന്റെ സമാധാനത്താലും സന്തോഷത്താലും കൃപയാലും അനുഗ്രഹിക്കട്ടെ — പിതാവിന്റെയും പുത്രന്റെയും പരിശുദ്ധാത്മാവിന്റെയും നാമത്തിൽ. ആമേൻ.'
+      '“അത്യുന്നതങ്ങളിൽ ദൈവത്തിന് സ്തുതി, ഭൂമിയിൽ മനുഷ്യർക്ക് സമാധാനവും പ്രത്യാശയും!” ബേത്‌ലെഹെമിൽ പിറന്ന ഇമ്മാനുവേലായ ഉണ്ണിയേശു നിങ്ങളെയും കുടുംബത്തെയും ഭവനത്തെയും തന്റെ സമാധാനത്താലും സന്തോഷത്താലും കൃപയാലും അനുഗ്രഹിക്കട്ടെ — പിതാവിന്റെയും പുത്രന്റെയും പരിശുദ്ധാത്മാവിന്റെയും നാമത്തിൽ. ആമേൻ.'
   };
 }
 

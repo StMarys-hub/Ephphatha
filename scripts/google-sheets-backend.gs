@@ -116,7 +116,7 @@ const SHEET_HEADERS = {
     'Last Active',
     'Focus Checks',
     'Quiz Attended',
-    'Yalda Quiz Score'
+    'Christmas Quiz Score'
   ]
 };
 
@@ -397,7 +397,7 @@ function migrateChristmasStatsSheet_(sheet, canonicalHeaders) {
       String(pick(row, ['lastactive', 'lastseenat'], new Date().toISOString())),
       Math.max(0, Math.min(25, Number(pick(row, ['focuschecks', 'focuscheckscount'], 0)) || 0)),
       String(pick(row, ['quizattended'], 'No')).trim() || 'No',
-      String(pick(row, ['yaldaquizscore', 'quizscore'], '')).trim()
+      String(pick(row, ['christmasquizscore', 'yaldaquizscore', 'quizscore'], '')).trim()
     ]);
   }
 
