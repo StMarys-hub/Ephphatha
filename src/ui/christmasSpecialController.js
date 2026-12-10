@@ -777,13 +777,13 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
         </aside>
       ` : ''}
 
-      <!-- CHRISTMAS DAY FINALE: JOURNEY TO BETHLEHEM QUIZ & FOCUS SUMMARY -->
-      ${renderOverviewYaldaCardHtml(stats, christmasState.langMode)}
-
       <!-- 4 POSTER SECTIONS (25 DAYS TOTAL) -->
       <div class="xmas-sections-stack">
         ${sectionsHtml}
       </div>
+
+      <!-- CHRISTMAS DAY FINALE: JOURNEY TO BETHLEHEM QUIZ & FOCUS SUMMARY -->
+      ${renderOverviewYaldaCardHtml(stats, christmasState.langMode)}
 
       <!-- GRACEFUL DECEMBER-MODE LOCK NOTICE -->
       <footer class="xmas-footer-lock-card">
