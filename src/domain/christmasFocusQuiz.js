@@ -56,17 +56,39 @@ export function isDailyFocusUnlocked(dayNum, now = new Date()) {
   };
 }
 
+/**
+ * Strict Christmas Day Finale Quiz gate:
+ * Opens ONLY on Christmas Day (December 25).
+ */
+export function isChristmasQuizUnlocked(now = new Date()) {
+  const month = now.getMonth() + 1;
+  const date = now.getDate();
+  const unlocked = month === 12 && date === 25;
+  const daysRemaining = month === 12 && date >= 1 && date < 25 ? (25 - date) : 0;
+  return {
+    unlocked,
+    daysRemaining,
+    unlocksOnLabel: 'Dec 25',
+    unlocksOnLabelMl: 'ഡിസംബർ 25'
+  };
+}
+
 export function isYaldaChristmasDay(now = new Date()) {
-  return now.getMonth() + 1 === 12 && now.getDate() === 25;
+  return isChristmasQuizUnlocked(now).unlocked;
 }
 
 export function getDaysUntilYalda(now = new Date()) {
-  const month = now.getMonth() + 1;
-  const date = now.getDate();
-  if (month === 12 && date >= 1 && date <= 25) {
-    return Math.max(0, 25 - date);
+  return isChristmasQuizUnlocked(now).daysRemaining;
+}
+
+export function getChristmasQuizLockedMessage(gate, langMode = 'bilingual') {
+  if (langMode === 'ml') {
+    return '🔒 ക്രിസ്മസ് ദിന ക്വിസ് ഡിസംബർ 25-ന് മാത്രമേ തുറക്കൂ!';
   }
-  return 0;
+  const days = gate?.daysRemaining || 0;
+  return days > 0
+    ? `🔒 The Christmas Day Quiz opens on December 25 (${days} ${days === 1 ? 'day' : 'days'} away)! Complete your Daily Focus Checks to prepare.`
+    : '🔒 The Christmas Day Quiz opens exclusively on December 25!';
 }
 
 /**
@@ -850,8 +872,12 @@ export const YALDA_FINALE_QUIZ = Object.freeze({
 /**
  * Evaluates a single answer in the Christmas Day Finale Quiz without exposing
  * `correctIndex` in DOM attributes beforehand.
+ * Enforces the Christmas Day (Dec 25) unlock gate.
  */
-export function checkYaldaQuizAnswer(questionIndex, selectedIndex) {
+export function checkYaldaQuizAnswer(questionIndex, selectedIndex, now = new Date()) {
+  if (!isChristmasQuizUnlocked(now).unlocked) {
+    return null;
+  }
   const qIdx = Number(questionIndex);
   const sIdx = Number(selectedIndex);
   const q = YALDA_FINALE_QUIZ.questions[qIdx];

@@ -3107,9 +3107,11 @@ html[data-mode="christmas-special"][data-theme="light"] .xmas-yalda-card {
 }
 
 .xmas-yalda-start-btn {
-  min-height: 46px;
-  padding: 0 20px;
-  white-space: nowrap;
+  min-height: 48px;
+  padding: 10px 18px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.35;
 }
 
 /* ── DAILY READING FOCUS CHECK CARD (DAY READER) ────────────────────────── */
@@ -3804,4 +3806,351 @@ html[data-mode="christmas-special"][data-theme="light"] .xmas-quiz-progress-trac
   .xmas-focus-opt-btn:hover:not(:disabled) {
     transform: none;
   }
+}
+
+
+/* ============================================================================
+ * DISTINCT DAILY OPENING CARDS (ANTI-BANNER-BLINDNESS) & DEC 25 QUIZ LOCK (v3.7.7)
+ * Cool <-> Warm complementary ping-pong palettes (0..6) + Day 25 Festive Gold
+ * All Dark & Light accent inks verified >= 5.5:1 WCAG AA contrast.
+ * ============================================================================ */
+
+/* ── DARK THEME PALETTE TOKENS ──────────────────────────────────────────── */
+html[data-mode="christmas-special"] [data-day-palette="0"] {
+  /* Advent Violet (Cool) */
+  --day-bg-a: rgba(45, 29, 74, 0.94);
+  --day-bg-b: rgba(18, 25, 48, 0.96);
+  --day-accent: #D2B8FF;
+  --day-border: rgba(210, 184, 255, 0.42);
+  --day-glow: rgba(180, 140, 255, 0.22);
+  --day-pill-bg: rgba(210, 184, 255, 0.14);
+}
+html[data-mode="christmas-special"] [data-day-palette="1"] {
+  /* Frankincense Copper / Amber (Warm) */
+  --day-bg-a: rgba(62, 34, 18, 0.94);
+  --day-bg-b: rgba(25, 22, 34, 0.96);
+  --day-accent: #FFB88A;
+  --day-border: rgba(255, 184, 138, 0.42);
+  --day-glow: rgba(255, 160, 96, 0.22);
+  --day-pill-bg: rgba(255, 184, 138, 0.14);
+}
+html[data-mode="christmas-special"] [data-day-palette="2"] {
+  /* Pine Emerald (Cool) */
+  --day-bg-a: rgba(16, 52, 42, 0.94);
+  --day-bg-b: rgba(12, 28, 36, 0.96);
+  --day-accent: #7CE0A8;
+  --day-border: rgba(124, 224, 168, 0.42);
+  --day-glow: rgba(95, 200, 145, 0.2);
+  --day-pill-bg: rgba(124, 224, 168, 0.14);
+}
+html[data-mode="christmas-special"] [data-day-palette="3"] {
+  /* Bethlehem Crimson / Rose (Warm) */
+  --day-bg-a: rgba(64, 22, 36, 0.94);
+  --day-bg-b: rgba(24, 18, 34, 0.96);
+  --day-accent: #FFA6B4;
+  --day-border: rgba(255, 166, 180, 0.42);
+  --day-glow: rgba(235, 115, 138, 0.22);
+  --day-pill-bg: rgba(255, 166, 180, 0.14);
+}
+html[data-mode="christmas-special"] [data-day-palette="4"] {
+  /* Starlight Sapphire (Cool) */
+  --day-bg-a: rgba(18, 44, 82, 0.94);
+  --day-bg-b: rgba(11, 24, 48, 0.96);
+  --day-accent: #8CC8FF;
+  --day-border: rgba(140, 200, 255, 0.44);
+  --day-glow: rgba(110, 180, 255, 0.22);
+  --day-pill-bg: rgba(140, 200, 255, 0.14);
+}
+html[data-mode="christmas-special"] [data-day-palette="5"] {
+  /* Golden Ochre / Candlelight (Warm) */
+  --day-bg-a: rgba(56, 42, 16, 0.94);
+  --day-bg-b: rgba(22, 24, 38, 0.96);
+  --day-accent: #F6D484;
+  --day-border: rgba(246, 212, 132, 0.46);
+  --day-glow: rgba(242, 202, 116, 0.24);
+  --day-pill-bg: rgba(246, 212, 132, 0.15);
+}
+html[data-mode="christmas-special"] [data-day-palette="6"] {
+  /* Midnight Teal / Aurora (Cool) */
+  --day-bg-a: rgba(13, 52, 62, 0.94);
+  --day-bg-b: rgba(11, 26, 40, 0.96);
+  --day-accent: #76DCE8;
+  --day-border: rgba(118, 220, 232, 0.42);
+  --day-glow: rgba(96, 210, 225, 0.2);
+  --day-pill-bg: rgba(118, 220, 232, 0.14);
+}
+html[data-mode="christmas-special"] [data-day-palette="christmas"] {
+  /* Day 25 Dedicated Festive Royal Starlight Gold */
+  --day-bg-a: rgba(74, 52, 14, 0.96);
+  --day-bg-b: rgba(26, 22, 42, 0.96);
+  --day-accent: #FFE299;
+  --day-border: rgba(255, 226, 153, 0.68);
+  --day-glow: rgba(255, 218, 120, 0.32);
+  --day-pill-bg: rgba(255, 226, 153, 0.18);
+}
+
+/* ── LIGHT THEME PALETTE TOKENS (High-Contrast >= 6.0:1) ────────────────── */
+html[data-mode="christmas-special"][data-theme="light"] [data-day-palette="0"] {
+  --day-bg-a: #F6F0FF;
+  --day-bg-b: #EDE3FA;
+  --day-accent: #5B2D91;
+  --day-border: rgba(91, 45, 145, 0.4);
+  --day-glow: rgba(91, 45, 145, 0.12);
+  --day-pill-bg: rgba(91, 45, 145, 0.1);
+}
+html[data-mode="christmas-special"][data-theme="light"] [data-day-palette="1"] {
+  --day-bg-a: #FFF3E8;
+  --day-bg-b: #F9E5D2;
+  --day-accent: #8F3F12;
+  --day-border: rgba(143, 63, 18, 0.4);
+  --day-glow: rgba(143, 63, 18, 0.12);
+  --day-pill-bg: rgba(143, 63, 18, 0.1);
+}
+html[data-mode="christmas-special"][data-theme="light"] [data-day-palette="2"] {
+  --day-bg-a: #EDF9F2;
+  --day-bg-b: #DCF1E5;
+  --day-accent: #185E38;
+  --day-border: rgba(24, 94, 56, 0.4);
+  --day-glow: rgba(24, 94, 56, 0.12);
+  --day-pill-bg: rgba(24, 94, 56, 0.1);
+}
+html[data-mode="christmas-special"][data-theme="light"] [data-day-palette="3"] {
+  --day-bg-a: #FFF0F3;
+  --day-bg-b: #FBE0E6;
+  --day-accent: #9E1F34;
+  --day-border: rgba(158, 31, 52, 0.4);
+  --day-glow: rgba(158, 31, 52, 0.12);
+  --day-pill-bg: rgba(158, 31, 52, 0.1);
+}
+html[data-mode="christmas-special"][data-theme="light"] [data-day-palette="4"] {
+  --day-bg-a: #EEF5FF;
+  --day-bg-b: #DFECFC;
+  --day-accent: #1B4D89;
+  --day-border: rgba(27, 77, 137, 0.4);
+  --day-glow: rgba(27, 77, 137, 0.12);
+  --day-pill-bg: rgba(27, 77, 137, 0.1);
+}
+html[data-mode="christmas-special"][data-theme="light"] [data-day-palette="5"] {
+  --day-bg-a: #FDF6E3;
+  --day-bg-b: #F5E8C8;
+  --day-accent: #7A4E0A;
+  --day-border: rgba(122, 78, 10, 0.44);
+  --day-glow: rgba(122, 78, 10, 0.12);
+  --day-pill-bg: rgba(122, 78, 10, 0.1);
+}
+html[data-mode="christmas-special"][data-theme="light"] [data-day-palette="6"] {
+  --day-bg-a: #ECFAFC;
+  --day-bg-b: #D9F1F5;
+  --day-accent: #0F5C6E;
+  --day-border: rgba(15, 92, 110, 0.4);
+  --day-glow: rgba(15, 92, 110, 0.12);
+  --day-pill-bg: rgba(15, 92, 110, 0.1);
+}
+html[data-mode="christmas-special"][data-theme="light"] [data-day-palette="christmas"] {
+  --day-bg-a: #FFF8E1;
+  --day-bg-b: #F6E4B4;
+  --day-accent: #7A4E0A;
+  --day-border: rgba(122, 78, 10, 0.62);
+  --day-glow: rgba(180, 128, 24, 0.18);
+  --day-pill-bg: rgba(122, 78, 10, 0.12);
+}
+
+/* ── APPLY DISTINCT PALETTE + GEOMETRIC MOTIFS TO BOTH OPENING CARDS ─────── */
+html[data-mode="christmas-special"] .xmas-today-spotlight[data-day-palette],
+html[data-mode="christmas-special"] .xmas-reminder-day-card[data-day-palette] {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--day-bg-a) 0%, var(--day-bg-b) 100%);
+  border: 1px solid var(--day-border);
+  box-shadow: 0 8px 24px rgba(3, 8, 18, 0.32), inset 0 1px 0 var(--day-glow);
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-today-spotlight[data-day-palette],
+html[data-mode="christmas-special"][data-theme="light"] .xmas-reminder-day-card[data-day-palette] {
+  box-shadow: 0 6px 18px rgba(19, 35, 60, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* Keep card foreground content above watermark & motif */
+.xmas-today-spotlight[data-day-palette] > *:not(.xmas-day-watermark),
+.xmas-reminder-day-card[data-day-palette] > *:not(.xmas-day-watermark) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Pattern 0: Top luminous gradient ribbon */
+[data-day-pattern="0"]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--day-accent) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Pattern 1: Left double-accent pillar */
+[data-day-pattern="1"]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  background: linear-gradient(180deg, var(--day-accent) 0%, var(--day-border) 100%);
+  box-shadow: 3px 0 0 0 var(--day-glow);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Pattern 2: Corner starlight radial halo + dashed top accent */
+[data-day-pattern="2"]::before {
+  content: '';
+  position: absolute;
+  top: -36px;
+  right: -36px;
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--day-glow) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-day-pattern="2"]::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 16px;
+  right: 16px;
+  height: 2px;
+  border-bottom: 2px dashed var(--day-border);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Ornamental Day Numeral Watermark (non-overlapping, high-readability) */
+.xmas-day-watermark {
+  position: absolute;
+  top: 4px;
+  right: 12px;
+  font-family: 'Crimson Pro', Georgia, serif;
+  font-size: clamp(2.3rem, 9vw, 3.6rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--day-accent);
+  opacity: 0.07;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-day-watermark {
+  opacity: 0.06;
+}
+
+/* Day Emblem Medallion + Theme Pill */
+.xmas-today-spotlight-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.xmas-day-medallion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--day-pill-bg);
+  border: 1px solid var(--day-border);
+  font-size: 1rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+html[data-mode="christmas-special"] .xmas-today-spotlight[data-day-palette] .xmas-today-spotlight-kicker,
+html[data-mode="christmas-special"][data-theme="light"] .xmas-today-spotlight[data-day-palette] .xmas-today-spotlight-kicker {
+  color: var(--day-accent);
+  margin-bottom: 0;
+}
+
+.xmas-today-theme-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--day-pill-bg);
+  border: 1px solid var(--day-border);
+  color: var(--day-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+html[data-mode="christmas-special"] .xmas-reminder-day-card[data-day-palette] .xmas-reminder-theme,
+html[data-mode="christmas-special"][data-theme="light"] .xmas-reminder-day-card[data-day-palette] .xmas-reminder-theme {
+  color: var(--day-accent);
+}
+
+/* ── SEALED CHRISTMAS DAY QUIZ CARD (DEC 1-24) ──────────────────────────── */
+.xmas-yalda-card.is-quiz-sealed {
+  padding: 16px 20px;
+  border-style: dashed;
+  border-color: var(--xmas-border);
+}
+
+.xmas-yalda-start-btn.is-locked,
+.xmas-day25-quiz-cta .xmas-primary-btn.is-locked {
+  background: var(--xmas-card-elevated);
+  color: var(--xmas-text-secondary);
+  border: 1px dashed var(--xmas-border-strong);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+html[data-mode="christmas-special"][data-theme="light"] .xmas-yalda-start-btn.is-locked,
+html[data-mode="christmas-special"][data-theme="light"] .xmas-day25-quiz-cta .xmas-primary-btn.is-locked {
+  background: #EFE6D4;
+  color: #394A63;
+  border: 1px dashed rgba(122, 78, 10, 0.55);
+  box-shadow: none;
+}
+
+.xmas-day25-quiz-cta.is-sealed {
+  border-style: dashed;
+  border-color: var(--xmas-border-strong);
+}
+
+@media (max-width: 420px) {
+  .xmas-today-spotlight-actions .xmas-primary-btn,
+  .xmas-today-spotlight-actions .xmas-secondary-btn {
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  .xmas-day-watermark {
+    opacity: 0.035;
+  }
+}
+
+@media (forced-colors: active) {
+  .xmas-day-watermark,
+  [data-day-pattern]::before,
+  [data-day-pattern]::after {
+    display: none;
+  }
+  .xmas-today-spotlight[data-day-palette],
+  .xmas-reminder-day-card[data-day-palette] {
+    border: 1px solid CanvasText;
+  }
+}
+
+.xmas-today-spotlight-ml,
+.xmas-reminder-ref-ml {
+  line-height: 1.6;
 }

@@ -16,11 +16,11 @@ import {
   CHRISTMAS_SPECIAL_CONFIG,
   getChristmasStats,
   loadChristmasProgress
-} from '../domain/christmasSpecial.js?v=3.6.5';
+} from '../domain/christmasSpecial.js?v=3.7.7';
 import {
   getDailyFocusStats,
   loadYaldaQuizRecord
-} from '../domain/christmasFocusQuiz.js?v=3.7.6';
+} from '../domain/christmasFocusQuiz.js?v=3.7.7';
 
 const STORAGE_KEY_ANON_ID = 'ephphatha_xmas_anon_device_id';
 const STORAGE_KEY_READER_NAME = 'ephphatha_xmas_reader_name';

@@ -11,10 +11,11 @@
 import {
   CHRISTMAS_25_DAYS,
   getChristmasDayByNumber,
+  getChristmasDayCardVisual,
   getChristmasTodayInfo,
   isChristmasDayComplete
-} from '../domain/christmasSpecial.js?v=3.6.5';
-import { getChristmasReaderName } from '../adapters/christmasBeaconAdapter.js?v=3.7.4';
+} from '../domain/christmasSpecial.js?v=3.7.7';
+import { getChristmasReaderName } from '../adapters/christmasBeaconAdapter.js?v=3.7.7';
 
 const KEY_REMINDER_ENABLED = 'ephphatha_xmas_5am_enabled';
 const KEY_REMINDER_DISMISSED_DATE = 'ephphatha_xmas_5am_dismissed_date';
@@ -222,6 +223,7 @@ export function openMorningReminderModal({
 
   const todayInfo = getChristmasTodayInfo();
   const day = getChristmasDayByNumber(todayInfo.featuredDay);
+  const dayVisual = getChristmasDayCardVisual(day.day);
   const done = isChristmasDayComplete(day.day);
   const enabled = is5AmReminderEnabled();
   const readerName = getChristmasReaderName();
@@ -252,8 +254,14 @@ export function openMorningReminderModal({
           : 'ഈശോ മിശിഹായ്ക്ക് സ്തുതിയായിരിക്കട്ടെ! ഇന്നത്തെ തിരുവചന വായനയ്ക്കായി നമുക്കൊരുങ്ങാം.'}
       </p>
 
-      <div class="xmas-reminder-day-card">
+      <div
+        class="xmas-reminder-day-card"
+        data-day-palette="${dayVisual.palette}"
+        data-day-pattern="${dayVisual.pattern}"
+      >
+        <span class="xmas-day-watermark" aria-hidden="true">${dayVisual.dayNumPadded}</span>
         <div class="xmas-reminder-day-top">
+          <span class="xmas-day-medallion" aria-hidden="true">${dayVisual.icon}</span>
           <span class="xmas-date-pill today-pill">${escapeHtml(day.dateLabel)}</span>
           <span class="xmas-reminder-theme">✦ ${escapeHtml(day.themeWord)}</span>
         </div>

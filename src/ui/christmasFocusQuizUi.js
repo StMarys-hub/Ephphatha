@@ -13,17 +13,17 @@
 import {
   YALDA_FINALE_QUIZ,
   checkYaldaQuizAnswer,
+  getChristmasQuizLockedMessage,
   getDailyFocusEntry,
   getDailyFocusQuestion,
   getDailyFocusStats,
-  getDaysUntilYalda,
   getYaldaFinaleOutcome,
+  isChristmasQuizUnlocked,
   isDailyFocusUnlocked,
-  isYaldaChristmasDay,
   loadYaldaQuizRecord,
   saveYaldaQuizResult,
   submitDailyFocusAnswer
-} from '../domain/christmasFocusQuiz.js?v=3.7.6';
+} from '../domain/christmasFocusQuiz.js?v=3.7.7';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -51,6 +51,7 @@ export function renderDailyFocusCardHtml(day, langMode = 'bilingual', now = new 
   const entry = entryOverride || getDailyFocusEntry(day.day);
   const hasAnswered = Boolean(entry && Number.isInteger(entry.selectedIndex));
   const isDay25 = day.day === 25;
+  const quizGate = isDay25 ? isChristmasQuizUnlocked(now) : null;
 
   const kickerLabel = isDay25
     ? (isMlOnly ? '✝️ തിരുപ്പിറവി തിരുനാൾ • വായനാപരിശോധന' : '✝️ FEAST OF THE NATIVITY • READING FOCUS CHECK')
@@ -181,17 +182,27 @@ export function renderDailyFocusCardHtml(day, langMode = 'bilingual', now = new 
       ${feedbackHtml}
 
       ${isDay25 ? `
-        <div class="xmas-day25-quiz-cta">
+        <div class="xmas-day25-quiz-cta ${quizGate.unlocked ? '' : 'is-sealed'}">
           <div class="xmas-day25-quiz-cta-text">
             <strong class="${isMlOnly ? 'lang-ml' : ''}" ${isMlOnly ? 'lang="ml"' : ''}>
               ${isMlOnly ? '🌟 ക്രിസ്മസ് ദിന ക്വിസ്' : '🌟 Christmas Day Finale: Journey to Bethlehem Quiz'}
             </strong>
             <span class="${isMlOnly ? 'lang-ml' : ''}" ${isMlOnly ? 'lang="ml"' : ''}>
-              ${isMlOnly ? '10 ചോദ്യങ്ങളിലൂടെ ബേത്‌ലെഹെം യാത്ര ആഘോഷിക്കാം — സീറോ-മലബാർ ക്രിസ്മസ് ആശീർവാദത്തോടെ!' : 'Celebrate the Nativity with 10 interactive questions and a traditional Syro-Malabar Christmas blessing!'}
+              ${quizGate.unlocked
+                ? (isMlOnly ? '10 ചോദ്യങ്ങളിലൂടെ ബേത്‌ലെഹെം യാത്ര ആഘോഷിക്കാം — സീറോ-മലബാർ ക്രിസ്മസ് ആശീർവാദത്തോടെ!' : 'Celebrate the Nativity with 10 interactive questions and a traditional Syro-Malabar Christmas blessing!')
+                : (isMlOnly ? 'ഈ ക്വിസ് ക്രിസ്മസ് ദിനത്തിൽ (ഡിസംബർ 25) മാത്രമേ തുറക്കൂ.' : 'This special finale quiz opens exclusively on Christmas Day (December 25).')}
             </span>
           </div>
-          <button type="button" class="xmas-primary-btn" id="btn-day25-start-yalda-quiz">
-            <span>🎄 ${isMlOnly ? 'ക്രിസ്മസ് ക്വിസ് തുടങ്ങാം' : 'Start Christmas Quiz'}</span>
+          <button
+            type="button"
+            class="xmas-primary-btn ${quizGate.unlocked ? '' : 'is-locked'}"
+            id="btn-day25-start-yalda-quiz"
+            ${quizGate.unlocked ? '' : 'aria-disabled="true"'}
+          >
+            <span aria-hidden="true">${quizGate.unlocked ? '🎄' : '🔒'}</span>
+            <span class="${isMlOnly ? 'lang-ml' : ''}" ${isMlOnly ? 'lang="ml"' : ''}>${quizGate.unlocked
+              ? (isMlOnly ? 'ക്രിസ്മസ് ക്വിസ് തുടങ്ങാം' : 'Start Christmas Quiz')
+              : (isMlOnly ? 'ഡിസംബർ 25-ന് തുറക്കും' : 'Opens Dec 25 (Christmas Day)')}</span>
           </button>
         </div>
       ` : ''}
@@ -256,32 +267,36 @@ export function renderOverviewYaldaCardHtml(stats, langMode = 'bilingual', now =
   const isMlOnly = langMode === 'ml';
   const focusStats = getDailyFocusStats();
   const quizRecord = loadYaldaQuizRecord();
-  const isYalda = isYaldaChristmasDay(now);
-  const daysLeft = getDaysUntilYalda(now);
-  const highlightMode = isYalda || stats.allComplete;
+  const quizGate = isChristmasQuizUnlocked(now);
+  const isChristmasDay = quizGate.unlocked;
+  const daysLeft = quizGate.daysRemaining;
+  const highlightMode = isChristmasDay;
 
   const badgeText = isMlOnly
-    ? (isYalda
-      ? '🌟 തിരുപ്പിറവി (ക്രിസ്മസ്) ക്വിസ് • ഇന്ന്'
+    ? (isChristmasDay
+      ? '🌟 തിരുപ്പിറവി (ക്രിസ്മസ്) ക്വിസ് • ഇന്ന് തുറന്നു'
       : (stats.allComplete
-        ? '🌟 25 വായനകളും പൂർത്തിയായി • ക്രിസ്മസ് ക്വിസ്'
+        ? '🌟 25 വായനകളും പൂർത്തിയായി • ഡിസംബർ 25-ന് തുറക്കും'
         : (daysLeft > 0
-          ? `🎄 ക്രിസ്മസ് ദിന ക്വിസ് • ക്രിസ്മസിന് ${daysLeft} ദിവസം`
-          : '🎄 ക്രിസ്മസ് ദിന ക്വിസ് • ബേത്‌ലെഹെം യാത്ര')))
-    : (isYalda
+          ? `🔒 ക്രിസ്മസ് ദിന ക്വിസ് • ക്രിസ്മസിന് ${daysLeft} ദിവസം`
+          : '🔒 ക്രിസ്മസ് ദിന ക്വിസ് • ഡിസംബർ 25-ന് മാത്രം')))
+    : (isChristmasDay
       ? '🌟 CHRISTMAS DAY FINALE • LIVE TODAY'
       : (stats.allComplete
-        ? '🌟 ALL 25 READINGS COMPLETE • CHRISTMAS FINALE READY'
+        ? '🌟 ALL 25 READINGS COMPLETE • OPENS DEC 25'
         : (daysLeft > 0
-          ? `🎄 CHRISTMAS DAY FINALE • ${daysLeft} ${daysLeft === 1 ? 'DAY' : 'DAYS'} TO CHRISTMAS`
-          : '🎄 CHRISTMAS DAY FINALE • JOURNEY TO BETHLEHEM QUIZ')));
+          ? `🔒 CHRISTMAS DAY FINALE • ${daysLeft} ${daysLeft === 1 ? 'DAY' : 'DAYS'} TO CHRISTMAS`
+          : '🔒 CHRISTMAS DAY FINALE • OPENS DEC 25 ONLY')));
 
-  const ctaLabel = quizRecord
-    ? (isMlOnly ? '🎄 ക്വിസ് വീണ്ടും കളിക്കാം' : '🎄 Retake Christmas Quiz')
-    : (isMlOnly ? '🎄 ക്രിസ്മസ് ക്വിസ് തുടങ്ങാം' : '🎄 Start Christmas Quiz');
+  const ctaIcon = isChristmasDay ? '🎄' : '🔒';
+  const ctaText = isChristmasDay
+    ? (quizRecord
+      ? (isMlOnly ? 'ക്വിസ് വീണ്ടും കളിക്കാം' : 'Retake Christmas Quiz')
+      : (isMlOnly ? 'ക്രിസ്മസ് ക്വിസ് തുടങ്ങാം' : 'Start Christmas Quiz'))
+    : (isMlOnly ? 'ഡിസംബർ 25-ന് (ക്രിസ്മസ് ദിനം) തുറക്കും' : 'Opens on Christmas Day (Dec 25)');
 
   return `
-    <section class="xmas-yalda-card ${highlightMode ? 'is-yalda-live' : ''}" aria-labelledby="xmas-yalda-card-title">
+    <section class="xmas-yalda-card ${highlightMode ? 'is-yalda-live' : 'is-quiz-sealed'}" aria-labelledby="xmas-yalda-card-title">
       <div class="xmas-yalda-card-top">
         <span class="xmas-yalda-badge ${isMlOnly ? 'lang-ml' : ''}" ${isMlOnly ? 'lang="ml"' : ''}>${escapeHtml(badgeText)}</span>
         ${quizRecord ? `
@@ -294,12 +309,16 @@ export function renderOverviewYaldaCardHtml(stats, langMode = 'bilingual', now =
           ${showEn ? `<h3 id="xmas-yalda-card-title">Journey to Bethlehem — Christmas Quiz</h3>` : `<h3 id="xmas-yalda-card-title" class="lang-ml" lang="ml">ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര — ക്രിസ്മസ് ക്വിസ്</h3>`}
           ${showEn && showMl ? `<p class="xmas-yalda-card-ml lang-ml" lang="ml">ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര — തിരുപ്പിറവി ക്രിസ്മസ് ക്വിസ് (10 ചോദ്യങ്ങൾ)</p>` : ''}
           ${showEn ? `
-            <p class="xmas-yalda-card-desc">
-              Celebrate Christmas Day (the Feast of the Nativity) with 10 thoughtful questions — one at a time — across our 25-day Season of <em>Subara</em> (Annunciation) readings, concluding with a traditional Syro-Malabar Christmas blessing.
+            <p class="xmas-yalda-card-desc" id="xmas-yalda-card-desc">
+              ${isChristmasDay
+                ? 'Celebrate Christmas Day (the Feast of the Nativity) with 10 thoughtful questions — one at a time — across our 25-day Season of <em>Subara</em> (Annunciation) readings, concluding with a traditional Syro-Malabar Christmas blessing.'
+                : 'Sealed until <strong>Christmas Day (December 25)</strong> — prepare by completing each day’s Reading Focus Check as we journey toward Bethlehem.'}
             </p>
           ` : `
-            <p class="xmas-yalda-card-desc lang-ml" lang="ml">
-              25 ദിവസത്തെ മംഗളവാർത്താക്കാല വായനകളെ ആസ്പദമാക്കിയുള്ള 10 നല്ല ചോദ്യങ്ങളിലൂടെ തിരുപ്പിറവി ആഘോഷിക്കാം — സീറോ-മലബാർ ക്രിസ്മസ് ആശീർവാദത്തോടെ!
+            <p class="xmas-yalda-card-desc lang-ml" lang="ml" id="xmas-yalda-card-desc">
+              ${isChristmasDay
+                ? '25 ദിവസത്തെ മംഗളവാർത്താക്കാല വായനകളെ ആസ്പദമാക്കിയുള്ള 10 നല്ല ചോദ്യങ്ങളിലൂടെ തിരുപ്പിറവി ആഘോഷിക്കാം — സീറോ-മലബാർ ക്രിസ്മസ് ആശീർവാദത്തോടെ!'
+                : 'ക്രിസ്മസ് ദിനത്തിൽ (ഡിസംബർ 25) മാത്രം തുറക്കുന്ന പ്രത്യേക ക്വിസ് — ഓരോ ദിവസത്തെയും വായനാപരിശോധന പൂർത്തിയാക്കി തയ്യാറെടുക്കാം.'}
             </p>
           `}
           <div class="xmas-yalda-mini-stats">
@@ -308,8 +327,15 @@ export function renderOverviewYaldaCardHtml(stats, langMode = 'bilingual', now =
         </div>
 
         <div class="xmas-yalda-card-actions">
-          <button type="button" class="xmas-primary-btn xmas-yalda-start-btn" id="btn-start-christmas-quiz">
-            <span>${ctaLabel}</span>
+          <button
+            type="button"
+            class="xmas-primary-btn xmas-yalda-start-btn ${isChristmasDay ? '' : 'is-locked'}"
+            id="btn-start-christmas-quiz"
+            aria-describedby="xmas-yalda-card-desc"
+            ${isChristmasDay ? '' : 'aria-disabled="true"'}
+          >
+            <span aria-hidden="true">${ctaIcon}</span>
+            <span class="${isMlOnly ? 'lang-ml' : ''}" ${isMlOnly ? 'lang="ml"' : ''}>${escapeHtml(ctaText)}</span>
           </button>
         </div>
       </div>
@@ -365,7 +391,16 @@ export function closeYaldaQuizModal() {
   previousFocusSelector = null;
 }
 
-export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', showToast = null, onQuizFinished = null, onComplete = null } = {}) {
+export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', showToast = null, onQuizFinished = null, onComplete = null, now = new Date() } = {}) {
+  const sessionOpenedAt = now instanceof Date ? now : new Date();
+  const quizGate = isChristmasQuizUnlocked(sessionOpenedAt);
+  if (!quizGate.unlocked) {
+    if (typeof showToast === 'function') {
+      showToast(getChristmasQuizLockedMessage(quizGate, langMode));
+    }
+    return false;
+  }
+
   closeYaldaQuizModal();
   previousFocusedEl = document.activeElement;
   previousFocusSelector = previousFocusedEl && previousFocusedEl.id ? `#${previousFocusedEl.id}` : '#btn-start-christmas-quiz';
@@ -581,7 +616,7 @@ export function openYaldaQuizModal({ langMode = 'bilingual', readerName = '', sh
         btn.addEventListener('click', () => {
           if (session.currentAnswerResult) return;
           const idx = Number(btn.getAttribute('data-yalda-opt'));
-          const evaluated = checkYaldaQuizAnswer(session.currentIndex, idx);
+          const evaluated = checkYaldaQuizAnswer(session.currentIndex, idx, sessionOpenedAt);
           if (!evaluated) return;
           session.currentAnswerResult = evaluated;
           if (evaluated.isCorrect) session.score++;

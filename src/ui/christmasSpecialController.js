@@ -12,13 +12,14 @@ import {
   CHRISTMAS_SECTIONS,
   CHRISTMAS_SPECIAL_CONFIG,
   getChristmasDayByNumber,
+  getChristmasDayCardVisual,
   getChristmasSectionById,
   getChristmasStats,
   getChristmasTodayInfo,
   isChristmasDayComplete,
   loadChristmasProgress,
   toggleChristmasDayComplete
-} from '../domain/christmasSpecial.js?v=3.6.5';
+} from '../domain/christmasSpecial.js?v=3.7.7';
 import {
   ENGLISH_BIBLE_VERSIONS,
   fetchPassageWithFailover,
@@ -37,7 +38,7 @@ import {
 import {
   initChristmas5AmReminder,
   openMorningReminderModal
-} from './christmasReminder.js?v=3.7.4';
+} from './christmasReminder.js?v=3.7.7';
 import {
   bumpCachedChristmasGlimpseReadingDelta,
   fetchChristmasFellowshipGlimpse,
@@ -45,19 +46,21 @@ import {
   getChristmasReaderName,
   sendChristmasBeacon,
   setChristmasReaderName
-} from '../adapters/christmasBeaconAdapter.js?v=3.7.6';
+} from '../adapters/christmasBeaconAdapter.js?v=3.7.7';
 import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
 import {
   DAILY_FOCUS_STORAGE_KEY,
-  YALDA_QUIZ_STORAGE_KEY
-} from '../domain/christmasFocusQuiz.js?v=3.7.6';
+  YALDA_QUIZ_STORAGE_KEY,
+  getChristmasQuizLockedMessage,
+  isChristmasQuizUnlocked
+} from '../domain/christmasFocusQuiz.js?v=3.7.7';
 import {
   bindDailyFocusEvents,
   closeYaldaQuizModal,
   openYaldaQuizModal,
   renderDailyFocusCardHtml,
   renderOverviewYaldaCardHtml
-} from './christmasFocusQuizUi.js?v=3.7.6';
+} from './christmasFocusQuizUi.js?v=3.7.7';
 
 const VALID_LANG_MODES = ['bilingual', 'en', 'ml'];
 
@@ -569,6 +572,7 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
   const stats = getChristmasStats(christmasState.progressMap);
   const todayInfo = getChristmasTodayInfo(christmasState.progressMap);
   const featuredDay = getChristmasDayByNumber(todayInfo.featuredDay);
+  const featuredVisual = getChristmasDayCardVisual(featuredDay.day);
   const featuredDone = isChristmasDayComplete(featuredDay.day, christmasState.progressMap);
   const milestone = getMilestoneMessage(stats.completedCount);
   const readerName = getChristmasReaderName();
@@ -724,12 +728,21 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
             </div>
           </div>
 
-          <!-- Featured Today's Reading CTA Card -->
-          <div class="xmas-today-spotlight">
+          <!-- Featured Today's Reading CTA Card (Visually Distinct Per Day) -->
+          <div
+            class="xmas-today-spotlight"
+            data-day-palette="${featuredVisual.palette}"
+            data-day-pattern="${featuredVisual.pattern}"
+          >
+            <span class="xmas-day-watermark" aria-hidden="true">${featuredVisual.dayNumPadded}</span>
             <div class="xmas-today-spotlight-info">
-              <div class="xmas-today-spotlight-kicker">
-                ${todayInfo.isDecemberWindow ? `TODAY’S READING • ${escapeHtml(featuredDay.dateLabel.toUpperCase())}` : `CONTINUE YOUR JOURNEY • ${escapeHtml(featuredDay.dateLabel.toUpperCase())}`}
-                ${featuredDone ? ' • ✓ COMPLETED' : ''}
+              <div class="xmas-today-spotlight-top-row">
+                <span class="xmas-day-medallion" aria-hidden="true">${featuredVisual.icon}</span>
+                <div class="xmas-today-spotlight-kicker">
+                  ${todayInfo.isDecemberWindow ? `TODAY’S READING • ${escapeHtml(featuredDay.dateLabel.toUpperCase())}` : `CONTINUE YOUR JOURNEY • ${escapeHtml(featuredDay.dateLabel.toUpperCase())}`}
+                  ${featuredDone ? ' • ✓ COMPLETED' : ''}
+                </div>
+                <span class="xmas-today-theme-pill">✦ ${escapeHtml(featuredDay.themeWord)}</span>
               </div>
               <div class="xmas-today-spotlight-title">
                 ${escapeHtml(featuredDay.ref)} — <em>${escapeHtml(featuredDay.title)}</em>
@@ -909,6 +922,12 @@ function bindOverviewEvents(container) {
 }
 
 function launchYaldaQuiz() {
+  const gate = isChristmasQuizUnlocked();
+  if (!gate.unlocked) {
+    showChristmasToast(getChristmasQuizLockedMessage(gate, christmasState.langMode));
+    return;
+  }
+
   stopSpeech();
   dismissFellowshipGlimpse(true);
   sendChristmasBeacon({
@@ -1563,6 +1582,20 @@ export async function bootstrapChristmasSpecialApp() {
         }
       }
     } else if (e.key === CHRISTMAS_SPECIAL_CONFIG.storageKey || e.key === null) {
+      openChristmasDayReader(christmasState.selectedDay, { pushHash: false, preserveScroll: true });
+    }
+  });
+
+  // Refresh daily opening card & Dec 25 quiz lock automatically after midnight rollover
+  let lastRenderedDateKey = new Date().toDateString();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const currentKey = new Date().toDateString();
+    if (currentKey === lastRenderedDateKey) return;
+    lastRenderedDateKey = currentKey;
+    if (christmasState.screen === 'overview') {
+      renderOverviewScreen();
+    } else {
       openChristmasDayReader(christmasState.selectedDay, { pushHash: false, preserveScroll: true });
     }
   });

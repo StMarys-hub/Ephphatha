@@ -114,7 +114,7 @@ import {
   bindHiddenModeUnlockGesture,
   isChristmasSpecialActive,
   syncChristmasModeFromUrl
-} from '../domain/christmasSpecial.js?v=3.6.5';
+} from '../domain/christmasSpecial.js?v=3.7.7';
 import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
 
 const appState = {
@@ -196,7 +196,7 @@ export async function bootstrapEphphathaApp() {
     syncFullscreenUiState();
 
     await initLocalVault().catch(() => {});
-    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js?v=3.7.6');
+    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js?v=3.7.7');
     await bootstrapChristmasSpecialApp();
     return;
   }

@@ -5,7 +5,7 @@
  */
 
 import { SPECIAL_EDITIONS } from '../domain/specialEditionsRegistry.js?v=3.6.5';
-import { setFullAppOverride } from '../domain/christmasSpecial.js?v=3.6.5';
+import { setFullAppOverride } from '../domain/christmasSpecial.js?v=3.7.7';
 
 let activeKeyDownHandler = null;
 let previousFocusEl = null;

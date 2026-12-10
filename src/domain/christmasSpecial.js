@@ -733,6 +733,34 @@ export function getChristmasDayByNumber(dayNum) {
   return CHRISTMAS_25_DAYS.find(d => d.day === n) || CHRISTMAS_25_DAYS[0];
 }
 
+const CHRISTMAS_DAY_ICONS = Object.freeze([
+  '🕯️', '☀️', '🌿', '🍞', '👑',
+  '🪔', '🕊️', '🌙', '⛰️', '🎵',
+  '✍️', '🌅', '📜', '💧', '🏠',
+  '✝️', '🌍', '🏛️', '🥾', '✨',
+  '🪵', '🎺', '🐑', '⭐', '🌟'
+]);
+
+/**
+ * Returns deterministic, visually distinct per-day opening-card styling tokens
+ * so no two adjacent days (day - 1, day, day + 1) look visually identical.
+ *
+ * - palette: Cool <-> Warm ping-pong ('0'..'6'), with dedicated 'christmas' on Day 25
+ * - pattern: 3 distinct geometric accent motifs ('0' = top ribbon, '1' = left double pillar, '2' = corner starlight glow)
+ * - icon: 25 unique passage-matched sacred symbols
+ */
+export function getChristmasDayCardVisual(dayNum) {
+  const n = Number(dayNum);
+  const safeDay = Number.isInteger(n) && n >= 1 && n <= 25 ? n : 1;
+  return {
+    day: safeDay,
+    palette: safeDay === 25 ? 'christmas' : String((safeDay - 1) % 7),
+    pattern: String((safeDay - 1) % 3),
+    icon: CHRISTMAS_DAY_ICONS[safeDay - 1] || '✦',
+    dayNumPadded: String(safeDay).padStart(2, '0')
+  };
+}
+
 export function getChristmasSectionById(sectionId) {
   return CHRISTMAS_SECTIONS.find(s => s.id === sectionId) || CHRISTMAS_SECTIONS[0];
 }
