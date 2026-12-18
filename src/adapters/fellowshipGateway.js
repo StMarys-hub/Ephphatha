@@ -27,7 +27,7 @@ import { enqueueCloudSyncMutation } from './syncWorkerClient.js';
 import {
   fetchCohortFromGoogleSheet,
   syncCohortToGoogleSheet
-} from './googleSheetsAdapter.js';
+} from './googleSheetsAdapter.js?v=3.7.8';
 
 const INVITE_CODE_REGEX = /^[A-Z2-9]{6,10}$/;
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

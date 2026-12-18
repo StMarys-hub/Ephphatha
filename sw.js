@@ -1,11 +1,11 @@
 /**
- * EPHPHATHA SERVICE WORKER (v3.7.7)
+ * EPHPHATHA SERVICE WORKER (v3.7.8)
  * - HTML navigations: Network-First with Offline Cache Fallback (fresh deploys load immediately)
  * - Static JS / CSS / Fonts / JSON: Stale-While-Revalidate with normalized cache keys
  *   (preserves `?v=` version query strings so deploys never serve mismatched stale modules)
  */
 
-const CACHE_NAME = 'ephphatha-sanctuary-v3.7.7';
+const CACHE_NAME = 'ephphatha-sanctuary-v3.7.8';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -38,6 +38,7 @@ const CORE_ASSETS = [
   './src/domain/specialEditionsRegistry.js',
   './src/domain/canonicalBible.js',
   './src/domain/periods.js',
+  './src/domain/readingPlanSchedule.js',
   './src/domain/biyReadingPlan365.js',
   './src/domain/periodRecapCard.js',
   './src/domain/dailyTitles.js',

@@ -11,7 +11,7 @@
  *  - Never blocks UI: fire-and-forget async POST with `keepalive: true`.
  */
 
-import { getGoogleSheetsSyncUrl } from './googleSheetsAdapter.js?v=3.7.3';
+import { getGoogleSheetsSyncUrl } from './googleSheetsAdapter.js?v=3.7.8';
 import {
   CHRISTMAS_SPECIAL_CONFIG,
   getChristmasStats,

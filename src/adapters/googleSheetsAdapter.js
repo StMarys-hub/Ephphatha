@@ -16,6 +16,16 @@ export const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbyNDk
 const STORAGE_KEY_SHEETS_URL = 'ephphatha_sheets_sync_url';
 const listeners = new Set();
 
+function safeLsGet(key, fallback = '') {
+  if (typeof localStorage === 'undefined') return fallback;
+  try {
+    const val = localStorage.getItem(key);
+    return val === null ? fallback : val;
+  } catch (_) {
+    return fallback;
+  }
+}
+
 export function onGoogleSheetsSyncStatus(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -81,7 +91,7 @@ function getCandidateEndpoints() {
   }
 
   // Edge Proxy route
-  const edgeProxy = (localStorage.getItem('ephphatha_edge_proxy_url') || 'https://ephphatha-edge-proxy.jimmymj.workers.dev').replace(/\/+$/, '');
+  const edgeProxy = (safeLsGet('ephphatha_edge_proxy_url') || 'https://ephphatha-edge-proxy.jimmymj.workers.dev').replace(/\/+$/, '');
   endpoints.push({ url: `${edgeProxy}/api/sheet-proxy`, isDirect: false });
 
   // Local development route
@@ -265,18 +275,19 @@ export async function syncUserDataToGoogleSheet(userProfile, progressMap) {
 
   const payload = {
     user: {
-      userId: userProfile.credentialIdHex || userProfile.userId || localStorage.getItem('ephphatha_member_id_v3'),
-      displayName: userProfile.displayName || localStorage.getItem('ephphatha_member_name_v3') || 'Pilgrim',
+      userId: userProfile.credentialIdHex || userProfile.userId || safeLsGet('ephphatha_member_id_v3'),
+      displayName: userProfile.displayName || safeLsGet('ephphatha_member_name_v3') || 'Pilgrim',
       email: userProfile.email || '',
       authMethod: userProfile.authMethod || 'WebAuthn / Passkey',
       streakDays: Number(userProfile.streakDays || 0),
       graceShields: Number(userProfile.graceShields !== undefined ? userProfile.graceShields : 2),
-      activeCohortCode: userProfile.activeCohortCode || localStorage.getItem('ephphatha_active_cohort_code_v3') || '',
-      lastActiveDay: Number(userProfile.selectedDay || localStorage.getItem('ephphatha_selected_day') || 1),
-      preferredBibleVersion: userProfile.preferredBibleVersion || localStorage.getItem('ephphatha_preferred_bible_version') || 'NABRE',
-      langPreference: userProfile.langPreference || localStorage.getItem('ephphatha_lang_mode') || 'bilingual',
-      verseWeight: userProfile.verseWeight || localStorage.getItem('ephphatha_verse_weight') || 'strong',
-      showLatinVulgate: userProfile.showLatinVulgate !== undefined ? userProfile.showLatinVulgate : (localStorage.getItem('ephphatha_show_latin') === 'true')
+      activeCohortCode: userProfile.activeCohortCode || safeLsGet('ephphatha_active_cohort_code_v3'),
+      lastActiveDay: Number(userProfile.selectedDay || safeLsGet('ephphatha_selected_day', '1') || 1),
+      preferredBibleVersion: userProfile.preferredBibleVersion || safeLsGet('ephphatha_preferred_bible_version', 'NABRE') || 'NABRE',
+      langPreference: userProfile.langPreference || safeLsGet('ephphatha_lang_mode', 'bilingual') || 'bilingual',
+      verseWeight: userProfile.verseWeight || safeLsGet('ephphatha_verse_weight', 'strong') || 'strong',
+      showLatinVulgate: userProfile.showLatinVulgate !== undefined ? userProfile.showLatinVulgate : (safeLsGet('ephphatha_show_latin') === 'true'),
+      readingStartDate: userProfile.readingStartDate !== undefined ? String(userProfile.readingStartDate || '') : safeLsGet('ephphatha_reading_start_date', '')
     },
     progress: progressMap ? Object.values(progressMap) : []
   };

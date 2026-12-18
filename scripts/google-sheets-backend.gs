@@ -44,7 +44,8 @@ const SHEET_HEADERS = {
     'lang_preference',
     'verse_weight',
     'show_latin_vulgate',
-    'updated_at'
+    'updated_at',
+    'reading_start_date'
   ],
   [SHEET_NAMES.PROGRESS]: [
     'user_id',
@@ -294,12 +295,27 @@ function normalizeSheetHeadersIfNeeded_(sheet, sheetName, canonicalHeaders) {
     }
   }
 
-  // SELF-HEALING FIX 2: Users sheet has older 6-column or 9-column headers
+  // SELF-HEALING FIX 2: Users sheet has older 6-column, 9-column, or 13-column headers
   if (sheetName === SHEET_NAMES.USERS) {
-    if (lastCol < canonicalHeaders.length || !headerExists_(currentHeaders, 'preferred_bible_version')) {
+    if (sheet.getMaxColumns() < canonicalHeaders.length) {
+      sheet.insertColumnsAfter(sheet.getMaxColumns(), canonicalHeaders.length - sheet.getMaxColumns());
+    }
+    if (!headerExists_(currentHeaders, 'preferred_bible_version')) {
       sheet.getRange(1, 1, 1, canonicalHeaders.length).setValues([canonicalHeaders]);
       sheet.setFrozenRows(1);
       formatHeaderRow_(sheet, canonicalHeaders.length);
+      sheet.getRange(2, canonicalHeaders.length, Math.max(1, sheet.getMaxRows() - 1), 1).setNumberFormat('@');
+      return;
+    }
+    if (!headerExists_(currentHeaders, 'reading_start_date')) {
+      var targetCol = Math.max(lastCol + 1, canonicalHeaders.length);
+      if (sheet.getMaxColumns() < targetCol) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), targetCol - sheet.getMaxColumns());
+      }
+      sheet.getRange(1, targetCol).setValue('reading_start_date');
+      sheet.setFrozenRows(1);
+      formatHeaderRow_(sheet, targetCol);
+      sheet.getRange(2, targetCol, Math.max(1, sheet.getMaxRows() - 1), 1).setNumberFormat('@');
       return;
     }
   }
@@ -487,7 +503,8 @@ function handleGetUser_(ss, payload) {
         langPreference: String(getColVal_(row, uMap, ['lang_preference', 'language'], 'bilingual')),
         verseWeight: String(getColVal_(row, uMap, ['verse_weight', 'font_weight'], 'strong')),
         showLatinVulgate: Boolean(getColVal_(row, uMap, ['show_latin_vulgate', 'latin'], false)),
-        updatedAt: String(getColVal_(row, uMap, ['updated_at', 'timestamp'], ''))
+        updatedAt: String(getColVal_(row, uMap, ['updated_at', 'timestamp'], '')),
+        readingStartDate: sanitizeIsoDateCell_(getColVal_(row, uMap, ['reading_start_date', 'start_date'], ''), ss.getSpreadsheetTimeZone())
       };
       break;
     }
@@ -588,7 +605,11 @@ function handleSaveUser_(ss, payload) {
       var finalVersion = user.preferredBibleVersion || getColVal_(existingRow, uMap, ['preferred_bible_version', 'bible_version'], 'POC');
       var finalLang = user.langPreference || getColVal_(existingRow, uMap, ['lang_preference', 'language'], 'bilingual');
       var finalWeight = user.verseWeight || getColVal_(existingRow, uMap, ['verse_weight', 'font_weight'], 'strong');
+      var sheetTz = ss.getSpreadsheetTimeZone();
       var finalLatin = user.showLatinVulgate !== undefined ? Boolean(user.showLatinVulgate) : Boolean(getColVal_(existingRow, uMap, ['show_latin_vulgate', 'latin'], false));
+      var finalStartDate = user.readingStartDate !== undefined
+        ? sanitizeIsoDateCell_(user.readingStartDate, sheetTz)
+        : sanitizeIsoDateCell_(getColVal_(existingRow, uMap, ['reading_start_date', 'start_date'], ''), sheetTz);
 
       displayName = finalName;
       userValues = [
@@ -604,10 +625,13 @@ function handleSaveUser_(ss, payload) {
         finalLang,
         finalWeight,
         finalLatin,
-        nowIso
+        nowIso,
+        finalStartDate
       ];
+      usersSheet.getRange(foundIndex, 14).setNumberFormat('@');
       usersSheet.getRange(foundIndex, 1, 1, userValues.length).setValues([userValues]);
     } else {
+      var newSheetTz = ss.getSpreadsheetTimeZone();
       userValues = [
         userId,
         displayName,
@@ -621,9 +645,12 @@ function handleSaveUser_(ss, payload) {
         String(user.langPreference || 'bilingual'),
         String(user.verseWeight || 'strong'),
         Boolean(user.showLatinVulgate),
-        nowIso
+        nowIso,
+        sanitizeIsoDateCell_(user.readingStartDate, newSheetTz)
       ];
-      usersSheet.appendRow(userValues);
+      var nextRowIdx = usersSheet.getLastRow() + 1;
+      usersSheet.getRange(nextRowIdx, 14).setNumberFormat('@');
+      usersSheet.getRange(nextRowIdx, 1, 1, userValues.length).setValues([userValues]);
     }
 
     // Save progress records if provided
@@ -1242,4 +1269,30 @@ function handleCleanupChristmasStats_(ss) {
 function cleanupChristmasStatsSheet() {
   var ss = getSpreadsheet_();
   return handleCleanupChristmasStats_(ss);
+}
+
+/**
+ * Validates and normalizes a reading_start_date value (strict YYYY-MM-DD, 2000..2100).
+ * Uses spreadsheet timezone (never UTC) for Date cells to prevent positive-UTC off-by-1 shift;
+ * rejects formulas or invalid calendar dates.
+ */
+function sanitizeIsoDateCell_(raw, timeZone) {
+  if (!raw) return '';
+  if (raw instanceof Date && !isNaN(raw.getTime())) {
+    var tz = timeZone || Session.getScriptTimeZone() || 'UTC';
+    var formatted = Utilities.formatDate(raw, tz, 'yyyy-MM-dd');
+    return sanitizeIsoDateCell_(formatted, tz);
+  }
+  var s = String(raw).trim();
+  var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!match) return '';
+  var yr = Number(match[1]);
+  var mo = Number(match[2]);
+  var da = Number(match[3]);
+  if (yr < 2000 || yr > 2100 || mo < 1 || mo > 12 || da < 1 || da > 31) return '';
+  var probe = new Date(Date.UTC(yr, mo - 1, da));
+  if (probe.getUTCFullYear() !== yr || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== da) {
+    return '';
+  }
+  return s;
 }

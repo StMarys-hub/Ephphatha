@@ -23,8 +23,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=3.7.7" />
-  <link rel="stylesheet" href="./src/styles/christmasSpecial.css?v=3.7.7" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=3.7.8" />
+  <link rel="stylesheet" href="./src/styles/christmasSpecial.css?v=3.7.8" />
 </head>
 <body>
   <!-- ========================================================================
@@ -144,6 +144,20 @@
               </span>
               <span id="btn-home-play-audio-label">Play Day 1 Audio (ML)</span>
             </button>
+          </div>
+          <div class="home-schedule-strip" id="home-schedule-strip">
+            <span class="home-schedule-today-badge" id="home-schedule-today-badge">
+              <span class="today-pulse-dot" aria-hidden="true"></span>
+              <span id="home-schedule-today-text">Today • Day 1</span>
+            </span>
+            <div class="home-schedule-actions">
+              <button type="button" class="home-schedule-link-btn hidden" id="btn-home-jump-today">
+                Go to Today's Day ➔
+              </button>
+              <button type="button" class="home-schedule-link-btn subtle" id="btn-home-edit-start-date" aria-label="Change your Reading Plan Start Date">
+                <span id="home-start-date-label">Start: Jan 1</span> <span aria-hidden="true">✎</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -316,6 +330,10 @@
               <select id="day-select-dropdown" class="day-number-select" aria-label="Select Day (1 to 365)"></select>
               <button type="button" class="nav-step-btn" id="btn-next-day" aria-label="Next Day" title="Next Day">▶</button>
             </div>
+            <button type="button" class="jump-today-nav-btn hidden" id="btn-jump-today-day" title="Jump to Today's Scheduled Day">
+              <span class="today-pulse-dot" aria-hidden="true"></span>
+              <span id="btn-jump-today-day-label">Today</span>
+            </button>
             <button type="button" class="complete-action-btn" id="btn-mark-day-complete" title="Mark Day Complete">
               ☐ Complete
             </button>
@@ -324,6 +342,16 @@
 
         <!-- Compact Day Header & Collapsible Historical Context -->
         <div class="day-hero-card">
+          <div class="hero-day-schedule-row" id="hero-day-schedule-row">
+            <span class="today-day-pill hidden" id="hero-today-indicator">
+              <span class="today-pulse-dot" aria-hidden="true"></span>
+              <span>Today</span>
+              <span class="lang-ml">• ഇന്ന്</span>
+            </span>
+            <button type="button" class="scheduled-date-chip" id="hero-scheduled-date-chip" aria-label="Change your Reading Plan Start Date">
+              <span aria-hidden="true">📅</span> <span id="hero-scheduled-date-text">Jan 1</span> <span class="chip-edit-glyph" aria-hidden="true">✎</span>
+            </button>
+          </div>
           <h2 class="episode-title-en" id="hero-title-en">Day 1: In the Beginning: Creation & Blessing</h2>
           <div class="episode-title-ml lang-ml" id="hero-title-ml">ആദിയിൽ: സൃഷ്ടിയും അനുഗ്രഹവും</div>
 
@@ -608,9 +636,18 @@
                 Tap any day across the 12 periods to open its readings and audio.
               </p>
             </div>
-            <button type="button" class="ergonomic-btn" id="btn-jump-day-157">
-              📖 Day 157 (Mark 7:34)
-            </button>
+            <div class="curriculum-header-actions">
+              <button type="button" class="ergonomic-btn primary-period hidden" id="btn-curriculum-jump-today" title="Jump to Today's Scheduled Reading Day">
+                <span class="today-pulse-dot" aria-hidden="true"></span>
+                <span id="btn-curriculum-jump-today-label">Today: Day 1</span>
+              </button>
+              <button type="button" class="home-schedule-link-btn subtle curriculum-start-date-btn" id="btn-curriculum-edit-start-date" aria-label="Change your Reading Plan Start Date">
+                <span aria-hidden="true">📅</span> <span id="curriculum-start-date-label">Start: Jan 1</span> <span aria-hidden="true">✎</span>
+              </button>
+              <button type="button" class="ergonomic-btn" id="btn-jump-day-157">
+                📖 Day 157 (Mark 7:34)
+              </button>
+            </div>
           </div>
         </div>
         <div id="curriculum-era-milestones-wrap" class="era-milestones-shelf"></div>
@@ -942,6 +979,46 @@
           </p>
           <button type="button" class="ergonomic-btn primary-period settings-cta-btn" id="btn-open-auth-modal">
             <span>👤 Sign In or Create Account</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 1b. Reading Plan Start Date (1st Day of Reading) -->
+      <div class="drawer-section settings-card reading-start-date-card" id="drawer-reading-start-date-section">
+        <div class="settings-card-header">
+          <div class="settings-card-icon-wrap schedule-icon" aria-hidden="true">📅</div>
+          <div class="settings-card-title-wrap">
+            <div class="settings-card-title">Reading Plan Start Date</div>
+            <div class="settings-card-subtitle">Choose when your Day 1 begins (default: Jan 1)</div>
+          </div>
+        </div>
+        <div class="settings-field-group" style="margin-top: 10px;">
+          <label class="settings-field-label" for="input-reading-start-date">
+            <span>1st Day of Reading (Day 1)</span>
+            <span class="lang-ml" style="font-size: 0.74rem; color: var(--text-secondary);">വായന തുടങ്ങുന്ന ദിവസം</span>
+          </label>
+          <div class="start-date-input-row">
+            <input
+              type="date"
+              id="input-reading-start-date"
+              class="sanctuary-input start-date-input"
+              min="2000-01-01"
+              max="2100-12-31"
+              aria-describedby="reading-start-date-summary" />
+          </div>
+          <div class="start-date-presets-row" role="group" aria-label="Quick Start Date Presets">
+            <button type="button" class="settings-action-btn secondary start-date-preset-btn" id="btn-start-date-jan1" aria-pressed="true">
+              Jan 1 (Default)
+            </button>
+            <button type="button" class="settings-action-btn secondary start-date-preset-btn" id="btn-start-date-today" aria-pressed="false">
+              Start Today (Day 1)
+            </button>
+          </div>
+          <div class="start-date-summary-box" id="reading-start-date-summary" role="status" aria-live="polite">
+            Today is Day 1
+          </div>
+          <button type="button" class="ergonomic-btn primary-period hidden" id="btn-jump-to-today-from-settings" style="width: 100%; justify-content: center; margin-top: 8px;">
+            Open Today's Reading ➔
           </button>
         </div>
       </div>
@@ -1948,6 +2025,6 @@
 
 
 
-  <script type="module" src="./src/ui/appBoot.js?v=3.7.7"></script>
+  <script type="module" src="./src/ui/appBoot.js?v=3.7.8"></script>
 </body>
 </html>

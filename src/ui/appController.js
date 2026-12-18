@@ -31,7 +31,7 @@ import {
   setActiveCohortCode,
   supportCohortItem,
   syncMemberProgressToActiveCohort
-} from '../adapters/fellowshipGateway.js?v=3.5.45';
+} from '../adapters/fellowshipGateway.js?v=3.7.8';
 import {
   clearStore,
   deleteRecord,
@@ -51,6 +51,18 @@ import {
 } from '../adapters/syncWorkerClient.js';
 import { buildFull365Curriculum, calculateGraceStreak, getPeriodTokens } from '../domain/periods.js?v=3.5.37';
 import {
+  clearReadingStartDateDirty,
+  formatIsoDateHuman,
+  formatLocalDateIso,
+  getCalendarDateIsoForPlanDay,
+  getDefaultReadingStartDateIso,
+  getReadingScheduleToday,
+  isReadingStartDateDirty,
+  loadStoredReadingStartDate,
+  parseValidIsoDate,
+  saveStoredReadingStartDate
+} from '../domain/readingPlanSchedule.js?v=3.7.8';
+import {
   getGoogleSheetsSyncUrl,
   getCustomGoogleSheetsSyncUrl,
   isDefaultGoogleSheetsUrl,
@@ -62,7 +74,7 @@ import {
   syncUserDataToGoogleSheet,
   syncDayProgressToGoogleSheet,
   onGoogleSheetsSyncStatus
-} from '../adapters/googleSheetsAdapter.js?v=3.7.3';
+} from '../adapters/googleSheetsAdapter.js?v=3.7.8';
 import {
   LECTIO_DIVINA_STEPS,
   shareOrSaveVerseCard,
@@ -117,19 +129,47 @@ import {
 } from '../domain/christmasSpecial.js?v=3.7.7';
 import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
 
+function safeStorageGet(key, fallback = '') {
+  if (typeof localStorage === 'undefined') return fallback;
+  try {
+    const val = localStorage.getItem(key);
+    return val === null ? fallback : val;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function safeStorageSet(key, value) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(key, String(value));
+  } catch (_) {
+    /* ignore quota/private-mode errors */
+  }
+}
+
+const initialReadingStartDate = loadStoredReadingStartDate();
+const storedSelectedDayRaw = safeStorageGet('ephphatha_selected_day', '');
+const initialTodaySchedule = getReadingScheduleToday(initialReadingStartDate);
+const initialSelectedDay = storedSelectedDayRaw
+  ? Math.max(1, Math.min(365, Number(storedSelectedDayRaw) || 1))
+  : (initialTodaySchedule.scheduledDay || 1);
+
 const appState = {
-  theme: localStorage.getItem('ephphatha_theme') || 'dark', // Default to Soft Matte Slate-Charcoal (#181B20)
-  fontScale: localStorage.getItem('ephphatha_font_scale') || '100',
+  theme: safeStorageGet('ephphatha_theme', 'dark') || 'dark', // Default to Soft Matte Slate-Charcoal (#181B20)
+  fontScale: safeStorageGet('ephphatha_font_scale', '100') || '100',
   activeTab: 'home', // 'home' | 'sanctuary' | 'bible' | 'curriculum' | 'fellowship' | 'vault'
   inspectorOpen: window.innerWidth >= 1100, // Closed by default on mobile / tablets
-  selectedDay: Number(localStorage.getItem('ephphatha_selected_day')) || 1,
+  readingStartDate: initialReadingStartDate, // '' means default Jan 1 of current year
+  lastScheduleCheckIso: formatLocalDateIso(),
+  selectedDay: initialSelectedDay,
   activeReadingSlot: 'narrative', // 'narrative' | 'supplemental' | 'psalm_wisdom'
-  langMode: localStorage.getItem('ephphatha_lang_mode') || 'bilingual', // 'bilingual' | 'en' | 'ml'
-  showLatinVulgate: localStorage.getItem('ephphatha_show_latin') === 'true', // Default to false
+  langMode: safeStorageGet('ephphatha_lang_mode', 'bilingual') || 'bilingual', // 'bilingual' | 'en' | 'ml'
+  showLatinVulgate: safeStorageGet('ephphatha_show_latin', 'false') === 'true', // Default to false
   preferredBibleVersion: getPreferredBibleVersion(),
-  verseWeight: localStorage.getItem('ephphatha_verse_weight') || 'strong',
-  englishFont: localStorage.getItem('ephphatha_english_font') || 'crimson',
-  malayalamFont: localStorage.getItem('ephphatha_ml_font') || 'manjari',
+  verseWeight: safeStorageGet('ephphatha_verse_weight', 'strong') || 'strong',
+  englishFont: safeStorageGet('ephphatha_english_font', 'crimson') || 'crimson',
+  malayalamFont: safeStorageGet('ephphatha_ml_font', 'manjari') || 'manjari',
   periods: [],
   scheduleByDay: {},
   currentPassageData: null,
@@ -277,9 +317,33 @@ export async function bootstrapEphphathaApp() {
   renderCurriculumMapView();
   renderVaultView();
   renderUserProfileBadge();
+  renderReadingStartDateSettings();
   renderHomeDashboardView();
   switchMainTab(appState.activeTab);
   initSanctuaryToolbarAutoHideOnScroll();
+
+  // Refresh "Today" indicators automatically across midnight (foreground, focus, or tab return)
+  const checkMidnightRollover = () => {
+    const nowIso = formatLocalDateIso();
+    if (nowIso !== appState.lastScheduleCheckIso) {
+      appState.lastScheduleCheckIso = nowIso;
+      refreshAllReadingScheduleViews();
+    }
+  };
+  const scheduleNextMidnightTick = () => {
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
+    const delayMs = Math.max(1000, Math.min(86400000, nextMidnight.getTime() - now.getTime()));
+    setTimeout(() => {
+      checkMidnightRollover();
+      scheduleNextMidnightTick();
+    }, delayMs);
+  };
+  scheduleNextMidnightTick();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkMidnightRollover();
+  });
+  window.addEventListener('focus', checkMidnightRollover);
 
   // 8. Kick off initial Day render + background hydrations without blocking user taps
   const initialDayPromise = selectDay(appState.selectedDay, { initialBoot: true });
@@ -326,6 +390,7 @@ async function initGoogleSheetsSyncOnBoot() {
         refreshGraceStreakHeader();
         renderCurriculumMapView();
         renderDayHeroCard(appState.scheduleByDay[appState.selectedDay]);
+        renderHomeDashboardView();
         const note = document.getElementById('user-profile-status-note');
         if (note) {
           note.textContent = `✓ Cloud Sync Active: ${userName} (${cloudRes.completedCount} days synced)`;
@@ -627,7 +692,7 @@ async function setDayCompletionStatus(dayNumber, completed, options = {}) {
 export async function selectDay(dayNum, options = {}) {
   const clamped = Math.max(1, Math.min(365, Number(dayNum) || 1));
   appState.selectedDay = clamped;
-  localStorage.setItem('ephphatha_selected_day', String(clamped));
+  safeStorageSet('ephphatha_selected_day', clamped);
 
   const daySchedule = appState.scheduleByDay[clamped];
   if (!daySchedule) return;
@@ -722,14 +787,154 @@ function renderPeriodsRibbon() {
 function populateDayDropdown() {
   const selectEl = document.getElementById('day-select-dropdown');
   if (!selectEl) return;
+  const currentVal = selectEl.value || String(appState.selectedDay || 1);
   selectEl.textContent = '';
 
+  const todaySched = getReadingScheduleToday(appState.readingStartDate);
   for (let d = 1; d <= 365; d++) {
     const item = appState.scheduleByDay[d];
+    if (!item) continue;
     const opt = document.createElement('option');
     opt.value = String(d);
-    opt.textContent = `Day ${d} — ${item.episode_title} (${item.period.name})`;
+    const todayMark = todaySched.scheduledDay === d ? ' ★ Today' : '';
+    opt.textContent = `Day ${d}${todayMark} — ${item.episode_title} (${item.period.name})`;
     selectEl.appendChild(opt);
+  }
+  selectEl.value = currentVal;
+}
+
+let readingStartDateSyncTimer = null;
+let lastSettingsDrawerTrigger = null;
+
+function openSettingsDrawer(triggerEl = null) {
+  lastSettingsDrawerTrigger = triggerEl || document.activeElement || null;
+  document.getElementById('settings-drawer-backdrop')?.classList.remove('hidden');
+  renderReadingStartDateSettings();
+}
+
+function closeSettingsDrawer({ restoreFocus = true } = {}) {
+  const backdrop = document.getElementById('settings-drawer-backdrop');
+  if (!backdrop || backdrop.classList.contains('hidden')) return;
+  backdrop.classList.add('hidden');
+  if (restoreFocus && lastSettingsDrawerTrigger && typeof lastSettingsDrawerTrigger.focus === 'function') {
+    try { lastSettingsDrawerTrigger.focus(); } catch (_) { /* ignore */ }
+  }
+  lastSettingsDrawerTrigger = null;
+}
+
+function renderReadingStartDateSettings() {
+  const sched = getReadingScheduleToday(appState.readingStartDate);
+  const dateInput = document.getElementById('input-reading-start-date');
+  if (dateInput) {
+    dateInput.value = sched.startDateIso;
+  }
+
+  const jan1Btn = document.getElementById('btn-start-date-jan1');
+  if (jan1Btn) {
+    const defaultYear = new Date().getFullYear();
+    jan1Btn.textContent = `Jan 1, ${defaultYear} (Default)`;
+    jan1Btn.classList.toggle('is-active', sched.isDefaultStart);
+    jan1Btn.setAttribute('aria-pressed', sched.isDefaultStart ? 'true' : 'false');
+  }
+
+  const todayBtn = document.getElementById('btn-start-date-today');
+  if (todayBtn) {
+    const isTodayStart = sched.startDateIso === sched.todayIso;
+    todayBtn.classList.toggle('is-active', isTodayStart);
+    todayBtn.setAttribute('aria-pressed', isTodayStart ? 'true' : 'false');
+  }
+
+  const summaryEl = document.getElementById('reading-start-date-summary');
+  const jumpBtn = document.getElementById('btn-jump-to-today-from-settings');
+  const startLabel = formatIsoDateHuman(sched.startDateIso, { includeYear: true });
+
+  if (summaryEl) {
+    if (sched.status === 'active' && sched.scheduledDay) {
+      const dayItem = appState.scheduleByDay[sched.scheduledDay];
+      const periodSuffix = dayItem?.period?.name ? ` • ${dayItem.period.name}` : '';
+      const leapNote = sched.isLeapYearDay366 ? ' Dec 31 leap day joins Day 365.' : '';
+      summaryEl.textContent = `Day 1 began ${startLabel} · Today is Day ${sched.scheduledDay}${periodSuffix}.${leapNote}`;
+    } else if (sched.status === 'upcoming') {
+      const dayWord = sched.daysUntilStart === 1 ? 'day' : 'days';
+      summaryEl.textContent = `Your 365-day journey begins on ${startLabel} (in ${sched.daysUntilStart} ${dayWord}).`;
+    } else {
+      summaryEl.textContent = `You finished the 365-day cycle from ${startLabel}! Tap "Jan 1" or "Start Today" to begin a new year.`;
+    }
+  }
+
+  if (jumpBtn) {
+    if (sched.status === 'active' && sched.scheduledDay) {
+      jumpBtn.classList.remove('hidden');
+      jumpBtn.textContent = `Open Today's Reading (Day ${sched.scheduledDay}) ➔`;
+    } else {
+      jumpBtn.classList.add('hidden');
+    }
+  }
+}
+
+function openReadingStartDateSettings(triggerEl = null) {
+  openSettingsDrawer(triggerEl);
+  const section = document.getElementById('drawer-reading-start-date-section');
+  if (section) {
+    setTimeout(() => {
+      section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('input-reading-start-date')?.focus();
+    }, 80);
+  }
+}
+
+function refreshAllReadingScheduleViews() {
+  populateDayDropdown();
+  renderReadingStartDateSettings();
+  if (appState.scheduleByDay[appState.selectedDay]) {
+    renderDayHeroCard(appState.scheduleByDay[appState.selectedDay]);
+  }
+  renderCurriculumMapView();
+  renderHomeDashboardView();
+}
+
+function scheduleReadingStartDateCloudSync() {
+  if (!appState.userProfile) return;
+  clearTimeout(readingStartDateSyncTimer);
+  readingStartDateSyncTimer = setTimeout(() => {
+    const profilePayload = { ...appState.userProfile, readingStartDate: appState.readingStartDate };
+    syncUserDataToGoogleSheet(profilePayload, getAllRecordsMapSync('progress'))
+      .then((res) => {
+        if (res) clearReadingStartDateDirty();
+      })
+      .catch(() => { /* stays dirty until next online sync */ });
+  }, 400);
+}
+
+function applyReadingStartDateChange(rawIso, { toast = true, syncCloud = true } = {}) {
+  const defaultIso = getDefaultReadingStartDateIso();
+  const parsed = parseValidIsoDate(rawIso);
+  if (rawIso && !parsed) {
+    if (toast) showCloudSyncToast('⚠️ Please choose a valid date (2000–2100)');
+    renderReadingStartDateSettings();
+    return;
+  }
+
+  const effectiveToStore = (!parsed || parsed.iso === defaultIso) ? '' : parsed.iso;
+  appState.readingStartDate = saveStoredReadingStartDate(effectiveToStore, { markDirty: syncCloud });
+  if (appState.userProfile) {
+    appState.userProfile.readingStartDate = appState.readingStartDate;
+  }
+  refreshAllReadingScheduleViews();
+
+  const sched = getReadingScheduleToday(appState.readingStartDate);
+  if (toast) {
+    const startHuman = formatIsoDateHuman(sched.startDateIso, { includeYear: true });
+    const msg = sched.scheduledDay
+      ? `📅 Start date set to ${startHuman} · Today is Day ${sched.scheduledDay}`
+      : (sched.status === 'upcoming'
+        ? `📅 Start date set to ${startHuman} (begins in ${sched.daysUntilStart}d)`
+        : `📅 Start date set to ${startHuman}`);
+    showCloudSyncToast(msg);
+  }
+
+  if (syncCloud) {
+    scheduleReadingStartDateCloudSync();
   }
 }
 
@@ -774,6 +979,44 @@ function renderDayHeroCard(daySchedule) {
 
   const titleEn = document.getElementById('hero-title-en');
   if (titleEn) titleEn.textContent = `Day ${daySchedule.day_number}: ${daySchedule.episode_title}`;
+
+  // Current-Day ("Today") Indication & Scheduled Calendar Date Chip
+  const todaySched = getReadingScheduleToday(appState.readingStartDate);
+  const isTodayDay = todaySched.status === 'active' && todaySched.scheduledDay === daySchedule.day_number;
+
+  const todayPillEl = document.getElementById('hero-today-indicator');
+  if (todayPillEl) {
+    todayPillEl.classList.toggle('hidden', !isTodayDay);
+  }
+
+  const schedDateChip = document.getElementById('hero-scheduled-date-chip');
+  const schedDateText = document.getElementById('hero-scheduled-date-text');
+  if (schedDateChip) {
+    const mappedIso = (isTodayDay && todaySched.isLeapYearDay366)
+      ? todaySched.todayIso
+      : getCalendarDateIsoForPlanDay(appState.readingStartDate, daySchedule.day_number);
+    const mappedHuman = formatIsoDateHuman(mappedIso, { includeYear: true });
+    if (schedDateText) {
+      schedDateText.textContent = mappedHuman;
+    } else {
+      schedDateChip.textContent = `📅 ${mappedHuman}`;
+    }
+    const startHuman = formatIsoDateHuman(todaySched.startDateIso, { includeYear: true });
+    schedDateChip.title = `Day ${daySchedule.day_number} falls on ${mappedHuman} (Start Date: ${startHuman}). Tap to change.`;
+    schedDateChip.setAttribute('aria-label', `Day ${daySchedule.day_number} scheduled for ${mappedHuman}. Change Reading Plan Start Date.`);
+  }
+
+  const jumpTodayNavBtn = document.getElementById('btn-jump-today-day');
+  const jumpTodayNavLabel = document.getElementById('btn-jump-today-day-label');
+  if (jumpTodayNavBtn) {
+    const showJump = todaySched.status === 'active' && Boolean(todaySched.scheduledDay) && todaySched.scheduledDay !== daySchedule.day_number;
+    jumpTodayNavBtn.classList.toggle('hidden', !showJump);
+    if (showJump && jumpTodayNavLabel) {
+      jumpTodayNavLabel.textContent = 'Today';
+      jumpTodayNavBtn.title = `Jump to Today's Reading (Day ${todaySched.scheduledDay})`;
+      jumpTodayNavBtn.setAttribute('aria-label', `Jump to Today's Reading, Day ${todaySched.scheduledDay}`);
+    }
+  }
 
   const titleMl = document.getElementById('hero-title-ml');
   if (titleMl) titleMl.textContent = daySchedule.episode_title_ml || '';
@@ -2063,6 +2306,23 @@ function renderCurriculumMapView() {
   if (!container) return;
   container.textContent = '';
 
+  const todaySched = getReadingScheduleToday(appState.readingStartDate);
+  const jumpTodayBtn = document.getElementById('btn-curriculum-jump-today');
+  const jumpTodayLabel = document.getElementById('btn-curriculum-jump-today-label');
+  if (jumpTodayBtn) {
+    const isActiveToday = todaySched.status === 'active' && Boolean(todaySched.scheduledDay);
+    jumpTodayBtn.classList.toggle('hidden', !isActiveToday);
+    if (isActiveToday && jumpTodayLabel) {
+      jumpTodayLabel.textContent = `Today: Day ${todaySched.scheduledDay}`;
+    }
+  }
+  const startDateLbl = document.getElementById('curriculum-start-date-label');
+  if (startDateLbl) {
+    const parsedStart = parseValidIsoDate(todaySched.startDateIso);
+    const showYear = Boolean(parsedStart && parsedStart.year !== new Date().getFullYear());
+    startDateLbl.textContent = `Start: ${formatIsoDateHuman(todaySched.startDateIso, { includeYear: showYear })}`;
+  }
+
   const progressMap = getAllRecordsMapSync('progress');
   const eraSummary = getCompletedPeriodsSummary(appState.periods, progressMap);
 
@@ -2172,15 +2432,28 @@ function renderCurriculumMapView() {
     for (let d = period.day_start; d <= period.day_end; d++) {
       const isDone = Boolean(progressMap[String(d)]?.completed);
       const isPlayingDay = audioEngine.isPlaying && audioEngine.currentDay === d;
+      const isTodayDay = todaySched.status === 'active' && todaySched.scheduledDay === d;
       const dayBtn = document.createElement('button');
       dayBtn.type = 'button';
-      dayBtn.className = `verse-pill ${isPlayingDay ? 'curriculum-day-playing' : ''}`;
+      dayBtn.className = `verse-pill ${isPlayingDay ? 'curriculum-day-playing' : ''} ${isTodayDay ? 'curriculum-day-today' : ''} ${isDone ? 'curriculum-day-done' : ''}`.trim();
       dayBtn.setAttribute('data-curriculum-day', String(d));
+      if (isTodayDay) {
+        dayBtn.setAttribute('aria-current', 'date');
+        dayBtn.setAttribute('aria-label', `Day ${d}, Today's scheduled reading${isDone ? ', completed' : ''}`);
+        dayBtn.title = `Day ${d} — Today's Scheduled Reading`;
+      }
       if (isDone) {
         dayBtn.style.backgroundColor = period.accent_hex;
         dayBtn.style.color = '#FFFFFF';
       }
       dayBtn.textContent = isDone ? `✓ Day ${d}` : `Day ${d}`;
+      if (isTodayDay) {
+        const tag = document.createElement('span');
+        tag.className = 'curriculum-today-tag';
+        tag.setAttribute('aria-hidden', 'true');
+        tag.textContent = 'Today';
+        dayBtn.appendChild(tag);
+      }
       dayBtn.addEventListener('click', () => {
         switchMainTab('sanctuary');
         selectDay(d);
@@ -2438,10 +2711,47 @@ function renderHomeDashboardView() {
   }
 
   // Anchor 1: Daily Reading
-  setText('home-anchor-day-tag', `Active Reading • Day ${dayNum} (${period.name || 'Salvation History'})`);
+  const todaySched = getReadingScheduleToday(appState.readingStartDate);
+  const isViewingToday = todaySched.status === 'active' && todaySched.scheduledDay === dayNum;
+  setText(
+    'home-anchor-day-tag',
+    `${isViewingToday ? 'Today • ' : 'Active Reading • '}Day ${dayNum} (${period.name || 'Salvation History'})`
+  );
   const r = daySchedule.readings || {};
   const refs = [r.narrative, r.supplemental, r.psalm_wisdom].filter(Boolean).join(' • ');
   setText('home-anchor-reading-ref', refs || daySchedule.episode_title || '');
+
+  // Home Schedule Strip (Today's Day + Reading Plan Start Date — zero repetition when viewing Today)
+  const homeTodayText = document.getElementById('home-schedule-today-text');
+  const homeJumpTodayBtn = document.getElementById('btn-home-jump-today');
+  const homeStartDateLbl = document.getElementById('home-start-date-label');
+  const startShort = formatIsoDateHuman(todaySched.startDateIso, { includeYear: true });
+  const todayShort = formatIsoDateHuman(todaySched.todayIso, { includeYear: false });
+  if (homeStartDateLbl) {
+    homeStartDateLbl.textContent = `Start: ${startShort}`;
+  }
+  if (homeTodayText) {
+    if (todaySched.status === 'active' && todaySched.scheduledDay) {
+      if (isViewingToday) {
+        homeTodayText.textContent = `Today · ${todayShort} (ഇന്ന്)`;
+      } else {
+        const todayItem = appState.scheduleByDay[todaySched.scheduledDay];
+        const pName = todayItem?.period?.name ? ` • ${todayItem.period.name}` : '';
+        homeTodayText.textContent = `Today: Day ${todaySched.scheduledDay}${pName}`;
+      }
+    } else if (todaySched.status === 'upcoming') {
+      homeTodayText.textContent = `Begins in ${todaySched.daysUntilStart} day${todaySched.daysUntilStart === 1 ? '' : 's'} (${startShort})`;
+    } else {
+      homeTodayText.textContent = `365-day cycle from ${startShort} complete`;
+    }
+  }
+  if (homeJumpTodayBtn) {
+    const showHomeJump = todaySched.status === 'active' && Boolean(todaySched.scheduledDay) && todaySched.scheduledDay !== dayNum;
+    homeJumpTodayBtn.classList.toggle('hidden', !showHomeJump);
+    if (showHomeJump) {
+      homeJumpTodayBtn.textContent = `Jump to Today (Day ${todaySched.scheduledDay}) ➔`;
+    }
+  }
 
   // Anchor 2: Audio Reading & Reflection
   const durStr = formatSecondsAsTime(audioEngine.durationSec || daySchedule.audio_duration_sec || 1345);
@@ -2777,7 +3087,38 @@ function bindGlobalControls() {
     }
   });
   document.getElementById('btn-home-share-app')?.addEventListener('click', () => openQrShareModal());
-  document.getElementById('btn-jump-day-157')?.addEventListener('click', () => selectDay(157));
+  document.getElementById('btn-jump-day-157')?.addEventListener('click', () => {
+    switchMainTab('sanctuary');
+    selectDay(157, { scrollToTop: true });
+  });
+
+  // Reading Plan Start Date (1st Day of Reading) & Jump-to-Today Controls
+  const jumpToTodayReading = async () => {
+    const sched = getReadingScheduleToday(appState.readingStartDate);
+    if (sched.status === 'active' && sched.scheduledDay) {
+      hideSettingsDrawer();
+      switchMainTab('sanctuary');
+      await selectDay(sched.scheduledDay, { scrollToTop: true });
+    }
+  };
+  document.getElementById('btn-jump-today-day')?.addEventListener('click', jumpToTodayReading);
+  document.getElementById('btn-home-jump-today')?.addEventListener('click', jumpToTodayReading);
+  document.getElementById('btn-curriculum-jump-today')?.addEventListener('click', jumpToTodayReading);
+  document.getElementById('btn-jump-to-today-from-settings')?.addEventListener('click', jumpToTodayReading);
+
+  document.getElementById('btn-home-edit-start-date')?.addEventListener('click', (e) => openReadingStartDateSettings(e.currentTarget));
+  document.getElementById('btn-curriculum-edit-start-date')?.addEventListener('click', (e) => openReadingStartDateSettings(e.currentTarget));
+  document.getElementById('hero-scheduled-date-chip')?.addEventListener('click', (e) => openReadingStartDateSettings(e.currentTarget));
+
+  document.getElementById('input-reading-start-date')?.addEventListener('change', (e) => {
+    applyReadingStartDateChange(e.target.value, { toast: true, syncCloud: true });
+  });
+  document.getElementById('btn-start-date-jan1')?.addEventListener('click', () => {
+    applyReadingStartDateChange(getDefaultReadingStartDateIso(), { toast: true, syncCloud: true });
+  });
+  document.getElementById('btn-start-date-today')?.addEventListener('click', () => {
+    applyReadingStartDateChange(formatLocalDateIso(), { toast: true, syncCloud: true });
+  });
   document.getElementById('btn-drawer-open-qr')?.addEventListener('click', () => {
     hideSettingsDrawer();
     openQrShareModal();
@@ -2970,16 +3311,24 @@ function bindGlobalControls() {
     applyFontScale(next);
   });
 
-  // Slide-Over Settings & Telemetry Drawer Toggle
-  document.getElementById('btn-open-settings-drawer')?.addEventListener('click', () => {
-    document.getElementById('settings-drawer-backdrop')?.classList.remove('hidden');
+  // Slide-Over Settings & Telemetry Drawer Toggle (with Escape key & focus restore)
+  document.getElementById('btn-open-settings-drawer')?.addEventListener('click', (e) => {
+    openSettingsDrawer(e.currentTarget);
   });
   document.getElementById('btn-close-settings-drawer')?.addEventListener('click', () => {
-    document.getElementById('settings-drawer-backdrop')?.classList.add('hidden');
+    closeSettingsDrawer({ restoreFocus: true });
   });
   document.getElementById('settings-drawer-backdrop')?.addEventListener('click', (e) => {
     if (e.target.id === 'settings-drawer-backdrop') {
-      document.getElementById('settings-drawer-backdrop')?.classList.add('hidden');
+      closeSettingsDrawer({ restoreFocus: true });
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const backdrop = document.getElementById('settings-drawer-backdrop');
+      if (backdrop && !backdrop.classList.contains('hidden')) {
+        closeSettingsDrawer({ restoreFocus: true });
+      }
     }
   });
 
@@ -3799,6 +4148,29 @@ function restoreUserSettingsFromCloudProfile(user) {
   if (user.malayalamFont) {
     appState.malayalamFont = user.malayalamFont;
     localStorage.setItem('ephphatha_ml_font', appState.malayalamFont);
+  }
+  if (user.readingStartDate !== undefined) {
+    if (isReadingStartDateDirty()) {
+      // Preserve offline/local start-date edit and push it to cloud instead of clobbering
+      scheduleReadingStartDateCloudSync();
+    } else {
+      const rawCloudDate = String(user.readingStartDate || '').trim();
+      if (!rawCloudDate) {
+        // Explicit reset-to-default propagated from another device
+        appState.readingStartDate = saveStoredReadingStartDate('', { markDirty: false });
+        refreshAllReadingScheduleViews();
+      } else {
+        const parsedCloudDate = parseValidIsoDate(rawCloudDate);
+        if (parsedCloudDate) {
+          const defaultIso = getDefaultReadingStartDateIso();
+          appState.readingStartDate = saveStoredReadingStartDate(
+            parsedCloudDate.iso === defaultIso ? '' : parsedCloudDate.iso,
+            { markDirty: false }
+          );
+          refreshAllReadingScheduleViews();
+        }
+      }
+    }
   }
   applyTypographyAndLanguagePreferences();
 }

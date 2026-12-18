@@ -4108,6 +4108,311 @@ body[data-lang-pref="en"] .canonical-verse-ml {
   font-size: 0.7em;
 }
 
+/* ============================================================================
+ * READING START DATE & CURRENT-DAY ("TODAY") INDICATORS
+ * ============================================================================ */
+.today-pulse-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e5a93c;
+  box-shadow: 0 0 0 3px rgba(229, 169, 60, 0.24);
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .today-pulse-dot {
+  background: #b87414;
+  box-shadow: 0 0 0 3px rgba(184, 116, 20, 0.2);
+}
+
+.hero-day-schedule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.today-day-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: rgba(229, 169, 60, 0.16);
+  color: #f3c567;
+  border: 1px solid rgba(229, 169, 60, 0.42);
+}
+
+[data-theme="light"] .today-day-pill {
+  background: #fdf4e3;
+  color: #8a5209;
+  border-color: rgba(184, 116, 20, 0.35);
+}
+
+.scheduled-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle-surface);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: auto;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.scheduled-date-chip .chip-edit-glyph {
+  opacity: 0.68;
+  font-size: 0.72rem;
+}
+
+.scheduled-date-chip:hover {
+  border-color: var(--period-color);
+  color: var(--text-primary);
+}
+
+.jump-today-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(229, 169, 60, 0.48);
+  background: rgba(229, 169, 60, 0.14);
+  color: #f3c567;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, background 0.18s ease;
+}
+
+.jump-today-nav-btn:hover {
+  background: rgba(229, 169, 60, 0.24);
+}
+
+[data-theme="light"] .jump-today-nav-btn {
+  background: #fdf4e3;
+  color: #8a5209;
+  border-color: rgba(184, 116, 20, 0.4);
+}
+
+[data-theme="light"] .jump-today-nav-btn:hover {
+  background: #fae8c7;
+}
+
+/* Curriculum 365 Map: Today's Day Number highlight (WCAG AA across all 12 periods) */
+.verse-pill.curriculum-day-today {
+  position: relative;
+  border: 1.5px solid #e5a93c;
+  box-shadow: 0 0 0 2px var(--bg-elevated-card), 0 0 0 4px rgba(229, 169, 60, 0.75);
+  font-weight: 800;
+}
+
+[data-theme="light"] .verse-pill.curriculum-day-today {
+  border-color: #b87414;
+  box-shadow: 0 0 0 2px var(--bg-elevated-card), 0 0 0 4px rgba(184, 116, 20, 0.65);
+}
+
+.curriculum-today-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: rgba(229, 169, 60, 0.22);
+  color: #f6cd78;
+  vertical-align: middle;
+}
+
+[data-theme="light"] .curriculum-today-tag {
+  background: #fbe9c8;
+  color: #7d4906;
+}
+
+.verse-pill.curriculum-day-today.curriculum-day-done .curriculum-today-tag {
+  background: #FAF7F2;
+  color: #1C1917;
+}
+
+#view-curriculum .section-header-row {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.curriculum-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.curriculum-start-date-btn {
+  padding: 6px 12px;
+  font-size: 0.78rem;
+}
+
+/* Home Dashboard Schedule Strip */
+.home-schedule-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.home-schedule-today-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.home-schedule-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-schedule-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(229, 169, 60, 0.42);
+  background: rgba(229, 169, 60, 0.14);
+  color: #f3c567;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+[data-theme="light"] .home-schedule-link-btn {
+  background: #fdf4e3;
+  color: #8a5209;
+  border-color: rgba(184, 116, 20, 0.35);
+}
+
+.home-schedule-link-btn.subtle {
+  border-color: var(--border-subtle);
+  background: var(--bg-subtle-surface);
+  color: var(--text-secondary);
+}
+
+.home-schedule-link-btn.subtle:hover {
+  border-color: var(--period-color);
+  color: var(--text-primary);
+}
+
+/* Settings Drawer: Reading Start Date Card */
+.settings-card-icon-wrap.schedule-icon {
+  background: rgba(229, 169, 60, 0.16);
+  color: #f3c567;
+}
+
+[data-theme="light"] .settings-card-icon-wrap.schedule-icon {
+  background: #fdf4e3;
+  color: #8a5209;
+}
+
+.start-date-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.start-date-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0.55rem 0.75rem;
+  color-scheme: dark;
+}
+
+[data-theme="light"] .start-date-input {
+  color-scheme: light;
+}
+
+.start-date-presets-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.start-date-presets-row .settings-action-btn {
+  justify-content: center;
+  font-size: 0.78rem;
+  padding: 0.5rem 0.65rem;
+}
+
+.start-date-preset-btn.is-active {
+  background: var(--period-bg-soft);
+  color: var(--period-text);
+  border: 1.5px solid var(--period-color);
+  font-weight: 800;
+}
+
+.start-date-summary-box {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle-surface);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+@media (max-width: 420px) {
+  .day-nav-row:has(.jump-today-nav-btn:not(.hidden)) {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .day-nav-row:has(.jump-today-nav-btn:not(.hidden)) .day-selector-group {
+    flex: 1 1 100%;
+  }
+  .day-nav-row:has(.jump-today-nav-btn:not(.hidden)) .jump-today-nav-btn,
+  .day-nav-row:has(.jump-today-nav-btn:not(.hidden)) .complete-action-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    height: 38px;
+    font-size: 0.78rem;
+  }
+  #view-curriculum .curriculum-header-actions {
+    width: 100%;
+  }
+  .hero-day-schedule-row {
+    gap: 6px;
+  }
+}
+
 @media (max-width: 420px) {
   .audio-player-bar {
     padding: 5px 5px;
