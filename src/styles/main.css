@@ -1562,13 +1562,11 @@ body:not(.show-latin-vulgata) .canonical-verse-la {
   display: none !important;
 }
 
-/* Language display preference modes */
-body[data-lang-pref="ml"] .verse-text-en,
-body[data-lang-pref="ml"] .canonical-verse-en {
+/* Language display preference modes (Reading tab only; Bible Reader has its own independent EN+മല / മല / EN switcher) */
+body[data-lang-pref="ml"] .verse-text-en:not(.canonical-verse-en) {
   display: none !important;
 }
-body[data-lang-pref="en"] .verse-text-ml,
-body[data-lang-pref="en"] .canonical-verse-ml {
+body[data-lang-pref="en"] .verse-text-ml:not(.canonical-verse-ml) {
   display: none !important;
 }
 
