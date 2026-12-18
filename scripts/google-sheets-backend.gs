@@ -45,7 +45,8 @@ const SHEET_HEADERS = {
     'verse_weight',
     'show_latin_vulgate',
     'updated_at',
-    'reading_start_date'
+    'reading_start_date',
+    'pin_hash'
   ],
   [SHEET_NAMES.PROGRESS]: [
     'user_id',
@@ -122,7 +123,7 @@ const SHEET_HEADERS = {
 };
 
 function doGet(e) {
-  var params = e ? e.parameter : {};
+  var params = (e && e.parameter) ? e.parameter : {};
   var body = null;
   if (params && params.payload) {
     if (typeof params.payload === 'string') {
@@ -141,7 +142,7 @@ function doGet(e) {
 }
 
 function doPost(e) {
-  var params = e ? e.parameter : {};
+  var params = (e && e.parameter) ? e.parameter : {};
   var body = null;
   if (e && e.postData && e.postData.contents) {
     try {
@@ -160,7 +161,8 @@ function doPost(e) {
 }
 
 function handleRequest_(params, body) {
-  var action = (params.action || (body && body.action) || 'ping').toLowerCase();
+  params = params || {};
+  var action = String(params.action || (body && body.action) || 'ping').toLowerCase();
   var payload = body && body.payload ? body.payload : (body || params);
 
   try {
@@ -190,6 +192,10 @@ function handleRequest_(params, body) {
         result.data = handleSyncProgress_(ss, payload);
         break;
 
+      case 'syncoutbox':
+        result.data = handleSyncOutbox_(ss, payload);
+        break;
+
       case 'getcohort':
         result.data = handleGetCohort_(ss, payload);
         break;
@@ -203,10 +209,20 @@ function handleRequest_(params, body) {
         break;
 
       case 'getchristmasstats':
+        if (!requireAdminToken_(params, body, payload)) {
+          result.ok = false;
+          result.error = 'Unauthorized: Admin token required';
+          break;
+        }
         result.data = handleGetChristmasStats_(ss);
         break;
 
       case 'cleanupchristmasstats':
+        if (!requireAdminToken_(params, body, payload)) {
+          result.ok = false;
+          result.error = 'Unauthorized: Admin token required';
+          break;
+        }
         result.data = handleCleanupChristmasStats_(ss);
         break;
 
@@ -295,7 +311,7 @@ function normalizeSheetHeadersIfNeeded_(sheet, sheetName, canonicalHeaders) {
     }
   }
 
-  // SELF-HEALING FIX 2: Users sheet has older 6-column, 9-column, or 13-column headers
+  // SELF-HEALING FIX 2: Users sheet has older 6-column, 9-column, 13-column, or 14-column headers
   if (sheetName === SHEET_NAMES.USERS) {
     if (sheet.getMaxColumns() < canonicalHeaders.length) {
       sheet.insertColumnsAfter(sheet.getMaxColumns(), canonicalHeaders.length - sheet.getMaxColumns());
@@ -304,18 +320,33 @@ function normalizeSheetHeadersIfNeeded_(sheet, sheetName, canonicalHeaders) {
       sheet.getRange(1, 1, 1, canonicalHeaders.length).setValues([canonicalHeaders]);
       sheet.setFrozenRows(1);
       formatHeaderRow_(sheet, canonicalHeaders.length);
-      sheet.getRange(2, canonicalHeaders.length, Math.max(1, sheet.getMaxRows() - 1), 1).setNumberFormat('@');
+      sheet.getRange(2, 14, Math.max(1, sheet.getMaxRows() - 1), 2).setNumberFormat('@');
       return;
     }
+    var updatedUsersHeaders = false;
     if (!headerExists_(currentHeaders, 'reading_start_date')) {
-      var targetCol = Math.max(lastCol + 1, canonicalHeaders.length);
-      if (sheet.getMaxColumns() < targetCol) {
-        sheet.insertColumnsAfter(sheet.getMaxColumns(), targetCol - sheet.getMaxColumns());
+      var startDateCol = Math.max(lastCol + 1, 14);
+      if (sheet.getMaxColumns() < startDateCol) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), startDateCol - sheet.getMaxColumns());
       }
-      sheet.getRange(1, targetCol).setValue('reading_start_date');
+      sheet.getRange(1, startDateCol).setValue('reading_start_date');
+      sheet.getRange(2, startDateCol, Math.max(1, sheet.getMaxRows() - 1), 1).setNumberFormat('@');
+      lastCol = startDateCol;
+      updatedUsersHeaders = true;
+    }
+    if (!headerExists_(currentHeaders, 'pin_hash')) {
+      var pinHashCol = Math.max(lastCol + 1, 15);
+      if (sheet.getMaxColumns() < pinHashCol) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), pinHashCol - sheet.getMaxColumns());
+      }
+      sheet.getRange(1, pinHashCol).setValue('pin_hash');
+      sheet.getRange(2, pinHashCol, Math.max(1, sheet.getMaxRows() - 1), 1).setNumberFormat('@');
+      lastCol = pinHashCol;
+      updatedUsersHeaders = true;
+    }
+    if (updatedUsersHeaders) {
       sheet.setFrozenRows(1);
-      formatHeaderRow_(sheet, targetCol);
-      sheet.getRange(2, targetCol, Math.max(1, sheet.getMaxRows() - 1), 1).setNumberFormat('@');
+      formatHeaderRow_(sheet, lastCol);
       return;
     }
   }
@@ -468,51 +499,162 @@ function getColVal_(row, map, candidates, fallback) {
   return fallback;
 }
 
+function setColVal_(rowArr, map, candidates, value) {
+  for (var i = 0; i < candidates.length; i++) {
+    var idx = map[candidates[i]];
+    if (idx !== undefined) {
+      while (rowArr.length <= idx) {
+        rowArr.push('');
+      }
+      rowArr[idx] = value;
+      return idx;
+    }
+  }
+  return -1;
+}
+
+function constantTimeEquals_(a, b) {
+  var sa = String(a === undefined || a === null ? '' : a);
+  var sb = String(b === undefined || b === null ? '' : b);
+  var maxLen = Math.max(sa.length, sb.length);
+  var diff = sa.length ^ sb.length;
+  for (var i = 0; i < maxLen; i++) {
+    var ca = i < sa.length ? sa.charCodeAt(i) : 0;
+    var cb = i < sb.length ? sb.charCodeAt(i) : 0;
+    diff |= (ca ^ cb);
+  }
+  return diff === 0;
+}
+
+function requireAdminToken_(params, body, payload) {
+  var props = PropertiesService.getScriptProperties();
+  var expected = String(props.getProperty('EPHPHATHA_ADMIN_TOKEN') || '').trim();
+  if (!expected) {
+    return false;
+  }
+  var provided = '';
+  if (params && (params.adminToken || params.token)) {
+    provided = params.adminToken || params.token;
+  } else if (payload && (payload.adminToken || payload.token)) {
+    provided = payload.adminToken || payload.token;
+  } else if (body && (body.adminToken || body.token)) {
+    provided = body.adminToken || body.token;
+  }
+  provided = String(provided || '').trim();
+  if (!provided) {
+    return false;
+  }
+  return constantTimeEquals_(provided, expected);
+}
+
 /**
  * 1. RETRIEVE USER PROFILE, COMPLETE PROGRESS MAP & ACTIVE COHORT
  */
 function handleGetUser_(ss, payload) {
   var queryId = String(payload.userId || payload.user_id || payload.id || '').trim();
+  var queryEmail = String(payload.email || payload.email_or_contact || payload.contact || '').trim().toLowerCase();
+  var queryPinHash = String(payload.pinHash || payload.pin_hash || '').trim().toLowerCase();
   var queryName = String(payload.displayName || payload.name || '').trim().toLowerCase();
 
-  if (!queryId && !queryName) {
-    throw new Error('Missing userId or displayName for user lookup');
+  if (!queryId && !queryEmail && !queryName) {
+    throw new Error('Missing userId, email, or displayName for user lookup');
   }
 
   var usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
   var usersData = usersSheet.getDataRange().getValues();
   var uMap = getColumnMap_(usersSheet);
-  var userRow = null;
+  var matchedRow = null;
 
-  for (var i = 1; i < usersData.length; i++) {
-    var row = usersData[i];
-    var rowId = String(getColVal_(row, uMap, ['user_id', 'userid', 'id'], '')).trim();
-    var rowName = String(getColVal_(row, uMap, ['display_name', 'name', 'user_name'], '')).trim().toLowerCase();
-
-    if ((queryId && rowId === queryId) || (queryName && rowName === queryName)) {
-      userRow = {
-        userId: rowId,
-        displayName: String(getColVal_(row, uMap, ['display_name', 'name'], 'Pilgrim')),
-        email: String(getColVal_(row, uMap, ['email_or_contact', 'email', 'contact'], '')),
-        authMethod: String(getColVal_(row, uMap, ['auth_method', 'auth'], 'WebAuthn / Passkey')),
-        streakDays: Number(getColVal_(row, uMap, ['streak_days', 'streak'], 0)),
-        graceShields: Number(getColVal_(row, uMap, ['grace_shields', 'shields'], 2)),
-        activeCohortCode: String(getColVal_(row, uMap, ['active_cohort_code', 'cohort_code'], '')),
-        lastActiveDay: Number(getColVal_(row, uMap, ['last_active_day', 'last_day'], 1)),
-        preferredBibleVersion: String(getColVal_(row, uMap, ['preferred_bible_version', 'bible_version'], 'POC')),
-        langPreference: String(getColVal_(row, uMap, ['lang_preference', 'language'], 'bilingual')),
-        verseWeight: String(getColVal_(row, uMap, ['verse_weight', 'font_weight'], 'strong')),
-        showLatinVulgate: Boolean(getColVal_(row, uMap, ['show_latin_vulgate', 'latin'], false)),
-        updatedAt: String(getColVal_(row, uMap, ['updated_at', 'timestamp'], '')),
-        readingStartDate: sanitizeIsoDateCell_(getColVal_(row, uMap, ['reading_start_date', 'start_date'], ''), ss.getSpreadsheetTimeZone())
-      };
-      break;
+  // 1. Primary lookup: exact userId match
+  if (queryId) {
+    for (var i = 1; i < usersData.length; i++) {
+      var rId = String(getColVal_(usersData[i], uMap, ['user_id', 'userid', 'id'], '')).trim();
+      if (rId && rId === queryId) {
+        matchedRow = usersData[i];
+        break;
+      }
     }
   }
 
-  if (!userRow) {
+  // 2. Cross-device fallback on queryId miss: email (+ pinHash verification if row has pin_hash)
+  if (!matchedRow && queryEmail) {
+    for (var e = 1; e < usersData.length; e++) {
+      var eRow = usersData[e];
+      var rEmail = String(getColVal_(eRow, uMap, ['email_or_contact', 'email', 'contact'], '')).trim().toLowerCase();
+      if (rEmail && rEmail === queryEmail) {
+        var ePinHash = String(getColVal_(eRow, uMap, ['pin_hash', 'pinhash'], '')).trim().toLowerCase();
+        if (ePinHash) {
+          if (!queryPinHash || !constantTimeEquals_(queryPinHash, ePinHash)) {
+            return { found: false, user: null, progressMap: {}, completedCount: 0, authError: 'Invalid PIN' };
+          }
+        }
+        matchedRow = eRow;
+        break;
+      }
+    }
+  }
+
+  // 3. Cross-device fallback: displayName + pinHash (only when row has matching pin_hash and match is unique)
+  if (!matchedRow && queryName && queryPinHash) {
+    var pinMatches = [];
+    for (var pIdx = 1; pIdx < usersData.length; pIdx++) {
+      var pRowCandidate = usersData[pIdx];
+      var pName = String(getColVal_(pRowCandidate, uMap, ['display_name', 'name', 'user_name'], '')).trim().toLowerCase();
+      var pHash = String(getColVal_(pRowCandidate, uMap, ['pin_hash', 'pinhash'], '')).trim().toLowerCase();
+      if (pName === queryName && pHash && constantTimeEquals_(queryPinHash, pHash)) {
+        pinMatches.push(pRowCandidate);
+      }
+    }
+    if (pinMatches.length === 1) {
+      matchedRow = pinMatches[0];
+    } else if (pinMatches.length > 1) {
+      return { found: false, user: null, progressMap: {}, completedCount: 0, ambiguous: true };
+    }
+  }
+
+  // 4. Legacy displayName-only orphan fallback: ONLY when !queryEmail && !queryPinHash
+  //    AND queryName is not a default/placeholder name
+  //    AND row has NO user_id, NO email_or_contact, NO pin_hash AND match is strictly unique.
+  if (!matchedRow && !queryEmail && !queryPinHash && queryName && queryName !== 'ephphatha pilgrim' && queryName !== 'pilgrim') {
+    var legacyMatches = [];
+    for (var l = 1; l < usersData.length; l++) {
+      var lRow = usersData[l];
+      var lId = String(getColVal_(lRow, uMap, ['user_id', 'userid', 'id'], '')).trim();
+      var lEmail = String(getColVal_(lRow, uMap, ['email_or_contact', 'email', 'contact'], '')).trim().toLowerCase();
+      var lPinHash = String(getColVal_(lRow, uMap, ['pin_hash', 'pinhash'], '')).trim().toLowerCase();
+      var lName = String(getColVal_(lRow, uMap, ['display_name', 'name', 'user_name'], '')).trim().toLowerCase();
+      if (!lId && !lEmail && !lPinHash && lName === queryName) {
+        legacyMatches.push(lRow);
+      }
+    }
+    if (legacyMatches.length === 1) {
+      matchedRow = legacyMatches[0];
+    } else if (legacyMatches.length > 1) {
+      return { found: false, user: null, progressMap: {}, completedCount: 0, ambiguous: true };
+    }
+  }
+
+  if (!matchedRow) {
     return { found: false, user: null, progressMap: {}, completedCount: 0 };
   }
+
+  var matchedUserId = String(getColVal_(matchedRow, uMap, ['user_id', 'userid', 'id'], '')).trim();
+  var userRow = {
+    userId: matchedUserId,
+    displayName: String(getColVal_(matchedRow, uMap, ['display_name', 'name'], 'Pilgrim')),
+    email: String(getColVal_(matchedRow, uMap, ['email_or_contact', 'email', 'contact'], '')),
+    authMethod: String(getColVal_(matchedRow, uMap, ['auth_method', 'auth'], 'WebAuthn / Passkey')),
+    streakDays: Number(getColVal_(matchedRow, uMap, ['streak_days', 'streak'], 0)),
+    graceShields: Number(getColVal_(matchedRow, uMap, ['grace_shields', 'shields'], 2)),
+    activeCohortCode: String(getColVal_(matchedRow, uMap, ['active_cohort_code', 'cohort_code'], '')),
+    lastActiveDay: Number(getColVal_(matchedRow, uMap, ['last_active_day', 'last_day'], 1)),
+    preferredBibleVersion: String(getColVal_(matchedRow, uMap, ['preferred_bible_version', 'bible_version'], 'POC')),
+    langPreference: String(getColVal_(matchedRow, uMap, ['lang_preference', 'language'], 'bilingual')),
+    verseWeight: String(getColVal_(matchedRow, uMap, ['verse_weight', 'font_weight'], 'strong')),
+    showLatinVulgate: Boolean(getColVal_(matchedRow, uMap, ['show_latin_vulgate', 'latin'], false)),
+    updatedAt: String(getColVal_(matchedRow, uMap, ['updated_at', 'timestamp'], '')),
+    readingStartDate: sanitizeIsoDateCell_(getColVal_(matchedRow, uMap, ['reading_start_date', 'start_date'], ''), ss.getSpreadsheetTimeZone())
+  };
 
   // Retrieve user progress logs using named column resolver
   var progressSheet = ss.getSheetByName(SHEET_NAMES.PROGRESS);
@@ -525,7 +667,7 @@ function handleGetUser_(ss, payload) {
     var pRow = progData[j];
     var pUserId = String(getColVal_(pRow, pMap, ['user_id', 'userid'], '')).trim();
 
-    if (pUserId === userRow.userId) {
+    if (userRow.userId && pUserId === userRow.userId) {
       var dayNum = Number(getColVal_(pRow, pMap, ['day_number', 'day', 'day_no'], 0));
       var isCompleted = Boolean(getColVal_(pRow, pMap, ['completed', 'is_completed', 'done'], false));
 
@@ -560,152 +702,222 @@ function handleGetUser_(ss, payload) {
 }
 
 /**
- * 2. SAVE / UPDATE USER PROFILE & PROGRESS LOGS
+ * 2. SAVE / UPDATE USER PROFILE & PROGRESS LOGS (Lock-free inner helper + locked public entrypoint)
  */
-function handleSaveUser_(ss, payload) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+function saveUserUnlocked_(ss, payload) {
+  var user = payload.user || payload;
+  var providedUserId = String(user.userId || user.user_id || user.id || '').trim();
+  var rawProvidedName = String(user.displayName || user.name || '').trim();
+  var rawNameLower = rawProvidedName.toLowerCase();
+  var hasExplicitName = Boolean(rawProvidedName) && rawNameLower !== 'ephphatha pilgrim' && rawNameLower !== 'pilgrim';
+  var displayName = rawProvidedName || 'Ephphatha Pilgrim';
+  var cleanEmail = String(
+    user.email !== undefined
+      ? user.email
+      : (user.email_or_contact !== undefined ? user.email_or_contact : (user.contact || ''))
+  ).trim().toLowerCase();
+  var incomingPinHash = String(
+    user.pinHash !== undefined ? user.pinHash : (user.pin_hash || '')
+  ).trim().toLowerCase();
+  var userId = providedUserId || ('pilgrim_' + Math.random().toString(36).slice(2, 10));
 
-  try {
-    var user = payload.user || payload;
-    var userId = String(user.userId || user.user_id || user.id || '').trim();
-    var displayName = String(user.displayName || user.name || 'Ephphatha Pilgrim').trim();
-    if (!userId) {
-      userId = 'pilgrim_' + Math.random().toString(36).slice(2, 10);
-    }
+  var usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+  var usersData = usersSheet.getDataRange().getValues();
+  var uMap = getColumnMap_(usersSheet);
+  var foundIndex = -1;
 
-    var usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
-    var usersData = usersSheet.getDataRange().getValues();
-    var uMap = getColumnMap_(usersSheet);
-    var foundIndex = -1;
-
+  // 1. Primary match by userId
+  if (providedUserId) {
     for (var i = 1; i < usersData.length; i++) {
-      var rId = String(getColVal_(usersData[i], uMap, ['user_id', 'userid'], '')).trim();
-      var rName = String(getColVal_(usersData[i], uMap, ['display_name', 'name'], '')).trim().toLowerCase();
-      if (rId === userId || rName === displayName.toLowerCase()) {
+      var rId = String(getColVal_(usersData[i], uMap, ['user_id', 'userid', 'id'], '')).trim();
+      if (rId && rId === providedUserId) {
         foundIndex = i + 1;
-        if (rId) userId = rId; // preserve canonical userId
+        userId = rId;
         break;
       }
     }
+  }
 
-    var nowIso = new Date().toISOString();
-    var userValues;
-
-    if (foundIndex > 0) {
-      // Existing user row: preserve all existing fields unless explicitly provided in payload!
-      var existingRow = usersData[foundIndex - 1];
-      var finalName = String(user.displayName || user.name || getColVal_(existingRow, uMap, ['display_name', 'name'], displayName)).trim();
-      var finalEmail = user.email !== undefined ? String(user.email) : String(getColVal_(existingRow, uMap, ['email_or_contact', 'email', 'contact'], ''));
-      var finalAuth = user.authMethod || getColVal_(existingRow, uMap, ['auth_method', 'auth'], 'WebAuthn / Passkey');
-      var finalStreak = user.streakDays !== undefined ? Number(user.streakDays) : Number(getColVal_(existingRow, uMap, ['streak_days', 'streak'], 0));
-      var finalShields = user.graceShields !== undefined ? Number(user.graceShields) : Number(getColVal_(existingRow, uMap, ['grace_shields'], 2));
-      var finalCohort = user.activeCohortCode !== undefined ? String(user.activeCohortCode).toUpperCase().trim() : String(getColVal_(existingRow, uMap, ['active_cohort_code', 'cohort_code'], ''));
-      var finalDay = user.lastActiveDay !== undefined ? Number(user.lastActiveDay) : Number(getColVal_(existingRow, uMap, ['last_active_day', 'last_day'], 1));
-      var finalVersion = user.preferredBibleVersion || getColVal_(existingRow, uMap, ['preferred_bible_version', 'bible_version'], 'POC');
-      var finalLang = user.langPreference || getColVal_(existingRow, uMap, ['lang_preference', 'language'], 'bilingual');
-      var finalWeight = user.verseWeight || getColVal_(existingRow, uMap, ['verse_weight', 'font_weight'], 'strong');
-      var sheetTz = ss.getSpreadsheetTimeZone();
-      var finalLatin = user.showLatinVulgate !== undefined ? Boolean(user.showLatinVulgate) : Boolean(getColVal_(existingRow, uMap, ['show_latin_vulgate', 'latin'], false));
-      var finalStartDate = user.readingStartDate !== undefined
-        ? sanitizeIsoDateCell_(user.readingStartDate, sheetTz)
-        : sanitizeIsoDateCell_(getColVal_(existingRow, uMap, ['reading_start_date', 'start_date'], ''), sheetTz);
-
-      displayName = finalName;
-      userValues = [
-        userId,
-        finalName,
-        finalEmail,
-        finalAuth,
-        finalStreak,
-        finalShields,
-        finalCohort,
-        finalDay,
-        finalVersion,
-        finalLang,
-        finalWeight,
-        finalLatin,
-        nowIso,
-        finalStartDate
-      ];
-      usersSheet.getRange(foundIndex, 14).setNumberFormat('@');
-      usersSheet.getRange(foundIndex, 1, 1, userValues.length).setValues([userValues]);
-    } else {
-      var newSheetTz = ss.getSpreadsheetTimeZone();
-      userValues = [
-        userId,
-        displayName,
-        String(user.email || ''),
-        String(user.authMethod || 'WebAuthn / Passkey'),
-        Number(user.streakDays || 0),
-        Number(user.graceShields !== undefined ? user.graceShields : 2),
-        String(user.activeCohortCode || '').toUpperCase().trim(),
-        Number(user.lastActiveDay || 1),
-        String(user.preferredBibleVersion || 'POC'),
-        String(user.langPreference || 'bilingual'),
-        String(user.verseWeight || 'strong'),
-        Boolean(user.showLatinVulgate),
-        nowIso,
-        sanitizeIsoDateCell_(user.readingStartDate, newSheetTz)
-      ];
-      var nextRowIdx = usersSheet.getLastRow() + 1;
-      usersSheet.getRange(nextRowIdx, 14).setNumberFormat('@');
-      usersSheet.getRange(nextRowIdx, 1, 1, userValues.length).setValues([userValues]);
-    }
-
-    // Save progress records if provided
-    var progressRecords = payload.progress || payload.progressMap || payload.progressList;
-    var savedProgressCount = 0;
-
-    if (progressRecords) {
-      var list = Array.isArray(progressRecords) ? progressRecords : Object.values(progressRecords);
-      var progressSheet = ss.getSheetByName(SHEET_NAMES.PROGRESS);
-      var pData = progressSheet.getDataRange().getValues();
-      var pMap = getColumnMap_(progressSheet);
-      var pIndexMap = {};
-
-      for (var p = 1; p < pData.length; p++) {
-        var rUser = String(getColVal_(pData[p], pMap, ['user_id', 'userid'], '')).trim();
-        if (rUser === userId) {
-          var dNumStr = String(getColVal_(pData[p], pMap, ['day_number', 'day', 'day_no'], ''));
-          pIndexMap[dNumStr] = p + 1; // 1-based row index
+  // 2. If !providedUserId, match verified email (+ pinHash if row has pin_hash)
+  if (foundIndex < 0 && !providedUserId && cleanEmail) {
+    for (var e = 1; e < usersData.length; e++) {
+      var eRow = usersData[e];
+      var rEmail = String(getColVal_(eRow, uMap, ['email_or_contact', 'email', 'contact'], '')).trim().toLowerCase();
+      if (rEmail && rEmail === cleanEmail) {
+        var ePinHash = String(getColVal_(eRow, uMap, ['pin_hash', 'pinhash'], '')).trim().toLowerCase();
+        if (ePinHash && (!incomingPinHash || !constantTimeEquals_(incomingPinHash, ePinHash))) {
+          throw new Error('Unauthorized: Invalid PIN for existing email account');
         }
+        var existingId = String(getColVal_(eRow, uMap, ['user_id', 'userid', 'id'], '')).trim();
+        foundIndex = e + 1;
+        if (existingId) userId = existingId;
+        break;
       }
+    }
+  }
 
-      list.forEach(function(item) {
-        var dNum = Number(item.dayNumber || item.day || item.id);
-        if (dNum >= 1 && dNum <= 365) {
-          var isDone = Boolean(item.completed);
-          var audioSec = Number(item.audioTimestampSec || 0);
-          var pRow = [userId, dNum, isDone, audioSec, item.updatedAt || nowIso];
+  // 3. Legacy displayName-only orphan claim: ONLY if explicit non-default name, NO email/pinHash, AND row has no id/email/pin_hash AND unique
+  if (foundIndex < 0 && hasExplicitName && !cleanEmail && !incomingPinHash) {
+    var legacyIndices = [];
+    var targetNameLower = rawProvidedName.toLowerCase();
+    for (var l = 1; l < usersData.length; l++) {
+      var lRow = usersData[l];
+      var lId = String(getColVal_(lRow, uMap, ['user_id', 'userid', 'id'], '')).trim();
+      var lEmail = String(getColVal_(lRow, uMap, ['email_or_contact', 'email', 'contact'], '')).trim().toLowerCase();
+      var lPinHash = String(getColVal_(lRow, uMap, ['pin_hash', 'pinhash'], '')).trim().toLowerCase();
+      var lName = String(getColVal_(lRow, uMap, ['display_name', 'name', 'user_name'], '')).trim().toLowerCase();
+      if (!lId && !lEmail && !lPinHash && lName === targetNameLower) {
+        legacyIndices.push(l + 1);
+      }
+    }
+    if (legacyIndices.length === 1) {
+      foundIndex = legacyIndices[0];
+    }
+  }
 
-          if (pIndexMap[String(dNum)]) {
-            progressSheet.getRange(pIndexMap[String(dNum)], 1, 1, pRow.length).setValues([pRow]);
-          } else {
-            progressSheet.appendRow(pRow);
-            pIndexMap[String(dNum)] = progressSheet.getLastRow();
-          }
-          savedProgressCount++;
-        }
-      });
+  var nowIso = new Date().toISOString();
+  var sheetTz = ss.getSpreadsheetTimeZone();
+  var sheetWidth = Math.max(usersSheet.getLastColumn(), SHEET_HEADERS[SHEET_NAMES.USERS].length);
+  var startDateColIdx = uMap['reading_start_date'] !== undefined ? uMap['reading_start_date'] : uMap['start_date'];
+  var pinHashColIdx = uMap['pin_hash'] !== undefined ? uMap['pin_hash'] : uMap['pinhash'];
+
+  if (foundIndex > 0) {
+    var existingRow = usersData[foundIndex - 1];
+    var updatedRow = existingRow.slice();
+    while (updatedRow.length < sheetWidth) updatedRow.push('');
+
+    var finalName = String(rawProvidedName || getColVal_(existingRow, uMap, ['display_name', 'name'], displayName)).trim();
+    var finalEmail = user.email !== undefined
+      ? String(user.email).trim()
+      : String(getColVal_(existingRow, uMap, ['email_or_contact', 'email', 'contact'], ''));
+    var finalAuth = user.authMethod || getColVal_(existingRow, uMap, ['auth_method', 'auth'], 'WebAuthn / Passkey');
+    var finalStreak = user.streakDays !== undefined ? Number(user.streakDays) : Number(getColVal_(existingRow, uMap, ['streak_days', 'streak'], 0));
+    var finalShields = user.graceShields !== undefined ? Number(user.graceShields) : Number(getColVal_(existingRow, uMap, ['grace_shields'], 2));
+    var finalCohort = user.activeCohortCode !== undefined ? String(user.activeCohortCode).toUpperCase().trim() : String(getColVal_(existingRow, uMap, ['active_cohort_code', 'cohort_code'], ''));
+    var finalDay = user.lastActiveDay !== undefined ? Number(user.lastActiveDay) : Number(getColVal_(existingRow, uMap, ['last_active_day', 'last_day'], 1));
+    var finalVersion = user.preferredBibleVersion || getColVal_(existingRow, uMap, ['preferred_bible_version', 'bible_version'], 'POC');
+    var finalLang = user.langPreference || getColVal_(existingRow, uMap, ['lang_preference', 'language'], 'bilingual');
+    var finalWeight = user.verseWeight || getColVal_(existingRow, uMap, ['verse_weight', 'font_weight'], 'strong');
+    var finalLatin = user.showLatinVulgate !== undefined ? Boolean(user.showLatinVulgate) : Boolean(getColVal_(existingRow, uMap, ['show_latin_vulgate', 'latin'], false));
+    var finalStartDate = user.readingStartDate !== undefined
+      ? sanitizeIsoDateCell_(user.readingStartDate, sheetTz)
+      : sanitizeIsoDateCell_(getColVal_(existingRow, uMap, ['reading_start_date', 'start_date'], ''), sheetTz);
+    var existingPinHash = String(getColVal_(existingRow, uMap, ['pin_hash', 'pinhash'], '')).trim().toLowerCase();
+    var finalPinHash = incomingPinHash || existingPinHash;
+
+    displayName = finalName;
+    setColVal_(updatedRow, uMap, ['user_id', 'userid', 'id'], userId);
+    setColVal_(updatedRow, uMap, ['display_name', 'name', 'user_name'], finalName);
+    setColVal_(updatedRow, uMap, ['email_or_contact', 'email', 'contact'], finalEmail);
+    setColVal_(updatedRow, uMap, ['auth_method', 'auth'], finalAuth);
+    setColVal_(updatedRow, uMap, ['streak_days', 'streak'], finalStreak);
+    setColVal_(updatedRow, uMap, ['grace_shields', 'shields'], finalShields);
+    setColVal_(updatedRow, uMap, ['active_cohort_code', 'cohort_code'], finalCohort);
+    setColVal_(updatedRow, uMap, ['last_active_day', 'last_day'], finalDay);
+    setColVal_(updatedRow, uMap, ['preferred_bible_version', 'bible_version'], finalVersion);
+    setColVal_(updatedRow, uMap, ['lang_preference', 'language'], finalLang);
+    setColVal_(updatedRow, uMap, ['verse_weight', 'font_weight'], finalWeight);
+    setColVal_(updatedRow, uMap, ['show_latin_vulgate', 'latin'], finalLatin);
+    setColVal_(updatedRow, uMap, ['updated_at', 'timestamp'], nowIso);
+    setColVal_(updatedRow, uMap, ['reading_start_date', 'start_date'], finalStartDate);
+    setColVal_(updatedRow, uMap, ['pin_hash', 'pinhash'], finalPinHash);
+
+    if (startDateColIdx !== undefined) usersSheet.getRange(foundIndex, startDateColIdx + 1).setNumberFormat('@');
+    if (pinHashColIdx !== undefined) usersSheet.getRange(foundIndex, pinHashColIdx + 1).setNumberFormat('@');
+    usersSheet.getRange(foundIndex, 1, 1, updatedRow.length).setValues([updatedRow]);
+  } else {
+    var newRow = [];
+    for (var w = 0; w < sheetWidth; w++) newRow.push('');
+    setColVal_(newRow, uMap, ['user_id', 'userid', 'id'], userId);
+    setColVal_(newRow, uMap, ['display_name', 'name', 'user_name'], displayName);
+    setColVal_(newRow, uMap, ['email_or_contact', 'email', 'contact'], String(user.email || '').trim());
+    setColVal_(newRow, uMap, ['auth_method', 'auth'], String(user.authMethod || 'WebAuthn / Passkey'));
+    setColVal_(newRow, uMap, ['streak_days', 'streak'], Number(user.streakDays || 0));
+    setColVal_(newRow, uMap, ['grace_shields', 'shields'], Number(user.graceShields !== undefined ? user.graceShields : 2));
+    setColVal_(newRow, uMap, ['active_cohort_code', 'cohort_code'], String(user.activeCohortCode || '').toUpperCase().trim());
+    setColVal_(newRow, uMap, ['last_active_day', 'last_day'], Number(user.lastActiveDay || 1));
+    setColVal_(newRow, uMap, ['preferred_bible_version', 'bible_version'], String(user.preferredBibleVersion || 'POC'));
+    setColVal_(newRow, uMap, ['lang_preference', 'language'], String(user.langPreference || 'bilingual'));
+    setColVal_(newRow, uMap, ['verse_weight', 'font_weight'], String(user.verseWeight || 'strong'));
+    setColVal_(newRow, uMap, ['show_latin_vulgate', 'latin'], Boolean(user.showLatinVulgate));
+    setColVal_(newRow, uMap, ['updated_at', 'timestamp'], nowIso);
+    setColVal_(newRow, uMap, ['reading_start_date', 'start_date'], sanitizeIsoDateCell_(user.readingStartDate, sheetTz));
+    setColVal_(newRow, uMap, ['pin_hash', 'pinhash'], incomingPinHash);
+
+    var nextRowIdx = usersSheet.getLastRow() + 1;
+    if (startDateColIdx !== undefined) usersSheet.getRange(nextRowIdx, startDateColIdx + 1).setNumberFormat('@');
+    if (pinHashColIdx !== undefined) usersSheet.getRange(nextRowIdx, pinHashColIdx + 1).setNumberFormat('@');
+    usersSheet.getRange(nextRowIdx, 1, 1, newRow.length).setValues([newRow]);
+  }
+
+  // Save progress records if provided
+  var progressRecords = payload.progress || payload.progressMap || payload.progressList;
+  var savedProgressCount = 0;
+
+  if (progressRecords) {
+    var list = Array.isArray(progressRecords) ? progressRecords : Object.values(progressRecords);
+    var progressSheet = ss.getSheetByName(SHEET_NAMES.PROGRESS);
+    var pData = progressSheet.getDataRange().getValues();
+    var pMap = getColumnMap_(progressSheet);
+    var pWidth = Math.max(progressSheet.getLastColumn(), SHEET_HEADERS[SHEET_NAMES.PROGRESS].length);
+    var pIndexMap = {};
+
+    for (var p = 1; p < pData.length; p++) {
+      var rUser = String(getColVal_(pData[p], pMap, ['user_id', 'userid'], '')).trim();
+      if (rUser === userId) {
+        var dNumStr = String(getColVal_(pData[p], pMap, ['day_number', 'day', 'day_no'], ''));
+        pIndexMap[dNumStr] = p + 1; // 1-based row index
+      }
     }
 
-    return {
-      userId: userId,
-      displayName: displayName,
-      activeCohortCode: user.activeCohortCode || '',
-      savedProgressCount: savedProgressCount,
-      updatedAt: nowIso
-    };
+    list.forEach(function(item) {
+      var dNum = Number(item.dayNumber || item.day || item.id);
+      if (dNum >= 1 && dNum <= 365) {
+        var isDone = Boolean(item.completed);
+        var audioSec = Number(item.audioTimestampSec || 0);
+        var existingPIdx = pIndexMap[String(dNum)];
+        var pRow = existingPIdx && pData[existingPIdx - 1] ? pData[existingPIdx - 1].slice() : [];
+        while (pRow.length < pWidth) pRow.push('');
+        setColVal_(pRow, pMap, ['user_id', 'userid'], userId);
+        setColVal_(pRow, pMap, ['day_number', 'day', 'day_no'], dNum);
+        setColVal_(pRow, pMap, ['completed', 'is_completed', 'done'], isDone);
+        setColVal_(pRow, pMap, ['audio_timestamp_sec', 'audio_timestamp', 'audio_sec'], audioSec);
+        setColVal_(pRow, pMap, ['updated_at', 'synced_at', 'timestamp'], item.updatedAt || nowIso);
+
+        if (existingPIdx) {
+          progressSheet.getRange(existingPIdx, 1, 1, pRow.length).setValues([pRow]);
+        } else {
+          progressSheet.appendRow(pRow);
+          pIndexMap[String(dNum)] = progressSheet.getLastRow();
+        }
+        savedProgressCount++;
+      }
+    });
+  }
+
+  return {
+    userId: userId,
+    displayName: displayName,
+    activeCohortCode: user.activeCohortCode || '',
+    savedProgressCount: savedProgressCount,
+    updatedAt: nowIso
+  };
+}
+
+function handleSaveUser_(ss, payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    return saveUserUnlocked_(ss, payload);
   } finally {
     lock.releaseLock();
   }
 }
 
 /**
- * 3. QUICK PROGRESS SYNC: User + Active Cohort Member Row
+ * 3. QUICK PROGRESS SYNC: User + Active Cohort Member Row (Lock-free helper + locked entrypoint)
  */
-function handleSyncProgress_(ss, payload) {
+function syncProgressUnlocked_(ss, payload) {
   var userId = String(payload.userId || payload.user_id || '').trim();
   var dayNum = Number(payload.dayNumber || payload.day_number || payload.day || 1);
   var completed = Boolean(payload.completed);
@@ -713,7 +925,7 @@ function handleSyncProgress_(ss, payload) {
   var inviteCode = String(payload.inviteCode || payload.activeCohortCode || '').toUpperCase().trim();
 
   if (userId) {
-    handleSaveUser_(ss, {
+    saveUserUnlocked_(ss, {
       userId: userId,
       progress: [{ dayNumber: dayNum, completed: completed, audioTimestampSec: audioSec }]
     });
@@ -724,24 +936,30 @@ function handleSyncProgress_(ss, payload) {
       var membersSheet = ss.getSheetByName(SHEET_NAMES.MEMBERS);
       var memData = membersSheet.getDataRange().getValues();
       var mMap = getColumnMap_(membersSheet);
+      var mWidth = Math.max(membersSheet.getLastColumn(), SHEET_HEADERS[SHEET_NAMES.MEMBERS].length);
 
       for (var m = 1; m < memData.length; m++) {
         var rInvite = String(getColVal_(memData[m], mMap, ['invite_code', 'code'], '')).toUpperCase().trim();
         var rMemberId = String(getColVal_(memData[m], mMap, ['member_id', 'id'], '')).trim();
 
         if (rInvite === inviteCode && rMemberId === userId) {
-          var updatedRow = [
-            inviteCode,
-            userId,
-            String(payload.memberMetrics.name || memData[m][2] || 'Pilgrim'),
-            String(payload.memberMetrics.role || memData[m][3] || 'Pilgrim Member'),
-            Number(payload.memberMetrics.currentDay || dayNum),
-            Number(payload.memberMetrics.completedDaysCount || 0),
-            Number(payload.memberMetrics.streakDays || 0),
-            String(payload.memberMetrics.activityStatus || 'Active Pilgrim'),
-            Number(memData[m][8] || 0),
-            new Date().toISOString()
-          ];
+          var updatedRow = memData[m].slice();
+          while (updatedRow.length < mWidth) updatedRow.push('');
+          var existingName = String(getColVal_(memData[m], mMap, ['name', 'display_name'], 'Pilgrim'));
+          var existingRole = String(getColVal_(memData[m], mMap, ['role'], 'Pilgrim Member'));
+          var existingEncouragements = Number(getColVal_(memData[m], mMap, ['encouragements'], 0));
+
+          setColVal_(updatedRow, mMap, ['invite_code', 'code'], inviteCode);
+          setColVal_(updatedRow, mMap, ['member_id', 'id'], userId);
+          setColVal_(updatedRow, mMap, ['name', 'display_name'], String(payload.memberMetrics.name || existingName));
+          setColVal_(updatedRow, mMap, ['role'], String(payload.memberMetrics.role || existingRole));
+          setColVal_(updatedRow, mMap, ['current_day', 'day'], Number(payload.memberMetrics.currentDay || dayNum));
+          setColVal_(updatedRow, mMap, ['completed_count', 'completed'], Number(payload.memberMetrics.completedDaysCount || 0));
+          setColVal_(updatedRow, mMap, ['streak_days', 'streak'], Number(payload.memberMetrics.streakDays || 0));
+          setColVal_(updatedRow, mMap, ['activity_status', 'status'], String(payload.memberMetrics.activityStatus || 'Active Pilgrim'));
+          setColVal_(updatedRow, mMap, ['encouragements'], existingEncouragements);
+          setColVal_(updatedRow, mMap, ['updated_at'], new Date().toISOString());
+
           membersSheet.getRange(m + 1, 1, 1, updatedRow.length).setValues([updatedRow]);
           break;
         }
@@ -750,6 +968,16 @@ function handleSyncProgress_(ss, payload) {
   }
 
   return { ok: true, dayNumber: dayNum, completed: completed, audioTimestampSec: audioSec };
+}
+
+function handleSyncProgress_(ss, payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    return syncProgressUnlocked_(ss, payload);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /**
@@ -864,165 +1092,267 @@ function handleGetCohort_(ss, payload) {
 }
 
 /**
- * 5. SAVE / UPSERT COHORT & MULTI-USER UPDATES
+ * 5. SAVE / UPSERT COHORT & MULTI-USER UPDATES (Lock-free helper + locked entrypoint)
  */
+function saveCohortUnlocked_(ss, payload) {
+  var cohort = payload.cohort || payload;
+  var inviteCode = String(cohort.inviteCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
+  if (!inviteCode) {
+    throw new Error('Missing cohort inviteCode');
+  }
+
+  var nowIso = new Date().toISOString();
+  var cohortsSheet = ss.getSheetByName(SHEET_NAMES.COHORTS);
+  var cohortsData = cohortsSheet.getDataRange().getValues();
+  var cMap = getColumnMap_(cohortsSheet);
+  var cohortIndex = -1;
+
+  for (var i = 1; i < cohortsData.length; i++) {
+    var rCode = String(getColVal_(cohortsData[i], cMap, ['invite_code', 'code'], '')).toUpperCase().trim();
+    if (rCode === inviteCode) {
+      cohortIndex = i + 1;
+      break;
+    }
+  }
+
+  var cohortRow = [
+    cohort.id || ('cohort_' + inviteCode),
+    inviteCode,
+    cohort.cohortName || ('Fellowship Cohort ' + inviteCode),
+    cohort.createdByMemberId || '',
+    cohort.createdAt || nowIso,
+    nowIso
+  ];
+
+  if (cohortIndex > 0) {
+    cohortsSheet.getRange(cohortIndex, 1, 1, cohortRow.length).setValues([cohortRow]);
+  } else {
+    cohortsSheet.appendRow(cohortRow);
+  }
+
+  // Upsert Members (header-mapped via mMap so reordered columns are never corrupted)
+  if (Array.isArray(cohort.members)) {
+    var membersSheet = ss.getSheetByName(SHEET_NAMES.MEMBERS);
+    var memData = membersSheet.getDataRange().getValues();
+    var mMap = getColumnMap_(membersSheet);
+    var mWidth = Math.max(membersSheet.getLastColumn(), SHEET_HEADERS[SHEET_NAMES.MEMBERS].length);
+    var memIndexMap = {};
+
+    for (var m = 1; m < memData.length; m++) {
+      var mInvite = String(getColVal_(memData[m], mMap, ['invite_code', 'code'], '')).toUpperCase().trim();
+      if (mInvite === inviteCode) {
+        var mId = String(getColVal_(memData[m], mMap, ['member_id', 'id'], ''));
+        memIndexMap[mId] = m + 1;
+      }
+    }
+
+    cohort.members.forEach(function(member) {
+      var mId = String(member.id);
+      var existingIdx = memIndexMap[mId];
+      var existingMRow = existingIdx && memData[existingIdx - 1] ? memData[existingIdx - 1] : null;
+      var mRow = existingMRow ? existingMRow.slice() : [];
+      while (mRow.length < mWidth) mRow.push('');
+
+      var existingEnc = existingMRow ? Number(getColVal_(existingMRow, mMap, ['encouragements'], 0)) : 0;
+      var finalEnc = member.encouragements !== undefined ? Number(member.encouragements || 0) : existingEnc;
+
+      setColVal_(mRow, mMap, ['invite_code', 'code'], inviteCode);
+      setColVal_(mRow, mMap, ['member_id', 'id'], mId);
+      setColVal_(mRow, mMap, ['name', 'display_name'], String(member.name || 'Pilgrim'));
+      setColVal_(mRow, mMap, ['role'], String(member.role || 'Pilgrim Member'));
+      setColVal_(mRow, mMap, ['current_day', 'day'], Number(member.currentDay || 1));
+      setColVal_(mRow, mMap, ['completed_count', 'completed'], Number(member.completedDaysCount || 0));
+      setColVal_(mRow, mMap, ['streak_days', 'streak'], Number(member.streakDays || 0));
+      setColVal_(mRow, mMap, ['activity_status', 'status'], String(member.activityStatus || 'Active Pilgrim'));
+      setColVal_(mRow, mMap, ['encouragements'], finalEnc);
+      setColVal_(mRow, mMap, ['updated_at'], member.updatedAt || nowIso);
+
+      if (existingIdx) {
+        membersSheet.getRange(existingIdx, 1, 1, mRow.length).setValues([mRow]);
+      } else {
+        membersSheet.appendRow(mRow);
+        memIndexMap[mId] = membersSheet.getLastRow();
+      }
+    });
+  }
+
+  // Upsert Reflections
+  if (Array.isArray(cohort.reflections)) {
+    var refSheet = ss.getSheetByName(SHEET_NAMES.REFLECTIONS);
+    var refData = refSheet.getDataRange().getValues();
+    var rMap = getColumnMap_(refSheet);
+    var refIndexMap = {};
+
+    for (var r = 1; r < refData.length; r++) {
+      var rInvite = String(getColVal_(refData[r], rMap, ['invite_code', 'code'], '')).toUpperCase().trim();
+      if (rInvite === inviteCode) {
+        var rId = String(getColVal_(refData[r], rMap, ['reflection_id', 'id'], ''));
+        refIndexMap[rId] = r + 1;
+      }
+    }
+
+    cohort.reflections.forEach(function(item) {
+      var rId = String(item.id);
+      var rRow = [
+        inviteCode,
+        rId,
+        String(item.authorId || ''),
+        String(item.authorName || 'Pilgrim'),
+        Number(item.dayNumber || 1),
+        String(item.passageRef || ''),
+        String(item.content || ''),
+        Number(item.amenCount || 0),
+        item.createdAt || nowIso
+      ];
+
+      if (refIndexMap[rId]) {
+        refSheet.getRange(refIndexMap[rId], 1, 1, rRow.length).setValues([rRow]);
+      } else {
+        refSheet.appendRow(rRow);
+        refIndexMap[rId] = refSheet.getLastRow();
+      }
+    });
+  }
+
+  // Upsert Prayers
+  if (Array.isArray(cohort.prayers)) {
+    var praySheet = ss.getSheetByName(SHEET_NAMES.PRAYERS);
+    var prayData = praySheet.getDataRange().getValues();
+    var prMap = getColumnMap_(praySheet);
+    var prayIndexMap = {};
+
+    for (var p = 1; p < prayData.length; p++) {
+      var pInvite = String(getColVal_(prayData[p], prMap, ['invite_code', 'code'], '')).toUpperCase().trim();
+      if (pInvite === inviteCode) {
+        var pId = String(getColVal_(prayData[p], prMap, ['prayer_id', 'id'], ''));
+        prayIndexMap[pId] = p + 1;
+      }
+    }
+
+    cohort.prayers.forEach(function(item) {
+      var pId = String(item.id);
+      var pRow = [
+        inviteCode,
+        pId,
+        item.isAnonymous ? 'anon' : String(item.authorId || ''),
+        item.isAnonymous ? 'Anonymous Pilgrim' : String(item.authorName || 'Pilgrim'),
+        Boolean(item.isAnonymous),
+        String(item.category || 'General Petition'),
+        String(item.content || ''),
+        Number(item.prayingCount || 0),
+        Boolean(item.isAnswered),
+        item.createdAt || nowIso
+      ];
+
+      if (prayIndexMap[pId]) {
+        praySheet.getRange(prayIndexMap[pId], 1, 1, pRow.length).setValues([pRow]);
+      } else {
+        praySheet.appendRow(pRow);
+        prayIndexMap[pId] = praySheet.getLastRow();
+      }
+    });
+  }
+
+  return handleGetCohort_(ss, { inviteCode: inviteCode });
+}
+
 function handleSaveCohort_(ss, payload) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
-
   try {
-    var cohort = payload.cohort || payload;
-    var inviteCode = String(cohort.inviteCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
-    if (!inviteCode) {
-      throw new Error('Missing cohort inviteCode');
-    }
+    return saveCohortUnlocked_(ss, payload);
+  } finally {
+    lock.releaseLock();
+  }
+}
 
-    var nowIso = new Date().toISOString();
-    var cohortsSheet = ss.getSheetByName(SHEET_NAMES.COHORTS);
-    var cohortsData = cohortsSheet.getDataRange().getValues();
-    var cMap = getColumnMap_(cohortsSheet);
-    var cohortIndex = -1;
+/**
+ * 5b. BATCH SYNC OUTBOX PROCESSOR (?action=syncOutbox)
+ * Processes MARK_DAY_COMPLETE, Fellowship_Cohorts, ADD_BOOKMARK, REMOVE_BOOKMARK,
+ * and SAVE_ENCRYPTED_JOURNAL mutations under a single outer ScriptLock.
+ */
+function handleSyncOutbox_(ss, payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var items = Array.isArray(payload.items) ? payload.items : [];
+    var defaultUserId = String(payload.userId || payload.user_id || '').trim();
+    var processedIds = [];
 
-    for (var i = 1; i < cohortsData.length; i++) {
-      var rCode = String(getColVal_(cohortsData[i], cMap, ['invite_code', 'code'], '')).toUpperCase().trim();
-      if (rCode === inviteCode) {
-        cohortIndex = i + 1;
-        break;
-      }
-    }
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || typeof item !== 'object') continue;
+      var itemId = String(item.id || '').trim();
+      var actionType = String(item.actionType || '').toUpperCase().trim();
+      var targetShard = String(item.targetShard || '').trim();
+      var itemPayload = item.payload && typeof item.payload === 'object' ? item.payload : {};
+      var itemUserId = String(itemPayload.userId || itemPayload.user_id || defaultUserId || '').trim();
 
-    var cohortRow = [
-      cohort.id || ('cohort_' + inviteCode),
-      inviteCode,
-      cohort.cohortName || ('Fellowship Cohort ' + inviteCode),
-      cohort.createdByMemberId || '',
-      cohort.createdAt || nowIso,
-      nowIso
-    ];
-
-    if (cohortIndex > 0) {
-      cohortsSheet.getRange(cohortIndex, 1, 1, cohortRow.length).setValues([cohortRow]);
-    } else {
-      cohortsSheet.appendRow(cohortRow);
-    }
-
-    // Upsert Members
-    if (Array.isArray(cohort.members)) {
-      var membersSheet = ss.getSheetByName(SHEET_NAMES.MEMBERS);
-      var memData = membersSheet.getDataRange().getValues();
-      var mMap = getColumnMap_(membersSheet);
-      var memIndexMap = {};
-
-      for (var m = 1; m < memData.length; m++) {
-        var mInvite = String(getColVal_(memData[m], mMap, ['invite_code', 'code'], '')).toUpperCase().trim();
-        if (mInvite === inviteCode) {
-          var mId = String(getColVal_(memData[m], mMap, ['member_id', 'id'], ''));
-          memIndexMap[mId] = m + 1;
-        }
+      if (actionType === 'MARK_DAY_COMPLETE' || actionType === 'SYNC_PROGRESS') {
+        syncProgressUnlocked_(ss, {
+          userId: itemUserId,
+          dayNumber: itemPayload.dayNumber || itemPayload.day_number || itemPayload.day || 1,
+          completed: Boolean(itemPayload.completed),
+          audioTimestampSec: Number(itemPayload.audioTimestampSec || itemPayload.audio_timestamp_sec || 0),
+          inviteCode: itemPayload.inviteCode || itemPayload.activeCohortCode || '',
+          memberMetrics: itemPayload.memberMetrics || null
+        });
+        if (itemId) processedIds.push(itemId);
+        continue;
       }
 
-      cohort.members.forEach(function(member) {
-        var mId = String(member.id);
-        var mRow = [
-          inviteCode,
-          mId,
-          String(member.name || 'Pilgrim'),
-          String(member.role || 'Pilgrim Member'),
-          Number(member.currentDay || 1),
-          Number(member.completedDaysCount || 0),
-          Number(member.streakDays || 0),
-          String(member.activityStatus || 'Active Pilgrim'),
-          Number(member.encouragements || 0),
-          member.updatedAt || nowIso
-        ];
-
-        if (memIndexMap[mId]) {
-          membersSheet.getRange(memIndexMap[mId], 1, 1, mRow.length).setValues([mRow]);
-        } else {
-          membersSheet.appendRow(mRow);
-          memIndexMap[mId] = membersSheet.getLastRow();
+      if (
+        targetShard.indexOf('Fellowship_Cohorts') !== -1 ||
+        actionType.indexOf('COHORT') !== -1 ||
+        itemPayload.cohort
+      ) {
+        if (itemPayload.cohort && itemPayload.cohort.inviteCode) {
+          saveCohortUnlocked_(ss, { cohort: itemPayload.cohort });
+        } else if (itemPayload.inviteCode) {
+          var cleanCode = String(itemPayload.inviteCode).toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
+          if (cleanCode) {
+            var cohortsSheet = ss.getSheetByName(SHEET_NAMES.COHORTS);
+            var cohortsData = cohortsSheet.getDataRange().getValues();
+            var cMap = getColumnMap_(cohortsSheet);
+            for (var c = 1; c < cohortsData.length; c++) {
+              var cCode = String(getColVal_(cohortsData[c], cMap, ['invite_code', 'code'], '')).toUpperCase().trim();
+              if (cCode === cleanCode) {
+                var cRow = cohortsData[c].slice();
+                setColVal_(cRow, cMap, ['updated_at', 'updated'], itemPayload.updatedAt || new Date().toISOString());
+                cohortsSheet.getRange(c + 1, 1, 1, cRow.length).setValues([cRow]);
+                break;
+              }
+            }
+          }
         }
-      });
-    }
-
-    // Upsert Reflections
-    if (Array.isArray(cohort.reflections)) {
-      var refSheet = ss.getSheetByName(SHEET_NAMES.REFLECTIONS);
-      var refData = refSheet.getDataRange().getValues();
-      var rMap = getColumnMap_(refSheet);
-      var refIndexMap = {};
-
-      for (var r = 1; r < refData.length; r++) {
-        var rInvite = String(getColVal_(refData[r], rMap, ['invite_code', 'code'], '')).toUpperCase().trim();
-        if (rInvite === inviteCode) {
-          var rId = String(getColVal_(refData[r], rMap, ['reflection_id', 'id'], ''));
-          refIndexMap[rId] = r + 1;
-        }
+        if (itemId) processedIds.push(itemId);
+        continue;
       }
 
-      cohort.reflections.forEach(function(item) {
-        var rId = String(item.id);
-        var rRow = [
-          inviteCode,
-          rId,
-          String(item.authorId || ''),
-          String(item.authorName || 'Pilgrim'),
-          Number(item.dayNumber || 1),
-          String(item.passageRef || ''),
-          String(item.content || ''),
-          Number(item.amenCount || 0),
-          item.createdAt || nowIso
-        ];
-
-        if (refIndexMap[rId]) {
-          refSheet.getRange(refIndexMap[rId], 1, 1, rRow.length).setValues([rRow]);
-        } else {
-          refSheet.appendRow(rRow);
-          refIndexMap[rId] = refSheet.getLastRow();
-        }
-      });
-    }
-
-    // Upsert Prayers
-    if (Array.isArray(cohort.prayers)) {
-      var praySheet = ss.getSheetByName(SHEET_NAMES.PRAYERS);
-      var prayData = praySheet.getDataRange().getValues();
-      var prMap = getColumnMap_(praySheet);
-      var prayIndexMap = {};
-
-      for (var p = 1; p < prayData.length; p++) {
-        var pInvite = String(getColVal_(prayData[p], prMap, ['invite_code', 'code'], '')).toUpperCase().trim();
-        if (pInvite === inviteCode) {
-          var pId = String(getColVal_(prayData[p], prMap, ['prayer_id', 'id'], ''));
-          prayIndexMap[pId] = p + 1;
-        }
+      if (
+        actionType === 'ADD_BOOKMARK' ||
+        actionType === 'REMOVE_BOOKMARK' ||
+        actionType === 'SAVE_ENCRYPTED_JOURNAL'
+      ) {
+        // Bookmarks and E2EE journals are acknowledged cleanly in the outbox batch
+        if (itemId) processedIds.push(itemId);
+        continue;
       }
 
-      cohort.prayers.forEach(function(item) {
-        var pId = String(item.id);
-        var pRow = [
-          inviteCode,
-          pId,
-          item.isAnonymous ? 'anon' : String(item.authorId || ''),
-          item.isAnonymous ? 'Anonymous Pilgrim' : String(item.authorName || 'Pilgrim'),
-          Boolean(item.isAnonymous),
-          String(item.category || 'General Petition'),
-          String(item.content || ''),
-          Number(item.prayingCount || 0),
-          Boolean(item.isAnswered),
-          item.createdAt || nowIso
-        ];
+      if (actionType === 'SYNC_USER' || actionType === 'SAVE_USER') {
+        saveUserUnlocked_(ss, itemPayload);
+        if (itemId) processedIds.push(itemId);
+        continue;
+      }
 
-        if (prayIndexMap[pId]) {
-          praySheet.getRange(prayIndexMap[pId], 1, 1, pRow.length).setValues([pRow]);
-        } else {
-          praySheet.appendRow(pRow);
-          prayIndexMap[pId] = praySheet.getLastRow();
-        }
-      });
+      if (itemId) processedIds.push(itemId);
     }
 
-    return handleGetCohort_(ss, { inviteCode: inviteCode });
+    return {
+      ok: true,
+      processedCount: processedIds.length,
+      processedIds: processedIds
+    };
   } finally {
     lock.releaseLock();
   }
@@ -1252,18 +1582,24 @@ function handleGetChristmasStats_(ss) {
  * 8. ONE-CLICK CLEANUP & HEADER FORMATTER (?action=cleanupchristmasstats or Run in Apps Script)
  */
 function handleCleanupChristmasStats_(ss) {
-  var sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
-  if (!sheet) {
-    ensureAllSheetsExist_(ss);
-    sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
+    if (!sheet) {
+      ensureAllSheetsExist_(ss);
+      sheet = ss.getSheetByName(SHEET_NAMES.CHRISTMAS_STATS);
+    }
+    migrateChristmasStatsSheet_(sheet, SHEET_HEADERS[SHEET_NAMES.CHRISTMAS_STATS]);
+    return {
+      ok: true,
+      sheetName: SHEET_NAMES.CHRISTMAS_STATS,
+      headers: SHEET_HEADERS[SHEET_NAMES.CHRISTMAS_STATS],
+      rowCount: Math.max(0, sheet.getLastRow() - 1)
+    };
+  } finally {
+    lock.releaseLock();
   }
-  migrateChristmasStatsSheet_(sheet, SHEET_HEADERS[SHEET_NAMES.CHRISTMAS_STATS]);
-  return {
-    ok: true,
-    sheetName: SHEET_NAMES.CHRISTMAS_STATS,
-    headers: SHEET_HEADERS[SHEET_NAMES.CHRISTMAS_STATS],
-    rowCount: Math.max(0, sheet.getLastRow() - 1)
-  };
 }
 
 function cleanupChristmasStatsSheet() {

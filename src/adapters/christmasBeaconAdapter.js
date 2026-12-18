@@ -11,16 +11,16 @@
  *  - Never blocks UI: fire-and-forget async POST with `keepalive: true`.
  */
 
-import { getGoogleSheetsSyncUrl } from './googleSheetsAdapter.js?v=3.7.8';
+import { getGoogleSheetsSyncUrl } from './googleSheetsAdapter.js';
 import {
   CHRISTMAS_SPECIAL_CONFIG,
   getChristmasStats,
   loadChristmasProgress
-} from '../domain/christmasSpecial.js?v=3.7.7';
+} from '../domain/christmasSpecial.js';
 import {
   getDailyFocusStats,
   loadYaldaQuizRecord
-} from '../domain/christmasFocusQuiz.js?v=3.7.7';
+} from '../domain/christmasFocusQuiz.js';
 
 const STORAGE_KEY_ANON_ID = 'ephphatha_xmas_anon_device_id';
 const STORAGE_KEY_READER_NAME = 'ephphatha_xmas_reader_name';
@@ -370,8 +370,9 @@ export async function fetchChristmasFellowshipGlimpse({ forceRefresh = false } =
         signal: controller.signal
       });
       if (!resp || !resp.ok) return cached;
-      const json = await resp.json();
-      const payload = json && json.data ? json.data : json;
+      const json = await resp.json().catch(() => null);
+      if (!json || json.ok === false) return cached;
+      const payload = json.data ? json.data : json;
       const clean = sanitizeFellowshipGlimpse({ ...payload, fetchedAt: Date.now() });
       if (clean && clean.totalReaders > 0) {
         cachedGlimpseMemory = clean;

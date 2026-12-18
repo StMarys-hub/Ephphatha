@@ -23,7 +23,7 @@ import {
   loadYaldaQuizRecord,
   saveYaldaQuizResult,
   submitDailyFocusAnswer
-} from '../domain/christmasFocusQuiz.js?v=3.7.7';
+} from '../domain/christmasFocusQuiz.js';
 
 function escapeHtml(str) {
   return String(str ?? '')

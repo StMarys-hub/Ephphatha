@@ -17,8 +17,9 @@ import {
   getCachedPassageInstant,
   getPreferredBibleVersion,
   resolveVerseLocation
-} from '../adapters/bibleFailoverGateway.js?v=3.7.3';
+} from '../adapters/bibleFailoverGateway.js';
 import { getAllRecordsMapSync, getAllRecordsSync, putRecord, deleteRecord } from '../adapters/indexedDbRepo.js';
+import { enqueueCloudSyncMutation } from '../adapters/syncWorkerClient.js';
 import { shareOrSaveVerseCard } from '../domain/crdtEngine.js';
 import {
   attachVerseVersionSwitcher,
@@ -28,8 +29,8 @@ import {
   refreshVerseBadgeForMode,
   schedulePassageVersionPrefetch,
   updateVerseActionButton
-} from './verseVersionSwitcher.js?v=3.7.3';
-import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
+} from './verseVersionSwitcher.js';
+import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js';
 
 export const canonicalState = {
   activeFilter: 'ALL',
@@ -46,6 +47,64 @@ let verseSearchDebounceId = null;
 let deps = {
   audioEngine: null
 };
+
+function syncCanonicalCardBookmarkUi(card, bookmarkId, { syncNoteInput = false } = {}) {
+  if (!card || !bookmarkId) return;
+  const saved = getAllRecordsMapSync('bookmarks')?.[bookmarkId] || null;
+  const isSaved = Boolean(saved);
+  const noteText = String(saved?.note || '');
+  const hasNote = Boolean(noteText.trim());
+
+  card.classList.toggle('verse-highlighted', isSaved);
+
+  const searchSaveBtn = card.querySelector('[data-search-save-btn="true"]');
+  if (searchSaveBtn) {
+    searchSaveBtn.classList.toggle('active-bookmark', isSaved);
+    searchSaveBtn.textContent = isSaved ? '🔖 Saved' : '🔖 Save';
+  }
+
+  const bmBtn = card.querySelector('[data-canonical-bm-btn="true"]');
+  if (bmBtn) {
+    updateVerseActionButton(bmBtn, {
+      title: isSaved ? 'Remove highlight & bookmark' : 'Highlight & bookmark verse',
+      isActive: isSaved
+    });
+  }
+
+  const noteBtn = card.querySelector('[data-canonical-note-btn="true"]');
+  if (noteBtn) {
+    updateVerseActionButton(noteBtn, {
+      title: hasNote ? 'View or edit personal note' : 'Add personal note',
+      isActive: hasNote
+    });
+  }
+
+  const notePreview = card.querySelector('.verse-note-chip');
+  if (notePreview) {
+    if (hasNote) {
+      notePreview.textContent = `📝 ${noteText}`;
+      notePreview.classList.remove('hidden');
+    } else {
+      notePreview.textContent = '';
+      notePreview.classList.add('hidden');
+    }
+  }
+
+  const noteEditor = card.querySelector('.verse-note-editor');
+  const noteInput = card.querySelector('.verse-note-input');
+  if (noteInput && (syncNoteInput || !noteEditor || noteEditor.classList.contains('hidden'))) {
+    noteInput.value = noteText;
+  }
+}
+
+export function syncCanonicalCardBookmarkState(bookmarkId) {
+  if (!bookmarkId || typeof document === 'undefined') return;
+  document.querySelectorAll('#bible-verses-stream .verse-card, #bible-verse-search-results .verse-card').forEach(card => {
+    if (card.dataset.bookmarkId === bookmarkId) {
+      syncCanonicalCardBookmarkUi(card, bookmarkId, { syncNoteInput: true });
+    }
+  });
+}
 
 export function initCanonicalBibleView(dependencies = {}) {
   deps = { ...deps, ...dependencies };
@@ -507,34 +566,57 @@ export function renderBibleVerseSearchResults(rawQuery = '') {
     const bmId = parsedBook
       ? `bm_canonical_${parsedBook.pocId}_${parsedChapter}_v${v.verse}`
       : `bm_search_${refEn.replace(/\s+/g, '_')}_v${v.verse}`;
+    card.dataset.bookmarkId = bmId;
     const isSaved = Boolean(bookmarksMap[bmId]);
     if (isSaved) card.classList.add('verse-highlighted');
 
     const saveBtn = document.createElement('button');
     saveBtn.type = 'button';
+    saveBtn.dataset.searchSaveBtn = 'true';
     saveBtn.className = `verse-icon-btn ${isSaved ? 'active-bookmark' : ''}`;
     saveBtn.textContent = isSaved ? '🔖 Saved' : '🔖 Save';
     saveBtn.addEventListener('click', async () => {
       const active = getAllRecordsMapSync('bookmarks');
-      if (active[bmId]) {
-        await deleteRecord('bookmarks', bmId);
-        saveBtn.classList.remove('active-bookmark');
-        saveBtn.textContent = '🔖 Save';
-        card.classList.remove('verse-highlighted');
+      const existing = active[bmId];
+      if (existing) {
+        const deletedSnapshot = { ...existing };
+        const syncPromise = enqueueCloudSyncMutation('REMOVE_BOOKMARK', 'appDataFolder/bookmarks.json', { id: bmId });
+        const delPromise = deleteRecord('bookmarks', bmId);
+        syncCanonicalCardBookmarkState(bmId);
+        deps.onBookmarkChange?.();
+        const refLabel = refEn || deletedSnapshot.referenceEn || 'Verse';
+        deps.showUndoToast?.({
+          message: deletedSnapshot.note
+            ? `Removed bookmark & note (${refLabel})`
+            : `Removed bookmark (${refLabel})`,
+          onUndo: async () => {
+            const addSyncPromise = enqueueCloudSyncMutation('ADD_BOOKMARK', 'appDataFolder/bookmarks.json', deletedSnapshot);
+            const putPromise = putRecord('bookmarks', deletedSnapshot);
+            syncCanonicalCardBookmarkState(bmId);
+            deps.onBookmarkChange?.();
+            await Promise.all([addSyncPromise, putPromise]);
+          }
+        });
+        await Promise.all([syncPromise, delPromise]);
       } else {
-        await putRecord('bookmarks', {
+        const record = {
           id: bmId,
           dayNumber: null,
+          pocId: parsedBook?.pocId || undefined,
+          chapter: parsedChapter || undefined,
           periodName: parsedBook?.category || 'Scripture',
           referenceEn: refEn || `${passage.reference_en}:${v.verse}`,
           referenceMl: refMl || `${passage.reference_ml}:${v.verse}`,
           verseNumber: v.verse,
           en: v.en,
-          ml: v.ml || ''
-        });
-        saveBtn.classList.add('active-bookmark');
-        saveBtn.textContent = '🔖 Saved';
-        card.classList.add('verse-highlighted');
+          ml: v.ml || '',
+          note: ''
+        };
+        const syncPromise = enqueueCloudSyncMutation('ADD_BOOKMARK', 'appDataFolder/bookmarks.json', record);
+        const putPromise = putRecord('bookmarks', record);
+        syncCanonicalCardBookmarkState(bmId);
+        deps.onBookmarkChange?.();
+        await Promise.all([syncPromise, putPromise]);
       }
     });
     actions.appendChild(saveBtn);
@@ -762,9 +844,9 @@ export async function openCanonicalChapter(pocId, chapterNum) {
 function renderCanonicalChapterVerses(passageData, book, chapterNum) {
   const jumpBar = document.getElementById('bible-verse-jump-bar');
   const versesStream = document.getElementById('bible-verses-stream');
-  if (!jumpBar || !versesStream) return;
+  if (!versesStream) return;
 
-  jumpBar.innerHTML = '';
+  if (jumpBar) jumpBar.innerHTML = '';
   versesStream.innerHTML = '';
 
   const verses = passageData.verses || [];
@@ -812,6 +894,7 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
     card.className = `verse-card ${isBookmarked ? 'verse-highlighted' : ''}`;
     card.id = vDomId;
     card.dataset.verseNumber = String(v.verse);
+    card.dataset.bookmarkId = bookmarkId;
 
     const header = document.createElement('div');
     header.className = 'verse-card-header';
@@ -881,6 +964,7 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
       title: isBookmarked ? 'Remove highlight & bookmark' : 'Highlight & bookmark verse',
       isActive: isBookmarked
     });
+    bmBtn.dataset.canonicalBmBtn = 'true';
 
     const notePreview = document.createElement('div');
     notePreview.className = `verse-note-chip ${existingBookmark?.note ? '' : 'hidden'}`;
@@ -888,55 +972,14 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
       notePreview.textContent = `📝 ${existingBookmark.note}`;
     }
 
-    const toggleHighlightAndBookmark = async (forceSaveNote = null) => {
-      const activeBookmarks = getAllRecordsMapSync('bookmarks');
-      const existing = activeBookmarks[bookmarkId];
-      if (existing && forceSaveNote === null) {
-        await deleteRecord('bookmarks', bookmarkId);
-        updateVerseActionButton(bmBtn, {
-          title: 'Highlight & bookmark verse',
-          isActive: false
-        });
-        card.classList.remove('verse-highlighted');
-        notePreview.classList.add('hidden');
-        notePreview.textContent = '';
-      } else {
-        const liveTexts = getActiveVerseTexts('bible', vDomId, v.en, v.ml || '');
-        const bookmarkRecord = {
-          id: bookmarkId,
-          dayNumber: null,
-          periodName: book.category,
-          referenceEn: `${book.en} ${chapterNum}:${v.verse}`,
-          referenceMl: `${book.ml} ${chapterNum}:${v.verse}`,
-          verseNumber: v.verse,
-          en: liveTexts.en,
-          ml: liveTexts.ml,
-          note: forceSaveNote !== null ? forceSaveNote : (existing?.note || '')
-        };
-        await putRecord('bookmarks', bookmarkRecord);
-        updateVerseActionButton(bmBtn, {
-          title: 'Remove highlight & bookmark',
-          isActive: true
-        });
-        card.classList.add('verse-highlighted');
-        if (bookmarkRecord.note) {
-          notePreview.textContent = `📝 ${bookmarkRecord.note}`;
-          notePreview.classList.remove('hidden');
-        } else {
-          notePreview.classList.add('hidden');
-        }
-      }
-    };
-
-    bmBtn.addEventListener('click', () => toggleHighlightAndBookmark(null));
-
-    // Inline Note Button
+    // Inline Note Button & Editor (declared before toggleHighlightAndBookmark so body-tap note protection can open it)
     const hasNote = Boolean(existingBookmark?.note);
     const noteBtn = createVerseActionButton({
       icon: '📝',
       title: hasNote ? 'View or edit personal note' : 'Add personal note',
       isActive: hasNote
     });
+    noteBtn.dataset.canonicalNoteBtn = 'true';
 
     const noteEditor = document.createElement('div');
     noteEditor.className = 'verse-note-editor hidden';
@@ -947,18 +990,70 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
     noteInput.maxLength = 240;
     noteInput.value = existingBookmark?.note || '';
 
+    const toggleHighlightAndBookmark = async (forceSaveNote = null, { fromBodyTap = false } = {}) => {
+      const activeBookmarks = getAllRecordsMapSync('bookmarks');
+      const existing = activeBookmarks[bookmarkId];
+      if (forceSaveNote === null && fromBodyTap && existing && String(existing.note || '').trim().length > 0) {
+        noteInput.value = existing.note || '';
+        noteEditor.classList.remove('hidden');
+        noteInput.focus();
+        deps.showToast?.('📝 Saved note protected — tap 🔖 or 📝 to edit/remove');
+        return;
+      }
+
+      if (existing && forceSaveNote === null) {
+        const deletedSnapshot = { ...existing };
+        const syncPromise = enqueueCloudSyncMutation('REMOVE_BOOKMARK', 'appDataFolder/bookmarks.json', { id: bookmarkId });
+        const delPromise = deleteRecord('bookmarks', bookmarkId);
+        syncCanonicalCardBookmarkUi(card, bookmarkId, { syncNoteInput: true });
+        deps.onBookmarkChange?.();
+        const refLabel = `${book.en} ${chapterNum}:${v.verse}`;
+        deps.showUndoToast?.({
+          message: deletedSnapshot.note
+            ? `Removed bookmark & note (${refLabel})`
+            : `Removed bookmark (${refLabel})`,
+          onUndo: async () => {
+            const addSyncPromise = enqueueCloudSyncMutation('ADD_BOOKMARK', 'appDataFolder/bookmarks.json', deletedSnapshot);
+            const putPromise = putRecord('bookmarks', deletedSnapshot);
+            syncCanonicalCardBookmarkUi(card, bookmarkId, { syncNoteInput: true });
+            deps.onBookmarkChange?.();
+            await Promise.all([addSyncPromise, putPromise]);
+          }
+        });
+        await Promise.all([syncPromise, delPromise]);
+      } else {
+        const liveTexts = getActiveVerseTexts('bible', vDomId, v.en, v.ml || '');
+        const bookmarkRecord = {
+          id: bookmarkId,
+          dayNumber: null,
+          pocId: book.pocId,
+          chapter: chapterNum,
+          periodName: book.category,
+          referenceEn: `${book.en} ${chapterNum}:${v.verse}`,
+          referenceMl: `${book.ml} ${chapterNum}:${v.verse}`,
+          verseNumber: v.verse,
+          en: liveTexts.en,
+          ml: liveTexts.ml,
+          note: forceSaveNote !== null ? forceSaveNote : (existing?.note || '')
+        };
+        const syncPromise = enqueueCloudSyncMutation('ADD_BOOKMARK', 'appDataFolder/bookmarks.json', bookmarkRecord);
+        const putPromise = putRecord('bookmarks', bookmarkRecord);
+        syncCanonicalCardBookmarkUi(card, bookmarkId, { syncNoteInput: forceSaveNote !== null });
+        deps.onBookmarkChange?.();
+        await Promise.all([syncPromise, putPromise]);
+      }
+    };
+
+    bmBtn.addEventListener('click', () => toggleHighlightAndBookmark(null, { fromBodyTap: false }));
+
     const noteSaveBtn = document.createElement('button');
     noteSaveBtn.type = 'button';
     noteSaveBtn.className = 'verse-icon-btn bookmarked';
     noteSaveBtn.textContent = 'Save';
     noteSaveBtn.addEventListener('click', async () => {
       const cleanNote = noteInput.value.trim();
-      await toggleHighlightAndBookmark(cleanNote);
-      updateVerseActionButton(noteBtn, {
-        title: cleanNote ? 'View or edit personal note' : 'Add personal note',
-        isActive: Boolean(cleanNote)
-      });
       noteEditor.classList.add('hidden');
+      await toggleHighlightAndBookmark(cleanNote);
     });
     noteInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') noteSaveBtn.click();
@@ -1011,7 +1106,7 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
       if (Number(card.dataset.suppressBookmarkUntil || 0) > Date.now()) return;
       const sel = window.getSelection ? String(window.getSelection()) : '';
       if (sel.length > 0) return; // Don't toggle if user is selecting text
-      toggleHighlightAndBookmark(null);
+      toggleHighlightAndBookmark(null, { fromBodyTap: true });
     });
 
     // English Text
@@ -1066,7 +1161,7 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
     cardsFrag.appendChild(card);
   });
 
-  jumpBar.appendChild(jumpFrag);
+  if (jumpBar) jumpBar.appendChild(jumpFrag);
   versesStream.appendChild(cardsFrag);
   applyLanguageModeToReader();
   schedulePassageVersionPrefetch('bible', [{ bookId: book.id, pocId: book.pocId, chapter: chapterNum }]);

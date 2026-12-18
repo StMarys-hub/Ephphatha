@@ -107,20 +107,23 @@ function getCandidateEndpoints() {
  * Supports direct Google Apps Script Web App calls (using text/plain to bypass preflight CORS)
  * as well as proxy routing.
  */
-async function callSheetsBackend(action, payload = {}) {
+async function callSheetsBackend(action, payload = {}, options = {}) {
   const endpoints = getCandidateEndpoints();
   if (endpoints.length === 0) {
-    return { ok: false, error: 'No Google Sheets backend configured' };
+    return { ok: false, status: 0, error: 'No Google Sheets backend configured' };
   }
 
   const directUrl = getGoogleSheetsSyncUrl();
+  const useKeepalive = Boolean(options && options.keepalive);
+  let lastStatus = 0;
+  let lastError = 'Could not connect to Google Sheets backend';
 
   for (const ep of endpoints) {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 9000);
 
-      let targetUrl = ep.url;
+      const targetUrl = ep.url;
       const headers = { 'Accept': 'application/json' };
       let body = null;
 
@@ -140,19 +143,32 @@ async function callSheetsBackend(action, payload = {}) {
         headers,
         body,
         redirect: 'follow',
+        keepalive: useKeepalive,
         signal: controller.signal
       });
       clearTimeout(timeout);
 
-      if (res.ok) {
-        const json = await res.json().catch(() => null);
-        if (json && (json.ok || json.status === 'ok' || json.data)) {
-          return json;
+      const status = typeof res?.status === 'number' ? res.status : (res?.ok ? 200 : 500);
+      const is2xx = Boolean(res?.ok) && status >= 200 && status < 300;
+      const json = await res.json().catch(() => null);
+
+      if (is2xx) {
+        if (json && json.ok !== false && (json.ok === true || json.status === 'ok')) {
+          return { ...json, status };
         }
+        lastStatus = status;
+        lastError = (json && json.error) || 'Backend returned non-ok response';
+        if (json && json.ok === false && json.retryable !== true && json.authError) {
+          return { ok: false, status, error: lastError, data: json.data || null, authError: json.authError };
+        }
+      } else {
+        lastStatus = status;
+        lastError = (json && json.error) || `HTTP ${status}`;
       }
-    } catch (_) {
+    } catch (err) {
+      lastError = err?.message || lastError;
       // If direct POST fails with network/CORS error, try GET fallback for direct calls
-      if (ep.isDirect) {
+      if (ep.isDirect && !useKeepalive) {
         try {
           const controller = new AbortController();
           const timeout = setTimeout(() => controller.abort(), 9000);
@@ -167,18 +183,42 @@ async function callSheetsBackend(action, payload = {}) {
           });
           clearTimeout(timeout);
 
-          if (getRes.ok) {
-            const json = await getRes.json().catch(() => null);
-            if (json && (json.ok || json.status === 'ok' || json.data)) {
-              return json;
+          const getStatus = typeof getRes?.status === 'number' ? getRes.status : (getRes?.ok ? 200 : 500);
+          const isGet2xx = Boolean(getRes?.ok) && getStatus >= 200 && getStatus < 300;
+          const json = await getRes.json().catch(() => null);
+
+          if (isGet2xx) {
+            if (json && json.ok !== false && (json.ok === true || json.status === 'ok')) {
+              return { ...json, status: getStatus };
             }
+            lastStatus = getStatus;
+            lastError = (json && json.error) || 'Backend returned non-ok response';
+          } else {
+            lastStatus = getStatus;
+            lastError = (json && json.error) || `HTTP ${getStatus}`;
           }
-        } catch (_) {}
+        } catch (getErr) {
+          lastError = getErr?.message || lastError;
+        }
       }
     }
   }
 
-  return { ok: false, error: 'Could not connect to Google Sheets backend' };
+  return { ok: false, status: lastStatus, error: lastError };
+}
+
+/**
+ * Flush an outbox batch via POST (`syncOutbox` action) with optional `keepalive`.
+ * Returns `{ ok, status, data, error }`.
+ */
+export async function postSyncOutboxBatch(batchPayload, { keepalive = false } = {}) {
+  const resp = await callSheetsBackend('syncOutbox', batchPayload, { keepalive: Boolean(keepalive) });
+  return {
+    ok: Boolean(resp && resp.ok === true),
+    status: resp?.status || (resp?.ok ? 200 : 0),
+    data: resp?.data || null,
+    error: resp?.error || ''
+  };
 }
 
 /**
@@ -240,13 +280,16 @@ export async function testGoogleSheetsConnection(customUrl) {
 /**
  * 2. USER LOGIN: Retrieve profile and all completed days when user logs back in
  */
-export async function loginAndRetrieveUserData(displayNameOrId, credentialId = '') {
-  if (!displayNameOrId) return { ok: false, found: false };
+export async function loginAndRetrieveUserData(displayNameOrId, credentialId = '', options = {}) {
+  const { email = '', pinHash = '' } = options || {};
+  if (!displayNameOrId && !credentialId && !email) return { ok: false, found: false };
 
-  notifySync('LOGGING_IN', { name: displayNameOrId });
+  notifySync('LOGGING_IN', { name: displayNameOrId || email || credentialId });
   const resp = await callSheetsBackend('login', {
     userId: credentialId || undefined,
-    displayName: displayNameOrId
+    displayName: displayNameOrId || undefined,
+    email: email || undefined,
+    pinHash: pinHash || undefined
   });
 
   if (resp && resp.ok && resp.data && resp.data.found) {
@@ -264,7 +307,12 @@ export async function loginAndRetrieveUserData(displayNameOrId, credentialId = '
     };
   }
 
-  return { ok: Boolean(resp && resp.ok), found: false };
+  return {
+    ok: Boolean(resp && resp.ok),
+    found: false,
+    authError: resp?.data?.authError || resp?.authError || '',
+    ambiguous: Boolean(resp?.data?.ambiguous)
+  };
 }
 
 /**
@@ -278,6 +326,7 @@ export async function syncUserDataToGoogleSheet(userProfile, progressMap) {
       userId: userProfile.credentialIdHex || userProfile.userId || safeLsGet('ephphatha_member_id_v3'),
       displayName: userProfile.displayName || safeLsGet('ephphatha_member_name_v3') || 'Pilgrim',
       email: userProfile.email || '',
+      pinHash: userProfile.pinHash || undefined,
       authMethod: userProfile.authMethod || 'WebAuthn / Passkey',
       streakDays: Number(userProfile.streakDays || 0),
       graceShields: Number(userProfile.graceShields !== undefined ? userProfile.graceShields : 2),

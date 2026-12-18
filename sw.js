@@ -1,11 +1,11 @@
 /**
- * EPHPHATHA SERVICE WORKER (v3.7.8)
+ * EPHPHATHA SERVICE WORKER (v3.8.0)
  * - HTML navigations: Network-First with Offline Cache Fallback (fresh deploys load immediately)
  * - Static JS / CSS / Fonts / JSON: Stale-While-Revalidate with normalized cache keys
- *   (preserves `?v=` version query strings so deploys never serve mismatched stale modules)
+ *   (strips `?v=` query parameter so precached and versioned asset requests map identically)
  */
 
-const CACHE_NAME = 'ephphatha-sanctuary-v3.7.8';
+const CACHE_NAME = 'ephphatha-sanctuary-v3.8.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -20,13 +20,8 @@ const CORE_ASSETS = [
   './assets/fonts/Rachana-Regular.woff2',
   './assets/fonts/Rachana-Bold.woff2',
   './src/styles/main.css',
-  './src/styles/christmasSpecial.css',
   './src/ui/appBoot.js',
   './src/ui/appController.js',
-  './src/ui/christmasSpecialController.js',
-  './src/ui/christmasFocusQuizUi.js',
-  './src/ui/christmasInstallModal.js',
-  './src/ui/christmasReminder.js',
   './src/ui/specialEditionsModal.js',
   './src/ui/canonicalBibleController.js',
   './src/ui/verseVersionSwitcher.js',
@@ -34,7 +29,6 @@ const CORE_ASSETS = [
   './src/ui/helpGuideModal.js',
   './src/utils/qrCode.js',
   './src/domain/christmasSpecial.js',
-  './src/domain/christmasFocusQuiz.js',
   './src/domain/specialEditionsRegistry.js',
   './src/domain/canonicalBible.js',
   './src/domain/periods.js',
@@ -46,7 +40,6 @@ const CORE_ASSETS = [
   './src/domain/securityEngine.js',
   './src/domain/crdtEngine.js',
   './src/adapters/indexedDbRepo.js',
-  './src/adapters/christmasBeaconAdapter.js',
   './src/adapters/christmasSpeechEngine.js',
   './src/adapters/bibleFailoverGateway.js',
   './src/adapters/fellowshipGateway.js',
@@ -55,14 +48,12 @@ const CORE_ASSETS = [
   './src/adapters/youtubeAudioAdapter.js',
   './src/adapters/syncWorkerClient.js',
   './data/schedule_manifest_v3.json',
-  './data/scripture_fallback_vault.json',
-  './data/youtube_bible_in_a_year_365.json'
+  './data/scripture_fallback_vault.json'
 ];
 
 function getNormalizedCacheKey(requestUrl) {
   const u = new URL(requestUrl);
-  const ver = u.searchParams.get('v');
-  u.search = ver ? `?v=${encodeURIComponent(ver)}` : '';
+  u.searchParams.delete('v');
   return u.toString();
 }
 

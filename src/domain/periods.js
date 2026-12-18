@@ -4,7 +4,7 @@
  */
 
 import { DAILY_TITLES } from './dailyTitles.js';
-import { BIY_PDF_PLAN_365, translatePassageRefToMalayalam } from './biyReadingPlan365.js?v=3.5.37';
+import { BIY_PDF_PLAN_365, translatePassageRefToMalayalam } from './biyReadingPlan365.js';
 import { YOUTUBE_365_MAP } from './youtubeBibleMap.js';
 
 export const DEFAULT_PERIODS = [
@@ -152,6 +152,36 @@ export const PDF_AUDIO_FOLDERS_15 = [
   { seq: 15, folder: '15_The_Church', local_folder: '15.The Church', name: 'The Church', day_start: 322, day_end: 365, is_checkpoint: false }
 ];
 
+export const GOSPEL_CHECKPOINT_CONTEXT = {
+  John: {
+    era_date: 'c. AD 27–33 (Public Ministry & Passion; Prologue from Eternity, John 1:1–18)',
+    geography: 'Bethany beyond the Jordan, Cana, Samaria, Galilee, Jerusalem & Golgotha',
+    lineage: 'Jesus Christ, the Eternal Word (Logos) & Son of God',
+    summary: (day) =>
+      `Day ${day} (Messianic Checkpoint — Gospel of John): Contemplates Jesus Christ, the Eternal Word made flesh (John 1:14), through His Seven Signs, "I AM" discourses, Bread of Life teaching, High Priestly Prayer, Passion, and Resurrection.`,
+    summary_ml:
+      'മിശിഹാ ചെക്ക്‌പോയിന്റ് — വിശുദ്ധ യോഹന്നാന്റെ സുവിശേഷം (യോഹന്നാൻ 1–21): രക്ഷാകര ചരിത്രത്തിൽ, മാംസം ധരിച്ച നിത്യവചനമായ യേശുക്രിസ്തുവിന്റെ അടയാളങ്ങളും ("ഞാൻ ആകുന്നു" പ്രഭാഷണങ്ങളും) പീഡാനുഭവവും ഉത്ഥാനവും ധ്യാനിക്കുന്നു.'
+  },
+  Mark: {
+    era_date: 'c. AD 27–33 (Galilean Ministry to Jerusalem)',
+    geography: 'Jordan River, Capernaum, Sea of Galilee, Caesarea Philippi, Jerusalem & Golgotha',
+    lineage: 'Jesus Christ, Suffering Servant & Son of God (Petrine Witness Tradition)',
+    summary: (day) =>
+      `Day ${day} (Messianic Checkpoint — Gospel of Mark): Proclaims the Gospel of Jesus Christ, the Son of God (Mark 1:1; 15:39), rooted in Simon Peter’s apostolic witness of the Suffering Servant who gives His life as a ransom for many (Mark 10:45).`,
+    summary_ml:
+      'മിശിഹാ ചെക്ക്‌പോയിന്റ് — വിശുദ്ധ മർക്കോസിന്റെ സുവിശേഷം (മർക്കോസ് 1–16): പത്രോസ് ശ്ലീഹായുടെ പ്രേഷിത സാക്ഷ്യത്തിലൂടെ, അനേകർക്കുവേണ്ടി മോചനദ്രവ്യമായി ജീവൻ നൽകുന്ന സഹനദാസനും ദൈവപുത്രനുമായ യേശുക്രിസ്തുവിനെ ധ്യാനിക്കുന്നു.'
+  },
+  Matthew: {
+    era_date: 'c. 6–4 BC – AD 33 (Infancy under Herod through the Great Commission)',
+    geography: 'Bethlehem, Nazareth, Capernaum, Sea of Galilee, Mount of Beatitudes, Jerusalem & Golgotha',
+    lineage: 'Jesus Christ, Son of David & Son of Abraham (Matthew 1:1)',
+    summary: (day) =>
+      `Day ${day} (Messianic Checkpoint — Gospel of Matthew): Reveals Jesus Christ as the Son of David and Son of Abraham—the New Moses who fulfills the Law and the Prophets in the Sermon on the Mount (Matt 5–7) and commissions His Church to all nations (Matt 28:18–20).`,
+    summary_ml:
+      'മിശിഹാ ചെക്ക്‌പോയിന്റ് — വിശുദ്ധ മത്തായിയുടെ സുവിശേഷം (മത്തായി 1–28): അബ്രാഹത്തിന്റെയും ദാവീദിന്റെയും പുത്രനായ യേശുക്രിസ്തുവിലൂടെ നിയമവും പ്രവാചകന്മാരും പൂർത്തിയാകുന്നതും ഗിരിപ്രഭാഷണവും മഹാനിയോഗവും (മത്തായി 28) ധ്യാനിക്കുന്നു.'
+  }
+};
+
 /**
  * Eye-Comfort Subdued Muted Indicators across all 12 Periods
  * Uses low-saturation muted pastels & soft jewel tones for gentle prolonged reading in Slate-Charcoal Dark Mode & Parchment Light Mode.
@@ -259,6 +289,25 @@ export function buildFull365Curriculum(manifestData = {}) {
     const episodeTitleEn = ytRec?.episode_title || featured?.episode_title || dailyTitle?.en || `${period.name} — Day ${dayOffsetInPeriod + 1}`;
     const episodeTitleMl = featured?.episode_title_ml || dailyTitle?.ml || `${period.name_ml} — ദിവസം ${dayOffsetInPeriod + 1}`;
 
+    const checkpointCtx = audioFolder.is_checkpoint ? GOSPEL_CHECKPOINT_CONTEXT[audioFolder.gospel] : null;
+    const historicalContext = featured?.historical_context || (checkpointCtx
+      ? {
+          era_date: checkpointCtx.era_date,
+          geography: checkpointCtx.geography,
+          lineage: checkpointCtx.lineage,
+          summary: typeof checkpointCtx.summary === 'function' ? checkpointCtx.summary(day) : checkpointCtx.summary,
+          summary_ml: checkpointCtx.summary_ml,
+          reflection_prompt: `As you meditate on ${pdfFirst}${pdfThird ? ' and ' + pdfThird : ''}, how is the Lord speaking "Ephphatha — Be Opened" into your life today?`
+        }
+      : {
+          era_date: period.era_date,
+          geography: period.geography,
+          lineage: period.lineage,
+          summary: `Day ${day} continues the ${period.name} narrative (${period.span}), illuminating the theme of ${period.theme} within the unfolding covenant plan of Salvation History.`,
+          summary_ml: `രക്ഷാകര ചരിത്രത്തിലെ '${period.name_ml}' (${period.span_ml}) കാലഘട്ടത്തിലൂടെയുള്ള ${day}-ാം ദിവസത്തെ വായനയും ധ്യാനവും.`,
+          reflection_prompt: `As you meditate on ${pdfFirst}${pdfThird ? ' and ' + pdfThird : ''}, how is the Lord speaking "Ephphatha — Be Opened" into your life today?`
+        });
+
     scheduleByDay[day] = {
       ...(featured || {}),
       day_number: day,
@@ -271,14 +320,7 @@ export function buildFull365Curriculum(manifestData = {}) {
       readings,
       gdrive_audio_file_id: featured?.gdrive_audio_file_id || `1Ephphatha_Day_${paddedDay}_${period.code}_64kbps_HEAAC`,
       audio_duration_sec: featured?.audio_duration_sec || (1200 + ((day * 37) % 420)),
-      historical_context: featured?.historical_context || {
-        era_date: period.era_date,
-        geography: period.geography,
-        lineage: period.lineage,
-        summary: `Day ${day} continues the ${period.name} narrative (${period.span}), illuminating the theme of ${period.theme} within the unfolding covenant plan of Salvation History.`,
-        summary_ml: `രക്ഷാകര ചരിത്രത്തിലെ '${period.name_ml}' (${period.span_ml}) കാലഘട്ടത്തിലൂടെയുള്ള ${day}-ാം ദിവസത്തെ വായനയും ധ്യാനവും.`,
-        reflection_prompt: `As you meditate on ${pdfFirst}${pdfThird ? ' and ' + pdfThird : ''}, how is the Lord speaking "Ephphatha — Be Opened" into your life today?`
-      }
+      historical_context: historicalContext
     };
   }
 

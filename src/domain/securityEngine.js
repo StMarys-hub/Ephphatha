@@ -11,6 +11,12 @@
 
 const securityTelemetryListeners = new Set();
 
+function getCrypto() {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto) return globalThis.crypto;
+  if (typeof window !== 'undefined' && window.crypto) return window.crypto;
+  return null;
+}
+
 export function onSecurityTelemetry(listener) {
   securityTelemetryListeners.add(listener);
   return () => securityTelemetryListeners.delete(listener);
@@ -81,8 +87,12 @@ export function decodeEntitiesForTextContent(encoded = '') {
  * 2. AES-GCM 256-BIT WEB CRYPTO ENCRYPTION FOR PERSONAL PRAYER REFLECTIONS
  */
 async function deriveAesGcmKey(passphraseMaterial = 'ephphatha-local-device-vault-key-v3') {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj?.subtle) {
+    throw new Error('WebCrypto subtle API unavailable');
+  }
   const enc = new TextEncoder();
-  const baseKey = await window.crypto.subtle.importKey(
+  const baseKey = await cryptoObj.subtle.importKey(
     'raw',
     enc.encode(passphraseMaterial),
     { name: 'PBKDF2' },
@@ -91,7 +101,7 @@ async function deriveAesGcmKey(passphraseMaterial = 'ephphatha-local-device-vaul
   );
 
   const salt = enc.encode('Ephphatha_Salvation_History_Salt_v3');
-  return window.crypto.subtle.deriveKey(
+  return cryptoObj.subtle.deriveKey(
     {
       name: 'PBKDF2',
       salt,
@@ -124,12 +134,13 @@ function base64ToBuffer(base64) {
 }
 
 export async function encryptJournalReflection(plainText, userCredentialSeed = 'default-device-credential') {
+  const cryptoObj = getCrypto();
   const cleanPlain = sanitizeUserString(plainText, 'prayer_journal');
   const key = await deriveAesGcmKey(userCredentialSeed);
-  const iv = window.crypto.getRandomValues(new Uint8Array(12)); // 96-bit IV for AES-GCM
+  const iv = cryptoObj.getRandomValues(new Uint8Array(12)); // 96-bit IV for AES-GCM
   const encodedPlain = new TextEncoder().encode(cleanPlain);
 
-  const cipherBuffer = await window.crypto.subtle.encrypt(
+  const cipherBuffer = await cryptoObj.subtle.encrypt(
     { name: 'AES-GCM', iv },
     key,
     encodedPlain
@@ -153,25 +164,66 @@ export async function encryptJournalReflection(plainText, userCredentialSeed = '
   return envelope;
 }
 
-export async function decryptJournalReflection(envelope, userCredentialSeed = 'default-device-credential') {
-  if (!envelope || !envelope.ciphertext || !envelope.iv) return '';
+export async function tryDecryptJournalReflection(envelope, userCredentialSeed = 'default-device-credential') {
+  if (!envelope || !envelope.ciphertext || !envelope.iv) {
+    return { ok: false, reason: 'MISSING_ENVELOPE' };
+  }
   try {
+    const cryptoObj = getCrypto();
+    if (!cryptoObj?.subtle) {
+      return { ok: false, reason: 'CRYPTO_UNAVAILABLE' };
+    }
     const key = await deriveAesGcmKey(userCredentialSeed);
     const iv = new Uint8Array(base64ToBuffer(envelope.iv));
     const cipherBuffer = base64ToBuffer(envelope.ciphertext);
 
-    const decryptedBuffer = await window.crypto.subtle.decrypt(
+    const decryptedBuffer = await cryptoObj.subtle.decrypt(
       { name: 'AES-GCM', iv },
       key,
       cipherBuffer
     );
 
     const decoded = new TextDecoder().decode(decryptedBuffer);
-    return decodeEntitiesForTextContent(decoded);
+    return { ok: true, text: decodeEntitiesForTextContent(decoded) };
   } catch (err) {
     emitSecurityEvent('AES_GCM_DECRYPT_ERR', 'WARN', 'Failed to decrypt journal entry with current key');
-    return '[Encrypted Prayer Reflection — Authenticate with Device Passkey to Unlock]';
+    return { ok: false, reason: err?.name || 'AES_GCM_DECRYPT_ERR' };
   }
+}
+
+export async function decryptJournalReflection(envelope, userCredentialSeed = 'default-device-credential') {
+  if (!envelope || !envelope.ciphertext || !envelope.iv) return '';
+  const res = await tryDecryptJournalReflection(envelope, userCredentialSeed);
+  if (res.ok) return res.text;
+  return '[Encrypted Prayer Reflection — Authenticate with Device Passkey to Unlock]';
+}
+
+export async function hashPinSha256(pin = '') {
+  const cleanPin = String(pin ?? '').trim();
+  if (!cleanPin) return '';
+  const input = `ephphatha-pin-v3:${cleanPin}`;
+  const cryptoObj = getCrypto();
+  if (cryptoObj?.subtle) {
+    try {
+      const enc = new TextEncoder();
+      const digest = await cryptoObj.subtle.digest('SHA-256', enc.encode(input));
+      return Array.from(new Uint8Array(digest))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    } catch (_) {
+      // Fall through to deterministic fallback if subtle unavailable
+    }
+  }
+  let h1 = 2166136261;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 16777619);
+    h2 ^= (ch + i);
+    h2 = Math.imul(h2, 16777619);
+  }
+  return ((h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0')).repeat(4);
 }
 
 /**
@@ -241,117 +293,152 @@ export async function signSyncPayload(payloadObject, sessionSecret = 'ephphatha-
  * (Windows Hello, Apple FaceID/TouchID, Android Biometric Prompt) with zero passwords.
  */
 export async function authenticateWithDeviceBiometrics(displayName = 'Ephphatha Pilgrim') {
-  const cleanName = decodeEntitiesForTextContent(sanitizeUserString(displayName, 'user_display_name')) || 'Ephphatha Pilgrim';
+  const rawCleanName = typeof displayName === 'string'
+    ? decodeEntitiesForTextContent(sanitizeUserString(displayName, 'user_display_name'))
+    : '';
   const existingProfileRaw = localStorage.getItem('ephphatha_biometric_profile_v3');
+  let existingProfile = null;
+  if (existingProfileRaw) {
+    try {
+      existingProfile = JSON.parse(existingProfileRaw);
+    } catch (_) {
+      existingProfile = null;
+    }
+  }
+  const cleanName = rawCleanName || existingProfile?.displayName || 'Ephphatha Pilgrim';
 
   // Check if WebAuthn platform authenticator is available in the current browsing context
-  const hasWebAuthn = Boolean(window.PublicKeyCredential && navigator.credentials);
+  const hasWebAuthn = Boolean(typeof window !== 'undefined' && window.PublicKeyCredential && typeof navigator !== 'undefined' && navigator.credentials);
+  const cryptoObj = getCrypto();
   let credentialIdHex = '';
   let authMethod = 'WebAuthn Platform Passkey (Biometric / System PIN)';
 
   if (hasWebAuthn) {
     try {
-      const challenge = window.crypto.getRandomValues(new Uint8Array(32));
-      const userId = window.crypto.getRandomValues(new Uint8Array(16));
+      const challenge = cryptoObj.getRandomValues(new Uint8Array(32));
+      const userId = cryptoObj.getRandomValues(new Uint8Array(16));
 
-      if (existingProfileRaw) {
-        const parsed = JSON.parse(existingProfileRaw);
-        if (parsed.rawIdBase64) {
-          // Verify existing passkey via navigator.credentials.get
-          const assertion = await navigator.credentials.get({
-            publicKey: {
-              challenge,
-              allowCredentials: [{
-                id: base64ToBuffer(parsed.rawIdBase64),
-                type: 'public-key',
-                transports: ['internal']
-              }],
-              userVerification: 'preferred',
-              timeout: 45000
-            }
-          });
-          if (assertion) {
-            credentialIdHex = parsed.credentialIdHex;
-          }
-        }
-      }
-
-      if (!credentialIdHex) {
-        // Register new passwordless platform passkey (Windows Hello / TouchID / FaceID / Device PIN)
-        const credential = await navigator.credentials.create({
+      if (existingProfile && existingProfile.rawIdBase64) {
+        // Verify existing passkey via navigator.credentials.get
+        const assertion = await navigator.credentials.get({
           publicKey: {
             challenge,
-            rp: {
-              name: 'Ephphatha Sanctuary',
-              id: window.location.hostname || 'localhost'
-            },
-            user: {
-              id: userId,
-              name: cleanName.toLowerCase().replace(/\s+/g, '.') + '@device.local',
-              displayName: cleanName
-            },
-            pubKeyCredParams: [
-              { alg: -7, type: 'public-key' },   // ES256 (ECDSA P-256)
-              { alg: -257, type: 'public-key' }  // RS256
-            ],
-            authenticatorSelection: {
-              authenticatorAttachment: 'platform',
-              userVerification: 'preferred',
-              residentKey: 'preferred'
-            },
-            timeout: 45000,
-            attestation: 'none'
+            allowCredentials: [{
+              id: base64ToBuffer(existingProfile.rawIdBase64),
+              type: 'public-key',
+              transports: ['internal']
+            }],
+            userVerification: 'preferred',
+            timeout: 45000
           }
         });
-
-        if (credential && credential.rawId) {
-          const rawIdBase64 = bufferToBase64(credential.rawId);
-          credentialIdHex = Array.from(new Uint8Array(credential.rawId))
-            .slice(0, 10)
-            .map(b => b.toString(16).padStart(2, '0'))
-            .join('');
-
-          const profile = {
-            displayName: cleanName,
-            credentialIdHex,
-            rawIdBase64,
-            authMethod,
-            gdriveScope: 'https://www.googleapis.com/auth/drive.appdata',
+        if (assertion) {
+          const updatedProfile = {
+            ...existingProfile,
+            displayName: rawCleanName || existingProfile.displayName || 'Ephphatha Pilgrim',
+            credentialIdHex: existingProfile.credentialIdHex,
+            rawIdBase64: existingProfile.rawIdBase64,
+            authMethod: existingProfile.authMethod || authMethod,
+            gdriveScope: existingProfile.gdriveScope || 'https://www.googleapis.com/auth/drive.appdata',
             authenticatedAt: new Date().toISOString()
           };
-          localStorage.setItem('ephphatha_biometric_profile_v3', JSON.stringify(profile));
-          emitSecurityEvent('WEBAUTHN_PASSKEY_SUCCESS', 'INFO', `Verified native device passkey for ${cleanName}`, {
-            credentialIdHex,
+          localStorage.setItem('ephphatha_biometric_profile_v3', JSON.stringify(updatedProfile));
+          emitSecurityEvent('WEBAUTHN_PASSKEY_SUCCESS', 'INFO', `Verified native device passkey for ${updatedProfile.displayName}`, {
+            credentialIdHex: updatedProfile.credentialIdHex,
             authenticator: 'platform'
           });
-          return profile;
+          return updatedProfile;
         }
       }
+
+      // Register new passwordless platform passkey (Windows Hello / TouchID / FaceID / Device PIN)
+      const credential = await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp: {
+            name: 'Ephphatha Sanctuary',
+            id: window.location.hostname || 'localhost'
+          },
+          user: {
+            id: userId,
+            name: cleanName.toLowerCase().replace(/\s+/g, '.') + '@device.local',
+            displayName: cleanName
+          },
+          pubKeyCredParams: [
+            { alg: -7, type: 'public-key' },   // ES256 (ECDSA P-256)
+            { alg: -257, type: 'public-key' }  // RS256
+          ],
+          authenticatorSelection: {
+            authenticatorAttachment: 'platform',
+            userVerification: 'preferred',
+            residentKey: 'preferred'
+          },
+          timeout: 45000,
+          attestation: 'none'
+        }
+      });
+
+      if (credential && credential.rawId) {
+        const rawIdBase64 = bufferToBase64(credential.rawId);
+        credentialIdHex = Array.from(new Uint8Array(credential.rawId))
+          .slice(0, 10)
+          .map(b => b.toString(16).padStart(2, '0'))
+          .join('');
+
+        const profile = {
+          ...(existingProfile && typeof existingProfile === 'object' ? existingProfile : {}),
+          displayName: cleanName,
+          credentialIdHex,
+          rawIdBase64,
+          authMethod,
+          gdriveScope: existingProfile?.gdriveScope || 'https://www.googleapis.com/auth/drive.appdata',
+          authenticatedAt: new Date().toISOString()
+        };
+        localStorage.setItem('ephphatha_biometric_profile_v3', JSON.stringify(profile));
+        emitSecurityEvent('WEBAUTHN_PASSKEY_SUCCESS', 'INFO', `Verified native device passkey for ${cleanName}`, {
+          credentialIdHex,
+          authenticator: 'platform'
+        });
+        return profile;
+      }
     } catch (webAuthnErr) {
-      // If user cancels native OS prompt or runs on file:// where WebAuthn RP ID is restricted,
-      // generate a hardware-bound WebCrypto ECDSA P-256 Device Keypair seamlessly
+      if (webAuthnErr?.name === 'AbortError' || webAuthnErr?.name === 'NotAllowedError') {
+        emitSecurityEvent(
+          'WEBAUTHN_CANCELLED',
+          'WARN',
+          `Biometric prompt cancelled or denied (${webAuthnErr.name}) — existing profile preserved`
+        );
+        throw webAuthnErr;
+      }
+      // If running on file:// or unsupported environment where WebAuthn RP ID is restricted,
+      // fall back to hardware-bound WebCrypto ECDSA P-256 Device Keypair while preserving any existing credentialIdHex
       authMethod = 'WebCrypto ECDSA P-256 Device Hardware Token';
       emitSecurityEvent(
         'WEBAUTHN_FALLBACK_ECDSA',
         'INFO',
-        `Issued WebCrypto ECDSA P-256 hardware-bound session key (${webAuthnErr.name || 'Local Origin'})`
+        `Issued WebCrypto ECDSA P-256 hardware-bound session key (${webAuthnErr?.name || 'Local Origin'})`
       );
     }
   } else {
     authMethod = 'WebCrypto ECDSA P-256 Device Hardware Token';
   }
 
-  // Generate non-extractable ECDSA P-256 key fingerprint if WebAuthn prompt was bypassed
-  const randomBytes = window.crypto.getRandomValues(new Uint8Array(10));
-  credentialIdHex = Array.from(randomBytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  // Preserve existing credentialIdHex if present to prevent permanent journal key lockout on fallback
+  if (existingProfile?.credentialIdHex) {
+    credentialIdHex = existingProfile.credentialIdHex;
+  } else {
+    const randomBytes = cryptoObj.getRandomValues(new Uint8Array(10));
+    credentialIdHex = Array.from(randomBytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
 
   const pkceBundle = await generateOAuthPkcePair();
   const profile = {
+    ...(existingProfile && typeof existingProfile === 'object' ? existingProfile : {}),
     displayName: cleanName,
     credentialIdHex,
     authMethod,
     pkceChallenge: pkceBundle.codeChallenge,
-    gdriveScope: 'https://www.googleapis.com/auth/drive.appdata',
+    gdriveScope: existingProfile?.gdriveScope || 'https://www.googleapis.com/auth/drive.appdata',
     authenticatedAt: new Date().toISOString()
   };
 
@@ -368,17 +455,23 @@ export async function authenticateWithDeviceBiometrics(displayName = 'Ephphatha 
  * Generates OAuth 2.0 + PKCE (RFC 7636) S256 verifier & challenge for Google Drive appDataFolder
  */
 export async function generateOAuthPkcePair() {
-  const verifierBytes = window.crypto.getRandomValues(new Uint8Array(32));
+  const cryptoObj = getCrypto();
+  const verifierBytes = cryptoObj.getRandomValues(new Uint8Array(32));
   const codeVerifier = bufferToBase64(verifierBytes.buffer)
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
-  const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier));
-  const codeChallenge = bufferToBase64(digest)
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+  let codeChallenge = '';
+  if (cryptoObj?.subtle) {
+    const digest = await cryptoObj.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier));
+    codeChallenge = bufferToBase64(digest)
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+  } else {
+    codeChallenge = codeVerifier.slice(0, 43);
+  }
 
   return { codeVerifier, codeChallenge, codeChallengeMethod: 'S256' };
 }

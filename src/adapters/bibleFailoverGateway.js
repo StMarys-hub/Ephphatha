@@ -19,6 +19,7 @@ export const MALAYALAM_BIBLE_VERSIONS = ['POC', 'MOV'];
 const MAX_ALT_CHAPTER_CACHE = 80;
 const MAX_PASSAGE_MEMORY_CACHE = 40;
 const NABRE_DEFAULT_MIGRATION_KEY = 'ephphatha_nabre_default_migrated_v373b';
+const VAULT_SEEDED_VERSION_KEY = 'ephphatha_scripture_vault_seeded_v380';
 export const BIBLE_VERSION_EXPLICIT_KEY = 'ephphatha_preferred_bible_version_explicit_v373';
 let fallbackVaultMemory = null;
 const failoverListeners = new Set();
@@ -645,16 +646,24 @@ export async function getPocChapterVerses(pocId, chapterNum) {
  * Overwrites any legacy non-POC records in IndexedDB with the official POC Catholic Bible text.
  */
 export async function initScriptureVault() {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      if (localStorage.getItem(VAULT_SEEDED_VERSION_KEY) === '1') {
+        return;
+      }
+    } catch (_) { /* ignore */ }
+  }
   try {
-    const res = await fetch('./data/scripture_fallback_vault.json?v=3.3.9');
+    const res = await fetch('./data/scripture_fallback_vault.json');
     if (res.ok) {
       fallbackVaultMemory = await res.json();
       const passages = fallbackVaultMemory.passages || {};
       for (const [refKey, passageData] of Object.entries(passages)) {
-        const existing = await getRecordAsync('scripture_cache', refKey);
+        const seededKey = getPassageCacheKey(refKey, 'BSB', false);
+        const existing = await getRecordAsync('scripture_cache', seededKey);
         if (existing?.translation_en && existing.translation_en !== 'BSB') continue;
         await putRecord('scripture_cache', {
-          id: refKey,
+          id: seededKey,
           ...passageData,
           translation_en: 'BSB',
           translation_ml: 'POC',
@@ -662,6 +671,11 @@ export async function initScriptureVault() {
           tierBadge: 'Tier 4 • Offline Vault Ready (0ms)',
           latencyMs: 0
         });
+      }
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem(VAULT_SEEDED_VERSION_KEY, '1');
+        } catch (_) { /* ignore */ }
       }
     }
   } catch (_) {
@@ -817,7 +831,7 @@ async function fetchFullSequentialFromSecondaryMirror(passageRef, passageRefMl, 
   let cueIndex = 0;
   const vaultMatch = fallbackVaultMemory?.passages?.[passageRef];
 
-  for (const seg of segments) {
+  const segmentPayloads = await Promise.all(segments.map(async (seg) => {
     const queryStr = seg.vStart !== null
       ? (seg.vEnd && seg.vEnd !== seg.vStart
         ? `${seg.bookEn} ${seg.chapter}:${seg.vStart}-${seg.vEnd}`
@@ -833,7 +847,10 @@ async function fetchFullSequentialFromSecondaryMirror(passageRef, passageRefMl, 
     if (!Array.isArray(json.verses) || json.verses.length === 0) {
       throw new Error('Secondary Mirror returned empty verses');
     }
+    return { seg, json, pocVerses };
+  }));
 
+  for (const { seg, json, pocVerses } of segmentPayloads) {
     const sorted = [...json.verses].sort((a, b) => Number(a.verse) - Number(b.verse));
     for (const v of sorted) {
       const vNum = Number(v.verse);
@@ -894,12 +911,12 @@ export async function fetchPassageWithFailover(passageRef, passageRefMl = '', op
   // Check rate limiter first
   const rateCheck = checkRateLimit(`fetch_scripture:${passageRef}`);
   if (!rateCheck.allowed) {
-    return serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, 'Rate limit active — served from Local Vault');
+    return serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, 'Rate limit active — served from Local Vault', cacheKey, showLatin);
   }
 
   // If Airplane / Offline Mode is active or forced
   if ((typeof navigator !== 'undefined' && navigator.onLine === false) || circuitBreakerState.forceOfflineMode) {
-    return serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, 'Device Offline / Airplane Mode');
+    return serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, 'Device Offline / Airplane Mode', cacheKey, showLatin);
   }
 
   // =========================================================================
@@ -949,7 +966,9 @@ export async function fetchPassageWithFailover(passageRef, passageRefMl = '', op
 
       const validated = validateScripturePayload(mirrorPayload);
       const enriched = { ...validated, translation_en: 'WEB', translation_ml: 'POC' };
-      await putRecord('scripture_cache', { id: passageRef, ...enriched });
+      const tier2Key = getPassageCacheKey(passageRef, 'WEB', showLatin);
+      setPassageMemoryCacheEntry(tier2Key, enriched);
+      await putRecord('scripture_cache', { id: tier2Key, ...enriched });
       const elapsed = performance.now() - tStart;
       emitFailoverTelemetry(2, 'TIER 2: Secondary Public Scripture Mirror', 'FAILOVER_ACTIVE', passageRef, elapsed, 'Tier 1 -> Tier 2 Switch');
       return { ...enriched, activeTier: 2, tierBadge: 'Tier 2 • Secondary Public Mirror', latencyMs: elapsed };
@@ -966,14 +985,17 @@ export async function fetchPassageWithFailover(passageRef, passageRefMl = '', op
   if (!circuitBreakerState.forceTier3Fail) {
     try {
       if (!fallbackVaultMemory) {
-        const res = await fetch('./data/scripture_fallback_vault.json?v=3.3.9');
+        const res = await fetch('./data/scripture_fallback_vault.json');
         if (res.ok) fallbackVaultMemory = await res.json();
       }
       if (fallbackVaultMemory?.passages) {
         const matched = fallbackVaultMemory.passages[passageRef] || buildDeterministicPassageFromVault(passageRef, passageRefMl);
         const validated = validateScripturePayload(matched);
-        const enriched = { ...validated, translation_en: matched.translation_en || 'BSB', translation_ml: 'POC' };
-        await putRecord('scripture_cache', { id: passageRef, ...enriched });
+        const tier3EnVer = matched.translation_en || 'BSB';
+        const enriched = { ...validated, translation_en: tier3EnVer, translation_ml: 'POC' };
+        const tier3Key = getPassageCacheKey(passageRef, tier3EnVer, showLatin);
+        setPassageMemoryCacheEntry(tier3Key, enriched);
+        await putRecord('scripture_cache', { id: tier3Key, ...enriched });
         const elapsed = performance.now() - tStart;
         emitFailoverTelemetry(3, 'TIER 3: Cloud Text Mirror', 'FAILOVER_ACTIVE', passageRef, elapsed, 'Served from Cloud CDN Vault');
         return { ...enriched, activeTier: 3, tierBadge: 'Tier 3 • Cloud Text Mirror', latencyMs: elapsed };
@@ -988,7 +1010,7 @@ export async function fetchPassageWithFailover(passageRef, passageRefMl = '', op
   // =========================================================================
   // TIER 4: Local IndexedDB & Service Worker Offline Scripture Vault (0ms)
   // =========================================================================
-  return serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, 'All Online Tiers Bypassed -> Local Vault', cacheKey);
+  return serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, 'All Online Tiers Bypassed -> Local Vault', cacheKey, showLatin);
   };
 
   const fetchPromise = runFetch().finally(() => {
@@ -1000,16 +1022,39 @@ export async function fetchPassageWithFailover(passageRef, passageRefMl = '', op
   return fetchPromise;
 }
 
-async function serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, reason, cacheKey = '') {
+async function serveFromTier4OfflineVault(passageRef, passageRefMl, tStart, reason, cacheKey = '', showLatin = false) {
+  const candidateKeys = [
+    cacheKey,
+    getPassageCacheKey(passageRef, 'BSB', showLatin),
+    getPassageCacheKey(passageRef, 'WEB', showLatin),
+    passageRef
+  ].filter(Boolean);
+
+  let cachedHit = null;
+  const seen = new Set();
+  for (const key of candidateKeys) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const rec = await getRecordAsync('scripture_cache', key);
+    if (rec && rec.translation_ml === 'POC' && !rec.verses?.some(v => !isUsableVerseText(v.ml))) {
+      cachedHit = rec;
+      break;
+    }
+  }
+
+  if (!cachedHit && !fallbackVaultMemory) {
+    try {
+      const res = await fetch('./data/scripture_fallback_vault.json');
+      if (res.ok) {
+        fallbackVaultMemory = await res.json();
+      }
+    } catch (_) { /* ignore */ }
+  }
+
   const vaultDirect = fallbackVaultMemory?.passages?.[passageRef];
-  const cached = (cacheKey ? await getRecordAsync('scripture_cache', cacheKey) : null) || (await getRecordAsync('scripture_cache', passageRef));
-  const isCachedPoc = cached?.translation_ml === 'POC' &&
-    !cached?.verses?.some(v => !isUsableVerseText(v.ml));
-  const passageObj = (cached && isCachedPoc)
-    ? cached
-    : (vaultDirect || buildDeterministicPassageFromVault(passageRef, passageRefMl));
+  const passageObj = cachedHit || vaultDirect || buildDeterministicPassageFromVault(passageRef, passageRefMl);
   const validated = validateScripturePayload(passageObj);
-  const actualEnVer = (cached && isCachedPoc && cached.translation_en) || 'BSB';
+  const actualEnVer = (cachedHit && cachedHit.translation_en) || (vaultDirect && vaultDirect.translation_en) || 'BSB';
   const elapsed = performance.now() - tStart;
 
   emitFailoverTelemetry(4, 'TIER 4: Local IndexedDB Offline Vault', 'OFFLINE_READY', passageRef, elapsed, reason);

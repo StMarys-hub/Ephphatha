@@ -12,8 +12,6 @@
 
 const ipBuckets = new Map();
 const edgeCohortMemoryStore = new Map();
-const edgeUserMemoryStore = new Map();
-const edgeProgressMemoryStore = new Map();
 let cachedOAuthToken = null;
 let cachedOAuthExpiry = 0;
 
@@ -425,13 +423,33 @@ export default {
         const rawSheetsUrl = env.GOOGLE_SHEETS_WEBAPP_URL || request.headers.get('X-Google-Sheet-Url');
         const sheetsUrl = isAllowedGoogleSheetsUrl(rawSheetsUrl) ? rawSheetsUrl.trim() : '';
         if (sheetsUrl) {
-          try {
-            fetch(sheetsUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({ action: 'saveCohort', payload: { cohort: sanitizedCohort } })
-            }).catch(() => {});
-          } catch (_) { /* ignore background persist errors */ }
+          const persistPromise = fetch(sheetsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'saveCohort', payload: { cohort: sanitizedCohort } })
+          })
+            .then((res) => {
+              if (!res.ok) {
+                console.error(JSON.stringify({
+                  event: 'fellowship_sheets_persist_non_ok',
+                  inviteCode: rawCode,
+                  status: res.status
+                }));
+              }
+            })
+            .catch((err) => {
+              console.error(JSON.stringify({
+                event: 'fellowship_sheets_persist_error',
+                inviteCode: rawCode,
+                error: err?.message || String(err)
+              }));
+            });
+
+          if (ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(persistPromise);
+          } else {
+            await persistPromise;
+          }
         }
 
         return new Response(JSON.stringify({ cohort: sanitizedCohort }), {
@@ -443,141 +461,62 @@ export default {
 
     // ========================================================================
     // ROUTE 4: Google Sheets Master Database Proxy (`/api/sheet-proxy`)
-    // Connects client requests directly to Google Apps Script Web App without CORS
+    // Connects client requests directly to Google Apps Script Web App without CORS.
+    // Fail-closed: returns 503 on GAS failure/timeout so client outbox retains items.
     // ========================================================================
     if (url.pathname === '/api/sheet-proxy') {
       const body = await request.json().catch(() => ({}));
-      const rawCandidate = body.sheetUrl || request.headers.get('X-Google-Sheet-Url') || env.GOOGLE_SHEETS_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbyNDknOG3kaKl0Fuv94QbM_vd2Z6rh3C4m1ZUYtBURDX6_6ZFwc-BPHUXjyKmI4fsk/exec';
+      const explicitUrl = body.sheetUrl || request.headers.get('X-Google-Sheet-Url') || '';
+      const rawCandidate = explicitUrl || env.GOOGLE_SHEETS_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbyNDknOG3kaKl0Fuv94QbM_vd2Z6rh3C4m1ZUYtBURDX6_6ZFwc-BPHUXjyKmI4fsk/exec';
       const sheetsUrl = isAllowedGoogleSheetsUrl(rawCandidate) ? rawCandidate.trim() : '';
 
-      if (sheetsUrl) {
-        try {
-          const upstream = await fetch(sheetsUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(body)
-          });
-          const upstreamData = await upstream.json().catch(() => null);
-          if (upstreamData) {
-            return new Response(JSON.stringify(upstreamData), {
-              status: upstream.status || 200,
-              headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-            });
-          }
-        } catch (_) {
-          // Fall through to resilient built-in Edge Cloud Store below
-        }
-      }
-
-      // Resilient Built-in Edge Cloud Store (Auto-active without manual configuration!)
-      const action = (body.action || '').toLowerCase();
-      const payload = body.payload || {};
-
-      if (action === 'ping') {
-        return new Response(JSON.stringify({ ok: true, spreadsheetTitle: 'Ephphatha Edge Cloud Store' }), {
-          status: 200,
+      if (!sheetsUrl) {
+        return new Response(JSON.stringify({
+          ok: false,
+          error: 'Google Apps Script URL not configured or disallowed',
+          retryable: false
+        }), {
+          status: explicitUrl ? 400 : 503,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       }
 
-      if (action === 'login' || action === 'getuser') {
-        const uKey = (payload.displayName || payload.userId || '').toLowerCase().trim();
-        const user = edgeUserMemoryStore.get(uKey) || null;
-        const progressMap = {};
-        let count = 0;
-        for (const [k, v] of edgeProgressMemoryStore.entries()) {
-          if (k.startsWith(`${uKey}_`)) {
-            progressMap[String(v.dayNumber || v.id)] = v;
-            if (v.completed) count++;
-          }
-        }
-        return new Response(JSON.stringify({
-          ok: true,
-          data: {
-            found: Boolean(user),
-            user: user || null,
-            progressMap,
-            completedCount: count,
-            cohort: user?.activeCohortCode ? (edgeCohortMemoryStore.get(user.activeCohortCode) || null) : null
-          }
-        }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      }
-
-      if (action === 'syncuser' || action === 'saveuser') {
-        const user = payload.user || {};
-        const uKey = (user.displayName || user.userId || 'pilgrim').toLowerCase().trim();
-        edgeUserMemoryStore.set(uKey, user);
-
-        const list = Array.isArray(payload.progress) ? payload.progress : Object.values(payload.progress || {});
-        list.forEach(p => {
-          const dNum = p.dayNumber || p.id;
-          edgeProgressMemoryStore.set(`${uKey}_${dNum}`, p);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 9000);
+      try {
+        const upstream = await fetch(sheetsUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body),
+          signal: controller.signal
         });
-
-        return new Response(JSON.stringify({
-          ok: true,
-          data: {
-            userId: user.userId || uKey,
-            displayName: user.displayName,
-            savedProgressCount: list.length,
-            updatedAt: new Date().toISOString()
-          }
-        }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      }
-
-      if (action === 'syncprogress') {
-        const uKey = (payload.displayName || payload.userId || 'pilgrim').toLowerCase().trim();
-        const dNum = Number(payload.dayNumber || payload.day_number || payload.day || 1);
-        const pRecord = {
-          id: String(dNum),
-          dayNumber: dNum,
-          completed: Boolean(payload.completed),
-          audioTimestampSec: Number(payload.audioTimestampSec || payload.audio_timestamp_sec || 0),
-          updatedAt: new Date().toISOString()
-        };
-        edgeProgressMemoryStore.set(`${uKey}_${dNum}`, pRecord);
-
-        // If Google Sheets upstream is configured and passes allowlist validation, forward asynchronously
-        const headerSheetsUrl = (request.headers.get('X-Google-Sheet-Url') || '').trim();
-        const sheetsUrl = env.GOOGLE_SHEETS_WEBAPP_URL || (isAllowedGoogleSheetsUrl(headerSheetsUrl) ? headerSheetsUrl : '');
-        if (sheetsUrl) {
-          const syncPromise = fetch(sheetsUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'syncProgress', payload })
-          }).catch(() => {});
-          if (ctx && typeof ctx.waitUntil === 'function') {
-            ctx.waitUntil(syncPromise);
-          }
+        const upstreamData = upstream.ok ? await upstream.json().catch(() => null) : null;
+        if (upstream.ok && upstreamData && typeof upstreamData === 'object') {
+          return new Response(JSON.stringify(upstreamData), {
+            status: upstream.status,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
         }
-
-        return new Response(JSON.stringify({
-          ok: true,
-          data: { dayNumber: dNum, completed: payload.completed }
-        }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        console.error(JSON.stringify({
+          event: 'sheet_proxy_upstream_error',
+          status: upstream.status,
+          hasJson: Boolean(upstreamData)
+        }));
+      } catch (err) {
+        console.error(JSON.stringify({
+          event: 'sheet_proxy_fetch_error',
+          error: err?.message || String(err)
+        }));
+      } finally {
+        clearTimeout(timeoutId);
       }
 
-      if (action === 'getcohort') {
-        const code = (payload.inviteCode || '').toUpperCase().trim();
-        const cohort = edgeCohortMemoryStore.get(code) || null;
-        return new Response(JSON.stringify({
-          ok: true,
-          data: { found: Boolean(cohort), cohort }
-        }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      }
-
-      if (action === 'savecohort') {
-        const cohort = payload.cohort || {};
-        const code = (cohort.inviteCode || '').toUpperCase().trim();
-        if (code) edgeCohortMemoryStore.set(code, cohort);
-        return new Response(JSON.stringify({
-          ok: true,
-          data: { found: true, cohort }
-        }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      }
-
-      return new Response(JSON.stringify({ ok: true }), {
-        status: 200,
+      return new Response(JSON.stringify({
+        ok: false,
+        error: 'Google Apps Script backend unavailable',
+        retryable: true
+      }), {
+        status: 503,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
     }

@@ -47,6 +47,8 @@ export class EphphathaAudioEngine {
     this.playbackRate = 1.0;
     this.ambientPadEnabled = false;
     this.prefetchedNextDay = null;
+    this.prefetchedAudioKeys = new Set();
+    this.scheduleByDayMap = {};
     this.currentFileId = '';
     this.usingEdgeStream = false;
     this.triedLocalProxyFallback = false;
@@ -86,7 +88,22 @@ export class EphphathaAudioEngine {
         } catch (_) { /* ignore */ }
         this.pendingSavedSeekSec = 0;
       }
+      this.updateMediaSessionPosition();
       this.emit();
+    });
+
+    this.htmlAudio.addEventListener('play', () => {
+      this.updateMediaSessionPlaybackState('playing');
+      this.updateMediaSessionPosition();
+    });
+
+    this.htmlAudio.addEventListener('pause', () => {
+      this.updateMediaSessionPlaybackState('paused');
+      this.updateMediaSessionPosition();
+    });
+
+    this.htmlAudio.addEventListener('ratechange', () => {
+      this.updateMediaSessionPosition();
     });
 
     this.htmlAudio.addEventListener('durationchange', () => {
@@ -233,9 +250,68 @@ export class EphphathaAudioEngine {
     } catch (_) { /* ignore */ }
 
     if (this.lastLoadedSchedule) {
-      this.loadDayAudio(this.lastLoadedSchedule, this.currentTimeSec, wasPlaying);
+      const nextSched = this.scheduleByDayMap?.[this.lastLoadedSchedule.day_number + 1] || null;
+      this.loadDayAudio(this.lastLoadedSchedule, this.currentTimeSec, wasPlaying, nextSched);
     } else {
       this.emit();
+    }
+  }
+
+  setScheduleMap(scheduleByDay) {
+    if (scheduleByDay && typeof scheduleByDay === 'object') {
+      this.scheduleByDayMap = scheduleByDay;
+    }
+  }
+
+  hasPrefetchedDay(dayNum) {
+    if (!dayNum) return false;
+    const prefix = `${this.activeAudioSource}:${dayNum}:`;
+    for (const k of this.prefetchedAudioKeys) {
+      if (k.startsWith(prefix)) return true;
+    }
+    return false;
+  }
+
+  async prefetchNextDayAudio(nextDay, nextDaySchedule = null) {
+    const day = Number(nextDay);
+    if (!day || day < 1 || day > 365) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    if (typeof navigator !== 'undefined' && navigator.connection?.saveData === true) return false;
+    if (typeof fetch !== 'function') return false;
+
+    let url = '';
+    if (this.activeAudioSource === 'en') {
+      const enData = this.youtubeAdapter ? this.youtubeAdapter.getDayVideoData(day) : null;
+      url = enData?.audio_url || '';
+    } else {
+      const sched = nextDaySchedule || this.scheduleByDayMap?.[day] || null;
+      const nextFileId = normalizeGoogleDriveAudioId(sched?.gdrive_audio_file_id || '');
+      const isRealDriveId = Boolean(nextFileId && !nextFileId.startsWith('1Ephphatha_Day_'));
+      if (!isRealDriveId || !this.edgeProxyBaseUrl) return false;
+      const versionTag = sched?.gdrive_audio_version ? `?v=${encodeURIComponent(sched.gdrive_audio_version)}` : '';
+      url = `${this.edgeProxyBaseUrl}/audio/${encodeURIComponent(nextFileId)}${versionTag}`;
+    }
+
+    if (!url) return false;
+    const cacheKey = `${this.activeAudioSource}:${day}:${url}`;
+    if (this.prefetchedAudioKeys.has(cacheKey)) return true;
+
+    try {
+      const res = await fetch(url, {
+        headers: { Range: 'bytes=0-65535' }
+      });
+      if (res && (res.ok || res.status === 206)) {
+        try {
+          await res.body?.cancel?.();
+        } catch (_) { /* ignore */ }
+        this.prefetchedAudioKeys.add(cacheKey);
+        this.emit();
+        return true;
+      }
+      return false;
+    } catch (_) {
+      // CORS or network error — ignore cleanly; NEVER fall back to mode: 'no-cors'
+      return false;
     }
   }
 
@@ -307,18 +383,24 @@ export class EphphathaAudioEngine {
         ? `🔴 EN • Fr. Mike Schmitz (The Bible in a Year)`
         : (this.usingEdgeStream
           ? `🟢 ML Audio Stream (${this.currentFileId.slice(0, 8)}...)`
-          : `HTTP 206 • Day ${this.prefetchedNextDay || 2} Pre-Cached`)
+          : (this.currentDay >= 365
+            ? `HTTP 206 • Final Day (365)`
+            : (!this.prefetchedNextDay
+              ? `HTTP 206 • Ready`
+              : (this.hasPrefetchedDay(this.prefetchedNextDay)
+                ? `HTTP 206 • Day ${this.prefetchedNextDay} Pre-Cached`
+                : `HTTP 206 • Day ${this.currentDay} Ready`))))
     };
   }
 
-  loadDayAudio(daySchedule, savedTimestampSec = 0, autoPlay = false) {
+  loadDayAudio(daySchedule, savedTimestampSec = 0, autoPlay = false, nextDaySchedule = null) {
     const wasPlaying = this.isPlaying || Boolean(autoPlay);
     // Always stop and cleanly reset state before loading a new day's audio
     this.pause();
 
     this.lastLoadedSchedule = daySchedule;
     this.currentDay = daySchedule.day_number;
-    this.prefetchedNextDay = Math.min(365, this.currentDay + 1);
+    this.prefetchedNextDay = this.currentDay < 365 ? this.currentDay + 1 : null;
     this.bufferedSec = 0;
 
     if (this.activeAudioSource === 'en') {
@@ -335,6 +417,9 @@ export class EphphathaAudioEngine {
       this.htmlAudio.playbackRate = this.playbackRate;
 
       this.setupMediaSession(daySchedule);
+      if (this.prefetchedNextDay) {
+        this.prefetchNextDayAudio(this.prefetchedNextDay, nextDaySchedule).catch(() => {});
+      }
       if (wasPlaying) {
         this.play(true);
       }
@@ -363,6 +448,9 @@ export class EphphathaAudioEngine {
     }
 
     this.setupMediaSession(daySchedule);
+    if (this.prefetchedNextDay) {
+      this.prefetchNextDayAudio(this.prefetchedNextDay, nextDaySchedule).catch(() => {});
+    }
     if (wasPlaying) {
       this.play(true);
     }
@@ -370,7 +458,7 @@ export class EphphathaAudioEngine {
   }
 
   setupMediaSession(daySchedule) {
-    if ('mediaSession' in navigator && window.MediaMetadata) {
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
       try {
         const isEn = this.activeAudioSource === 'en';
         const ytData = isEn && this.youtubeAdapter ? this.youtubeAdapter.getDayVideoData(this.currentDay) : null;
@@ -401,12 +489,12 @@ export class EphphathaAudioEngine {
           }
         });
         navigator.mediaSession.setActionHandler('previoustrack', () => {
-          if (typeof window.selectJumpDay === 'function' && this.currentDay > 1) {
+          if (typeof window !== 'undefined' && typeof window.selectJumpDay === 'function' && this.currentDay > 1) {
             window.selectJumpDay(this.currentDay - 1);
           }
         });
         navigator.mediaSession.setActionHandler('nexttrack', () => {
-          if (typeof window.selectJumpDay === 'function' && this.currentDay < 365) {
+          if (typeof window !== 'undefined' && typeof window.selectJumpDay === 'function' && this.currentDay < 365) {
             window.selectJumpDay(this.currentDay + 1);
           }
         });
@@ -415,8 +503,15 @@ export class EphphathaAudioEngine {
     }
   }
 
+  updateMediaSessionPlaybackState(state) {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState = state;
+    } catch (_) { /* ignore */ }
+  }
+
   updateMediaSessionPosition() {
-    if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
     try {
       if (this.htmlAudio && Number.isFinite(this.htmlAudio.duration) && this.htmlAudio.duration > 0) {
         navigator.mediaSession.setPositionState({
@@ -481,6 +576,8 @@ export class EphphathaAudioEngine {
     if (this.usingEdgeStream && this.htmlAudio && this.htmlAudio.src) {
       try {
         await this.htmlAudio.play();
+        this.updateMediaSessionPlaybackState('playing');
+        this.updateMediaSessionPosition();
         this.emit();
         return;
       } catch (err) {
@@ -495,6 +592,8 @@ export class EphphathaAudioEngine {
           try {
             this.htmlAudio.src = `/audio/${encodeURIComponent(this.currentFileId)}`;
             await this.htmlAudio.play();
+            this.updateMediaSessionPlaybackState('playing');
+            this.updateMediaSessionPosition();
             this.emit();
             return;
           } catch (_) { /* fallback below */ }
@@ -504,6 +603,7 @@ export class EphphathaAudioEngine {
     }
 
     this.startAmbientSanctuaryPad();
+    this.updateMediaSessionPlaybackState('playing');
     if (this.tickInterval) clearInterval(this.tickInterval);
     this.tickInterval = setInterval(() => {
       this.currentTimeSec = Math.min(this.durationSec, this.currentTimeSec + (0.5 * this.playbackRate));
@@ -519,6 +619,8 @@ export class EphphathaAudioEngine {
   pause() {
     this.isPlaying = false;
     try { this.htmlAudio.pause(); } catch (_) { /* ignore */ }
+    this.updateMediaSessionPlaybackState('paused');
+    this.updateMediaSessionPosition();
     if (this.tickInterval) {
       clearInterval(this.tickInterval);
       this.tickInterval = null;
@@ -547,6 +649,7 @@ export class EphphathaAudioEngine {
     try {
       this.htmlAudio.currentTime = this.currentTimeSec;
     } catch (_) { /* ignore */ }
+    this.updateMediaSessionPosition();
     this.emit();
   }
 
@@ -557,6 +660,7 @@ export class EphphathaAudioEngine {
     try {
       this.htmlAudio.playbackRate = this.playbackRate;
     } catch (_) { /* ignore */ }
+    this.updateMediaSessionPosition();
     this.emit();
     return this.playbackRate;
   }
@@ -566,6 +670,7 @@ export class EphphathaAudioEngine {
     try {
       this.htmlAudio.playbackRate = this.playbackRate;
     } catch (_) { /* ignore */ }
+    this.updateMediaSessionPosition();
     this.emit();
   }
 

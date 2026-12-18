@@ -15,7 +15,7 @@ import {
   initScriptureVault,
   onFailoverEvent,
   resolveVerseLocation
-} from '../adapters/bibleFailoverGateway.js?v=3.7.3';
+} from '../adapters/bibleFailoverGateway.js';
 import {
   createNewCohortInstance,
   fetchCohortByInviteCode,
@@ -31,7 +31,7 @@ import {
   setActiveCohortCode,
   supportCohortItem,
   syncMemberProgressToActiveCohort
-} from '../adapters/fellowshipGateway.js?v=3.7.8';
+} from '../adapters/fellowshipGateway.js';
 import {
   clearStore,
   deleteRecord,
@@ -49,7 +49,7 @@ import {
   initBackgroundSyncLifecycle,
   onSyncStatusChange
 } from '../adapters/syncWorkerClient.js';
-import { buildFull365Curriculum, calculateGraceStreak, getPeriodTokens } from '../domain/periods.js?v=3.5.37';
+import { buildFull365Curriculum, calculateGraceStreak, getPeriodTokens } from '../domain/periods.js';
 import {
   clearReadingStartDateDirty,
   formatIsoDateHuman,
@@ -61,7 +61,7 @@ import {
   loadStoredReadingStartDate,
   parseValidIsoDate,
   saveStoredReadingStartDate
-} from '../domain/readingPlanSchedule.js?v=3.7.8';
+} from '../domain/readingPlanSchedule.js';
 import {
   getGoogleSheetsSyncUrl,
   getCustomGoogleSheetsSyncUrl,
@@ -74,7 +74,7 @@ import {
   syncUserDataToGoogleSheet,
   syncDayProgressToGoogleSheet,
   onGoogleSheetsSyncStatus
-} from '../adapters/googleSheetsAdapter.js?v=3.7.8';
+} from '../adapters/googleSheetsAdapter.js';
 import {
   LECTIO_DIVINA_STEPS,
   shareOrSaveVerseCard,
@@ -87,8 +87,10 @@ import {
   decryptJournalReflection,
   encryptJournalReflection,
   getRateLimiterStatus,
+  hashPinSha256,
   onSecurityTelemetry,
-  sanitizeUserString
+  sanitizeUserString,
+  tryDecryptJournalReflection
 } from '../domain/securityEngine.js';
 import {
   canonicalState,
@@ -96,8 +98,9 @@ import {
   renderBibleView,
   returnToCatalog,
   openCanonicalChapter,
-  applyLanguageModeToReader
-} from './canonicalBibleController.js?v=3.7.3';
+  applyLanguageModeToReader,
+  syncCanonicalCardBookmarkState
+} from './canonicalBibleController.js';
 import { getCanonicalBookByName, getCanonicalBookByPocId } from '../domain/canonicalBible.js';
 import {
   copyTextWithFallback,
@@ -105,15 +108,15 @@ import {
   getAppInstallUrl,
   initQrShareModal,
   openQrShareModal
-} from './qrShareModal.js?v=3.7.1';
-import { initHelpGuideModal, openHelpGuideModal } from './helpGuideModal.js?v=3.7.1';
+} from './qrShareModal.js';
+import { initHelpGuideModal, openHelpGuideModal } from './helpGuideModal.js';
 import {
   buildPeriodRecapShareText,
   downloadPeriodRecapCard,
   generatePeriodRecapCardBlob,
   getCompletedPeriodsSummary,
   getPeriodCompletionStats
-} from '../domain/periodRecapCard.js?v=3.5.35';
+} from '../domain/periodRecapCard.js';
 import {
   attachVerseVersionSwitcher,
   beginVerseVersionScope,
@@ -121,13 +124,13 @@ import {
   formatVerseRefBadge,
   getActiveVerseTexts,
   schedulePassageVersionPrefetch
-} from './verseVersionSwitcher.js?v=3.7.3';
+} from './verseVersionSwitcher.js';
 import {
   bindHiddenModeUnlockGesture,
   isChristmasSpecialActive,
   syncChristmasModeFromUrl
-} from '../domain/christmasSpecial.js?v=3.7.7';
-import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
+} from '../domain/christmasSpecial.js';
+import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js';
 
 function safeStorageGet(key, fallback = '') {
   if (typeof localStorage === 'undefined') return fallback;
@@ -236,7 +239,7 @@ export async function bootstrapEphphathaApp() {
     syncFullscreenUiState();
 
     await initLocalVault().catch(() => {});
-    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js?v=3.7.7');
+    const { bootstrapChristmasSpecialApp } = await import('./christmasSpecialController.js');
     await bootstrapChristmasSpecialApp();
     return;
   }
@@ -292,13 +295,19 @@ export async function bootstrapEphphathaApp() {
   const initialCurriculum = buildFull365Curriculum({});
   appState.periods = initialCurriculum.periods;
   appState.scheduleByDay = initialCurriculum.scheduleByDay;
+  audioEngine.setScheduleMap?.(appState.scheduleByDay);
   populateDayDropdown();
   renderPeriodsRibbon();
 
   // 6. Wire Telemetry, Global Controls & Canonical Bible immediately (interactive <50ms)
   wireTelemetryStreams();
   bindGlobalControls();
-  initCanonicalBibleView({ audioEngine, showToast: showCloudSyncToast });
+  initCanonicalBibleView({
+    audioEngine,
+    showToast: showCloudSyncToast,
+    showUndoToast,
+    onBookmarkChange: () => renderVaultView()
+  });
   if (typeof window !== 'undefined') {
     window.openCanonicalChapter = openCanonicalChapter;
   }
@@ -371,12 +380,15 @@ async function initGoogleSheetsSyncOnBoot() {
     updateSheetsSyncStatusBadge(snapshot);
   });
 
-  // If user profile is already saved and online, retrieve latest cloud data in background
-  const identity = getLocalMemberIdentity();
-  const userName = appState.userProfile?.displayName || identity.name;
-  if (userName && navigator.onLine) {
+  // If user profile is already signed in (has credentialIdHex) and online, retrieve latest cloud data in background
+  const credentialIdHex = appState.userProfile?.credentialIdHex || '';
+  const userName = appState.userProfile?.displayName || '';
+  if (credentialIdHex && userName && navigator.onLine) {
     try {
-      const cloudRes = await loginAndRetrieveUserData(userName, appState.userProfile?.credentialIdHex);
+      const cloudRes = await loginAndRetrieveUserData(userName, credentialIdHex, {
+        email: appState.userProfile?.email || '',
+        pinHash: appState.userProfile?.pinHash || ''
+      });
       if (cloudRes.found && cloudRes.progressMap) {
         const localProgress = getAllRecordsMapSync('progress');
         const mergeResult = mergeCrdtShardMaps(localProgress, cloudRes.progressMap);
@@ -466,6 +478,7 @@ async function loadDynamicCurriculumManifest() {
     const built = buildFull365Curriculum(manifestJson);
     appState.periods = built.periods;
     appState.scheduleByDay = built.scheduleByDay;
+    audioEngine.setScheduleMap?.(appState.scheduleByDay);
     populateDayDropdown();
     const selectEl = document.getElementById('day-select-dropdown');
     if (selectEl) selectEl.value = String(appState.selectedDay);
@@ -474,7 +487,12 @@ async function loadDynamicCurriculumManifest() {
     if (activeDaySchedule) {
       renderDayHeroCard(activeDaySchedule);
       if (!audioEngine.isPlaying) {
-        audioEngine.loadDayAudio(activeDaySchedule, getRecordSync('progress', String(appState.selectedDay))?.audioTimestampSec || 0, false);
+        audioEngine.loadDayAudio(
+          activeDaySchedule,
+          getRecordSync('progress', String(appState.selectedDay))?.audioTimestampSec || 0,
+          false,
+          appState.scheduleByDay[appState.selectedDay + 1] || null
+        );
       }
       setText('journal-prompt-text', activeDaySchedule.historical_context?.reflection_prompt || '');
     }
@@ -500,7 +518,12 @@ async function loadDynamicCurriculumManifest() {
           }
           renderDayHeroCard(appState.scheduleByDay[appState.selectedDay]);
           if (!audioEngine.isPlaying) {
-            audioEngine.loadDayAudio(appState.scheduleByDay[appState.selectedDay], getRecordSync('progress', String(appState.selectedDay))?.audioTimestampSec || 0, false);
+            audioEngine.loadDayAudio(
+              appState.scheduleByDay[appState.selectedDay],
+              getRecordSync('progress', String(appState.selectedDay))?.audioTimestampSec || 0,
+              false,
+              appState.scheduleByDay[appState.selectedDay + 1] || null
+            );
           }
           pushTelemetryLog('AUTO_DRIVE_DISCOVERY', `Auto-synced ${data.discoveredCount || 0} audio files from audio cloud folder`);
         }
@@ -725,7 +748,12 @@ export async function selectDay(dayNum, options = {}) {
   const shouldLoadAudio = Boolean(options.forceAudioLoad) || !audioEngine.isPlaying || audioEngine.currentDay === clamped;
   if (shouldLoadAudio) {
     const shouldAutoPlay = options.autoPlay !== undefined ? options.autoPlay : audioEngine.isPlaying;
-    audioEngine.loadDayAudio(daySchedule, savedProgress?.audioTimestampSec || 0, shouldAutoPlay);
+    audioEngine.loadDayAudio(
+      daySchedule,
+      savedProgress?.audioTimestampSec || 0,
+      shouldAutoPlay,
+      appState.scheduleByDay[clamped + 1] || null
+    );
   }
   updateJumpToPlayingDayPill();
 
@@ -1327,9 +1355,9 @@ function renderScriptureVerses(passageData) {
   // Render Quick-Jump Verse Pills
   const jumpBar = document.getElementById('verse-jump-bar');
   const versesList = document.getElementById('verses-list');
-  if (!jumpBar || !versesList) return;
+  if (!versesList) return;
 
-  jumpBar.textContent = '';
+  if (jumpBar) jumpBar.textContent = '';
   versesList.textContent = '';
 
   if (!Array.isArray(passageData.verses) || passageData.verses.length === 0) {
@@ -1416,6 +1444,7 @@ function renderScriptureVerses(passageData) {
     card.dataset.verseIndex = String(idx);
     card.dataset.verseNumber = String(v.verse);
     card.dataset.verseRef = displayRefEn;
+    card.dataset.bookmarkId = bookmarkId;
 
     const header = document.createElement('div');
     header.className = 'verse-card-header';
@@ -1483,11 +1512,26 @@ function renderScriptureVerses(passageData) {
       isActive: isBookmarked,
       onClick: async () => {
         const liveTexts = getActiveVerseTexts('reading', verseDomId, v.en, v.ml);
-        await toggleVerseBookmark(bookmarkId, displayRefEn, displayRefMl, { ...v, en: liveTexts.en, ml: liveTexts.ml });
-        renderScriptureVerses(appState.currentPassageData);
+        const res = toggleVerseBookmarkSyncCommit(bookmarkId, displayRefEn, displayRefMl, { ...v, en: liveTexts.en, ml: liveTexts.ml });
+        syncReadingVerseBookmarkUi(card, bookmarkId);
         renderVaultView();
+        if (res?.deleted) {
+          showUndoToast({
+            message: res.deleted.note
+              ? `Removed bookmark & note (${displayRefEn})`
+              : `Removed bookmark (${displayRefEn})`,
+            onUndo: async () => {
+              const undoPromise = restoreDeletedBookmark(res.deleted);
+              syncReadingVerseBookmarkUi(card, bookmarkId, { syncNoteInput: true });
+              renderVaultView();
+              await undoPromise;
+            }
+          });
+        }
+        await res.done;
       }
     });
+    bmBtn.dataset.readingBmBtn = 'true';
 
     // Inline Note button & editor
     const hasNote = Boolean(existingBookmark?.note);
@@ -1496,6 +1540,7 @@ function renderScriptureVerses(passageData) {
       title: hasNote ? 'View or edit personal note' : 'Add or edit personal note',
       isActive: hasNote
     });
+    noteBtn.dataset.readingNoteBtn = 'true';
 
     const notePreview = document.createElement('div');
     notePreview.className = `verse-note-chip ${existingBookmark?.note ? '' : 'hidden'}`;
@@ -1518,9 +1563,11 @@ function renderScriptureVerses(passageData) {
     noteSaveBtn.textContent = 'Save';
     noteSaveBtn.addEventListener('click', async () => {
       const liveTexts = getActiveVerseTexts('reading', verseDomId, v.en, v.ml);
-      await toggleVerseBookmark(bookmarkId, displayRefEn, displayRefMl, { ...v, en: liveTexts.en, ml: liveTexts.ml }, noteInput.value.trim());
-      renderScriptureVerses(appState.currentPassageData);
+      const res = toggleVerseBookmarkSyncCommit(bookmarkId, displayRefEn, displayRefMl, { ...v, en: liveTexts.en, ml: liveTexts.ml }, noteInput.value.trim());
+      noteEditor.classList.add('hidden');
+      syncReadingVerseBookmarkUi(card, bookmarkId, { syncNoteInput: true });
       renderVaultView();
+      await res.done;
     });
     noteInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') noteSaveBtn.click();
@@ -1529,6 +1576,8 @@ function renderScriptureVerses(passageData) {
     noteEditor.appendChild(noteSaveBtn);
 
     noteBtn.addEventListener('click', () => {
+      const latest = getRecordSync('bookmarks', bookmarkId) || getAllRecordsMapSync('bookmarks')?.[bookmarkId] || null;
+      noteInput.value = latest?.note || '';
       noteEditor.classList.toggle('hidden');
       if (!noteEditor.classList.contains('hidden')) {
         noteInput.focus();
@@ -1576,16 +1625,31 @@ function renderScriptureVerses(passageData) {
       if (Number(card.dataset.suppressBookmarkUntil || 0) > Date.now()) return;
       const sel = window.getSelection ? String(window.getSelection()) : '';
       if (sel.length > 0) return;
+      const existing = getRecordSync('bookmarks', bookmarkId) || getAllRecordsMapSync('bookmarks')?.[bookmarkId] || null;
+      if (existing && String(existing.note || '').trim().length > 0) {
+        noteInput.value = existing.note || '';
+        noteEditor.classList.remove('hidden');
+        noteInput.focus();
+        showCloudSyncToast('📝 Saved note protected — tap 🔖 or 📝 to edit/remove');
+        return;
+      }
       const liveTexts = getActiveVerseTexts('reading', verseDomId, v.en, v.ml);
-      await toggleVerseBookmark(bookmarkId, displayRefEn, displayRefMl, { ...v, en: liveTexts.en, ml: liveTexts.ml });
-      // Update single card highlight & bookmark button in-place so continuous verse TTS is never interrupted
-      const nowSaved = Boolean(getAllRecordsMapSync('bookmarks')?.[bookmarkId]);
-      card.classList.toggle('verse-highlighted', nowSaved);
-      bmBtn.classList.toggle('bookmarked', nowSaved);
-      bmBtn.setAttribute('aria-pressed', nowSaved ? 'true' : 'false');
-      bmBtn.title = nowSaved ? 'Remove highlight & bookmark' : 'Highlight & bookmark verse';
-      bmBtn.setAttribute('aria-label', bmBtn.title);
+      const res = toggleVerseBookmarkSyncCommit(bookmarkId, displayRefEn, displayRefMl, { ...v, en: liveTexts.en, ml: liveTexts.ml });
+      // Update single card highlight & bookmark button in-place so continuous verse TTS & open editors are never interrupted
+      syncReadingVerseBookmarkUi(card, bookmarkId);
       renderVaultView();
+      if (res?.deleted) {
+        showUndoToast({
+          message: `Removed bookmark (${displayRefEn})`,
+          onUndo: async () => {
+            const undoPromise = restoreDeletedBookmark(res.deleted);
+            syncReadingVerseBookmarkUi(card, bookmarkId, { syncNoteInput: true });
+            renderVaultView();
+            await undoPromise;
+          }
+        });
+      }
+      await res.done;
     });
 
     let enPara = null;
@@ -1642,7 +1706,7 @@ function renderScriptureVerses(passageData) {
 
     cardsFrag.appendChild(card);
   });
-  jumpBar.appendChild(jumpFrag);
+  if (jumpBar) jumpBar.appendChild(jumpFrag);
   versesList.appendChild(cardsFrag);
   schedulePassageVersionPrefetch('reading', Array.from(prefetchChaptersMap.values()));
   renderReaderSectionFooter(passageData);
@@ -1651,33 +1715,146 @@ function renderScriptureVerses(passageData) {
 }
 }
 
-async function toggleVerseBookmark(bookmarkId, refEn, refMl, verseObj, noteText = null) {
-  const existing = getRecordSync('bookmarks', bookmarkId);
-  if (existing && noteText === null) {
-    const res = await deleteRecord('bookmarks', bookmarkId);
-    updateIdbLatencyDisplay(res.latencyMs);
-    await enqueueCloudSyncMutation('REMOVE_BOOKMARK', 'appDataFolder/bookmarks.json', { id: bookmarkId });
-  } else {
-    const record = {
-      id: bookmarkId,
-      dayNumber: appState.selectedDay,
-      periodName: appState.scheduleByDay[appState.selectedDay]?.period?.name || '',
-      referenceEn: refEn,
-      referenceMl: refMl,
-      verseNumber: verseObj.verse,
-      en: verseObj.en,
-      ml: verseObj.ml,
-      note: noteText !== null ? noteText : (existing?.note || '')
-    };
-    const res = await putRecord('bookmarks', record);
-    updateIdbLatencyDisplay(res.latencyMs);
-    await enqueueCloudSyncMutation('ADD_BOOKMARK', 'appDataFolder/bookmarks.json', record);
+function syncReadingVerseBookmarkUi(cardEl, bookmarkId, { syncNoteInput = false } = {}) {
+  if (!cardEl || !bookmarkId) return;
+  const saved = getRecordSync('bookmarks', bookmarkId) || getAllRecordsMapSync('bookmarks')?.[bookmarkId] || null;
+  const isSaved = Boolean(saved);
+  const noteText = String(saved?.note || '');
+  const hasNote = Boolean(noteText.trim());
+
+  cardEl.classList.toggle('verse-highlighted', isSaved);
+
+  const bmBtn = cardEl.querySelector('[data-reading-bm-btn="true"]');
+  if (bmBtn) {
+    bmBtn.classList.toggle('bookmarked', isSaved);
+    bmBtn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+    const bmTitle = isSaved ? 'Saved — tap to remove bookmark' : 'Highlight & Bookmark Verse';
+    bmBtn.title = bmTitle;
+    bmBtn.setAttribute('aria-label', bmTitle);
   }
+
+  const noteBtn = cardEl.querySelector('[data-reading-note-btn="true"]');
+  if (noteBtn) {
+    noteBtn.classList.toggle('bookmarked', hasNote);
+    noteBtn.setAttribute('aria-pressed', hasNote ? 'true' : 'false');
+    const noteTitle = hasNote ? 'View or edit personal note' : 'Add or edit personal note';
+    noteBtn.title = noteTitle;
+    noteBtn.setAttribute('aria-label', noteTitle);
+  }
+
+  const notePreview = cardEl.querySelector('.verse-note-chip');
+  if (notePreview) {
+    if (hasNote) {
+      notePreview.textContent = `📝 ${noteText}`;
+      notePreview.classList.remove('hidden');
+    } else {
+      notePreview.textContent = '';
+      notePreview.classList.add('hidden');
+    }
+  }
+
+  const noteEditor = cardEl.querySelector('.verse-note-editor');
+  const noteInput = cardEl.querySelector('.verse-note-input');
+  if (noteInput && (syncNoteInput || !noteEditor || noteEditor.classList.contains('hidden'))) {
+    noteInput.value = noteText;
+  }
+}
+
+function syncAllVisibleBookmarkCardsById(bookmarkId) {
+  if (!bookmarkId || typeof document === 'undefined') return;
+  document.querySelectorAll('#verses-list .verse-card').forEach(card => {
+    if (card.dataset.bookmarkId === bookmarkId) {
+      syncReadingVerseBookmarkUi(card, bookmarkId, { syncNoteInput: true });
+    }
+  });
+  syncCanonicalCardBookmarkState(bookmarkId);
+}
+
+async function restoreDeletedBookmark(bookmarkSnapshot) {
+  if (!bookmarkSnapshot || !bookmarkSnapshot.id) return null;
+  const syncPromise = enqueueCloudSyncMutation('ADD_BOOKMARK', 'appDataFolder/bookmarks.json', bookmarkSnapshot);
+  const putPromise = putRecord('bookmarks', bookmarkSnapshot);
+  const [, res] = await Promise.all([syncPromise, putPromise]);
+  updateIdbLatencyDisplay(res.latencyMs);
+  return bookmarkSnapshot;
+}
+
+function toggleVerseBookmarkSyncCommit(bookmarkId, refEn, refMl, verseObj, noteText = null) {
+  const existing = getRecordSync('bookmarks', bookmarkId) || getAllRecordsMapSync('bookmarks')?.[bookmarkId] || null;
+  if (existing && noteText === null) {
+    const deletedSnapshot = { ...existing };
+    const syncPromise = enqueueCloudSyncMutation('REMOVE_BOOKMARK', 'appDataFolder/bookmarks.json', { id: bookmarkId });
+    const delPromise = deleteRecord('bookmarks', bookmarkId);
+    const done = Promise.all([syncPromise, delPromise]).then(([, res]) => {
+      updateIdbLatencyDisplay(res.latencyMs);
+      return { action: 'deleted', deleted: deletedSnapshot };
+    });
+    return { action: 'deleted', deleted: deletedSnapshot, done };
+  }
+  const record = {
+    id: bookmarkId,
+    dayNumber: appState.selectedDay,
+    periodName: appState.scheduleByDay[appState.selectedDay]?.period?.name || '',
+    referenceEn: refEn,
+    referenceMl: refMl,
+    verseNumber: verseObj.verse,
+    en: verseObj.en,
+    ml: verseObj.ml,
+    note: noteText !== null ? noteText : (existing?.note || '')
+  };
+  const syncPromise = enqueueCloudSyncMutation('ADD_BOOKMARK', 'appDataFolder/bookmarks.json', record);
+  const putPromise = putRecord('bookmarks', record);
+  const done = Promise.all([syncPromise, putPromise]).then(([, res]) => {
+    updateIdbLatencyDisplay(res.latencyMs);
+    return { action: 'saved', record };
+  });
+  return { action: 'saved', record, done };
+}
+
+async function toggleVerseBookmark(bookmarkId, refEn, refMl, verseObj, noteText = null) {
+  return toggleVerseBookmarkSyncCommit(bookmarkId, refEn, refMl, verseObj, noteText).done;
 }
 
 /* ============================================================================
  * AES-GCM 256-BIT ENCRYPTED PRAYER JOURNAL
  * ============================================================================ */
+export async function migratePreLoginJournalsToUserCredential(newCredentialSeed, oldSeed = 'default-device-credential') {
+  if (!newCredentialSeed || newCredentialSeed === oldSeed) return 0;
+  const allJournals = getAllRecordsSync('journals_encrypted') || [];
+  let migratedCount = 0;
+
+  for (const record of allJournals) {
+    if (!record || !record.id || !record.ciphertext || !record.iv) continue;
+
+    // Idempotent check: skip if already decryptable with the target credential seed
+    const alreadyNew = await tryDecryptJournalReflection(record, newCredentialSeed);
+    if (alreadyNew.ok) continue;
+
+    // Try decrypting with the legacy/pre-login credential seed
+    const fromOld = await tryDecryptJournalReflection(record, oldSeed);
+    if (!fromOld.ok) continue;
+
+    const reEncrypted = await encryptJournalReflection(fromOld.text, newCredentialSeed);
+    const updatedRecord = {
+      ...record,
+      ...reEncrypted
+    };
+    await putRecord('journals_encrypted', updatedRecord);
+    await enqueueCloudSyncMutation('SAVE_ENCRYPTED_JOURNAL', 'appDataFolder/journals.json', {
+      dayNumber: record.dayNumber,
+      alg: reEncrypted.alg,
+      iv: reEncrypted.iv,
+      ciphertext: reEncrypted.ciphertext
+    });
+    migratedCount++;
+  }
+
+  if (migratedCount > 0) {
+    pushTelemetryLog('JOURNAL_MIGRATED', `Migrated ${migratedCount} pre-login journal(s) to user credential`);
+  }
+  return migratedCount;
+}
+
 async function loadDayJournalEntry(dayNum, daySchedule) {
   setText('journal-prompt-text', daySchedule.historical_context?.reflection_prompt || '');
   const textarea = document.getElementById('journal-textarea');
@@ -1687,13 +1864,46 @@ async function loadDayJournalEntry(dayNum, daySchedule) {
   const storedEnvelope = getRecordSync('journals_encrypted', `journal_day_${dayNum}`);
   if (storedEnvelope && storedEnvelope.ciphertext) {
     const credentialSeed = appState.userProfile?.credentialIdHex || 'default-device-credential';
-    const plain = await decryptJournalReflection(storedEnvelope, credentialSeed);
-    textarea.value = plain;
-    if (cipherPreview) {
-      cipherPreview.textContent = '🔒 Saved & Encrypted';
-      cipherPreview.title = `AES-256-GCM Ciphertext: ${storedEnvelope.ciphertext.slice(0, 32)}...`;
+    let res = await tryDecryptJournalReflection(storedEnvelope, credentialSeed);
+
+    if (!res.ok && credentialSeed !== 'default-device-credential') {
+      const fallbackRes = await tryDecryptJournalReflection(storedEnvelope, 'default-device-credential');
+      if (fallbackRes.ok) {
+        const reEncrypted = await encryptJournalReflection(fallbackRes.text, credentialSeed);
+        const migratedRecord = { ...storedEnvelope, ...reEncrypted };
+        await putRecord('journals_encrypted', migratedRecord);
+        await enqueueCloudSyncMutation('SAVE_ENCRYPTED_JOURNAL', 'appDataFolder/journals.json', {
+          dayNumber: dayNum,
+          alg: reEncrypted.alg,
+          iv: reEncrypted.iv,
+          ciphertext: reEncrypted.ciphertext
+        });
+        res = fallbackRes;
+      }
+    }
+
+    if (res.ok) {
+      delete textarea.dataset.journalLocked;
+      textarea.readOnly = false;
+      textarea.placeholder = 'Write your theological & prayer reflection (English or മലയാളം)...';
+      textarea.value = res.text;
+      if (cipherPreview) {
+        cipherPreview.textContent = '🔒 Saved & Encrypted';
+        cipherPreview.title = `AES-256-GCM Ciphertext: ${storedEnvelope.ciphertext.slice(0, 32)}...`;
+      }
+    } else {
+      textarea.dataset.journalLocked = 'true';
+      textarea.value = '';
+      textarea.placeholder = '🔒 Encrypted on another credential — Sign in with your Passkey to unlock';
+      if (cipherPreview) {
+        cipherPreview.textContent = '🔒 Locked — Sign in with Passkey to Unlock';
+        cipherPreview.title = 'Locked AES-256-GCM Ciphertext (protected from overwrite)';
+      }
     }
   } else {
+    delete textarea.dataset.journalLocked;
+    textarea.readOnly = false;
+    textarea.placeholder = 'Write your theological & prayer reflection (English or മലയാളം)...';
     textarea.value = '';
     if (cipherPreview) {
       cipherPreview.textContent = '🔒 Private & Encrypted';
@@ -1706,8 +1916,30 @@ async function saveCurrentDayJournal() {
   const cipherPreview = document.getElementById('journal-cipher-preview');
   if (!textarea) return;
 
-  const rawText = textarea.value.trim();
   const credentialSeed = appState.userProfile?.credentialIdHex || 'default-device-credential';
+  const existingEnvelope = getRecordSync('journals_encrypted', `journal_day_${appState.selectedDay}`);
+  const rawText = textarea.value.trim();
+
+  if (textarea.dataset.journalLocked === 'true') {
+    showCloudSyncToast('🔒 Locked reflection cannot be overwritten until unlocked');
+    if (cipherPreview) {
+      cipherPreview.textContent = '🔒 Locked — Sign in with Passkey to Unlock';
+    }
+    return;
+  }
+
+  if (!rawText && existingEnvelope && existingEnvelope.ciphertext) {
+    const checkUnlock = await tryDecryptJournalReflection(existingEnvelope, credentialSeed);
+    if (!checkUnlock.ok) {
+      textarea.dataset.journalLocked = 'true';
+      showCloudSyncToast('🔒 Locked reflection cannot be overwritten until unlocked');
+      if (cipherPreview) {
+        cipherPreview.textContent = '🔒 Locked — Sign in with Passkey to Unlock';
+      }
+      return;
+    }
+  }
+
   const encryptedEnvelope = await encryptJournalReflection(rawText, credentialSeed);
 
   const record = {
@@ -2565,10 +2797,23 @@ function renderVaultView() {
       removeBtn.textContent = '🗑️';
       removeBtn.title = 'Remove saved verse';
       removeBtn.addEventListener('click', async () => {
-        await deleteRecord('bookmarks', bm.id);
-        await enqueueCloudSyncMutation('REMOVE_BOOKMARK', 'appDataFolder/bookmarks.json', { id: bm.id });
+        const deletedSnapshot = { ...bm };
+        const syncPromise = enqueueCloudSyncMutation('REMOVE_BOOKMARK', 'appDataFolder/bookmarks.json', { id: bm.id });
+        const delPromise = deleteRecord('bookmarks', bm.id);
         renderVaultView();
-        if (appState.currentPassageData) renderScriptureVerses(appState.currentPassageData);
+        syncAllVisibleBookmarkCardsById(bm.id);
+        showUndoToast({
+          message: deletedSnapshot.note
+            ? `Removed bookmark & note (${refEn})`
+            : `Removed bookmark (${refEn})`,
+          onUndo: async () => {
+            const undoPromise = restoreDeletedBookmark(deletedSnapshot);
+            syncAllVisibleBookmarkCardsById(deletedSnapshot.id);
+            renderVaultView();
+            await undoPromise;
+          }
+        });
+        await Promise.all([syncPromise, delPromise]);
       });
 
       headerActions.appendChild(removeBtn);
@@ -2964,11 +3209,12 @@ function updateJumpToPlayingDayPill(audioState = audioEngine.getState()) {
  * GLOBAL CONTROLS & EVENT BINDINGS
  * ============================================================================ */
 function isRunningStandaloneOrFullscreen() {
+  const hasMatchMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
   return Boolean(
     document.fullscreenElement ||
     document.webkitFullscreenElement ||
-    window.matchMedia('(display-mode: fullscreen)').matches ||
-    window.matchMedia('(display-mode: standalone)').matches ||
+    (hasMatchMedia && window.matchMedia('(display-mode: fullscreen)')?.matches) ||
+    (hasMatchMedia && window.matchMedia('(display-mode: standalone)')?.matches) ||
     window.navigator?.standalone === true
   );
 }
@@ -3080,7 +3326,7 @@ function bindGlobalControls() {
   document.getElementById('btn-open-qr-banner')?.addEventListener('click', () => openQrShareModal());
   document.getElementById('btn-home-special-editions')?.addEventListener('click', async () => {
     try {
-      const mod = await import('./specialEditionsModal.js?v=3.6.5');
+      const mod = await import('./specialEditionsModal.js');
       mod.openSpecialEditionsModal({ showToast: showCloudSyncToast });
     } catch (err) {
       console.error('Special Editions modal load error:', err);
@@ -3661,13 +3907,16 @@ function bindGlobalControls() {
   document.getElementById('form-auth-signin')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const nameVal = (document.getElementById('input-auth-login-name')?.value || '').trim();
+    const pinVal = (document.getElementById('input-auth-login-pin')?.value || '').trim();
     if (!nameVal) {
       setAuthModalAlert('Please enter your Pilgrim Name or Email.', true);
       return;
     }
     setAuthModalAlert('Signing in and retrieving your reading journey from cloud...', false);
     try {
-      const profile = await executeCloudLoginAndRestore(nameVal);
+      const email = nameVal.includes('@') ? nameVal.toLowerCase() : '';
+      const pinHash = pinVal ? await hashPinSha256(pinVal) : '';
+      const profile = await executeCloudLoginAndRestore(nameVal, { email, pinHash, fromSignInForm: true });
       setAuthModalAlert(`✓ Welcome back, ${profile.displayName}! All progress restored.`, false);
       setTimeout(() => closeAuthModal(), 1200);
       showCloudSyncToast('☁️ Synced');
@@ -3692,30 +3941,42 @@ function bindGlobalControls() {
     setAuthModalAlert('Creating your sanctuary cloud account...', false);
     try {
       let profile = null;
-      if (enableBiometrics && window.PublicKeyCredential) {
+      if (enableBiometrics && typeof window !== 'undefined' && window.PublicKeyCredential) {
         try {
           profile = await authenticateWithDeviceBiometrics(nameVal);
-        } catch (_) { /* fallback below */ }
+        } catch (bioErr) {
+          if (bioErr?.name === 'AbortError' || bioErr?.name === 'NotAllowedError') {
+            setAuthModalAlert('Biometric prompt was cancelled — uncheck biometrics or try again.', true);
+            return;
+          }
+          throw bioErr;
+        }
       }
+
+      const pinHash = pinVal ? await hashPinSha256(pinVal) : '';
       if (!profile) {
         const identity = getLocalMemberIdentity(nameVal);
         profile = {
           displayName: nameVal,
           credentialIdHex: identity.memberId,
           email: contactVal,
-          pin: pinVal,
-          authMethod: pinVal ? 'Passcode PIN' : 'Device Profile',
+          pinHash,
+          authMethod: pinHash ? 'Passcode PIN' : 'Device Profile',
           authenticatedAt: new Date().toISOString()
         };
-        localStorage.setItem('ephphatha_biometric_profile_v3', JSON.stringify(profile));
       } else {
         profile.email = contactVal;
-        profile.pin = pinVal;
-        localStorage.setItem('ephphatha_biometric_profile_v3', JSON.stringify(profile));
+        if (pinHash) profile.pinHash = pinHash;
+        delete profile.pin;
       }
+      localStorage.setItem('ephphatha_biometric_profile_v3', JSON.stringify(profile));
 
       appState.userProfile = profile;
       localStorage.setItem('ephphatha_member_name_v3', nameVal);
+
+      // Migrate pre-login default-device-credential journals to new account credential before syncing/loading
+      await migratePreLoginJournalsToUserCredential(profile.credentialIdHex);
+      await loadDayJournalEntry(appState.selectedDay, appState.scheduleByDay[appState.selectedDay]);
 
       // Immediately sync local progress map to cloud
       const localMap = getAllRecordsMapSync('progress');
@@ -4175,19 +4436,93 @@ function restoreUserSettingsFromCloudProfile(user) {
   applyTypographyAndLanguagePreferences();
 }
 
-async function executeCloudLoginAndRestore(displayNameOrId) {
-  const profile = await authenticateWithDeviceBiometrics(displayNameOrId);
-  appState.userProfile = profile;
-  renderUserProfileBadge();
+async function executeCloudLoginAndRestore(displayNameOrId, options = {}) {
+  const rawInput = String(displayNameOrId || '').trim();
+  const email = String(options.email || (rawInput.includes('@') ? rawInput : '')).trim().toLowerCase();
+  const pinHash = String(options.pinHash || '').trim();
+  const prevBiometricProfileRaw = localStorage.getItem('ephphatha_biometric_profile_v3');
 
-  // Try retrieving user progress & active cohort from Master Cloud DB
-  const queryKey = profile.displayName || displayNameOrId;
+  const restorePrevBiometricProfile = () => {
+    if (prevBiometricProfileRaw === null) {
+      localStorage.removeItem('ephphatha_biometric_profile_v3');
+    } else {
+      localStorage.setItem('ephphatha_biometric_profile_v3', prevBiometricProfileRaw);
+    }
+  };
+
+  let profile = null;
+  let deferredPersistOnCloudMatch = false;
+  try {
+    profile = await authenticateWithDeviceBiometrics(rawInput);
+  } catch (bioErr) {
+    if (options.fromSignInForm && (bioErr?.name === 'AbortError' || bioErr?.name === 'NotAllowedError')) {
+      let existingStored = null;
+      try {
+        existingStored = JSON.parse(prevBiometricProfileRaw || 'null');
+      } catch (_) {
+        existingStored = null;
+      }
+      const fallbackIdentity = getLocalMemberIdentity(rawInput || 'Ephphatha Pilgrim');
+      profile = {
+        displayName: rawInput || existingStored?.displayName || 'Ephphatha Pilgrim',
+        credentialIdHex: existingStored?.credentialIdHex || fallbackIdentity.memberId,
+        email,
+        pinHash,
+        authMethod: pinHash ? 'Passcode PIN' : 'Cloud Account',
+        authenticatedAt: new Date().toISOString()
+      };
+      deferredPersistOnCloudMatch = true;
+    } else {
+      throw bioErr;
+    }
+  }
+
+  if (email && !profile.email) profile.email = email;
+  if (pinHash) profile.pinHash = pinHash;
+  delete profile.pin;
+
+  // Try retrieving user progress & active cohort from Master Cloud DB before mutating appState/journals
+  const queryKey = email || profile.displayName || rawInput;
   setText('user-profile-status-note', `🔄 Querying Cloud Sync for "${queryKey}"...`);
 
   try {
-    const cloudRes = await loginAndRetrieveUserData(queryKey, profile.credentialIdHex);
+    const cloudRes = await loginAndRetrieveUserData(queryKey, profile.credentialIdHex, { email, pinHash });
+
+    if (cloudRes?.authError) {
+      if (!deferredPersistOnCloudMatch) {
+        restorePrevBiometricProfile();
+      }
+      const authErr = new Error(cloudRes.authError);
+      authErr.isAuthError = true;
+      throw authErr;
+    }
 
     if (cloudRes.found && cloudRes.progressMap) {
+      const prevCredentialId = profile.credentialIdHex;
+      const canonicalUserId = cloudRes.user?.userId || prevCredentialId;
+      if (canonicalUserId && canonicalUserId !== prevCredentialId) {
+        profile.credentialIdHex = canonicalUserId;
+      }
+      if (cloudRes.user?.displayName) {
+        profile.displayName = cloudRes.user.displayName;
+      }
+      if (cloudRes.user?.email) {
+        profile.email = cloudRes.user.email;
+      }
+      if (canonicalUserId && canonicalUserId !== prevCredentialId) {
+        await migratePreLoginJournalsToUserCredential(canonicalUserId, prevCredentialId);
+        await migratePreLoginJournalsToUserCredential(canonicalUserId);
+      } else {
+        await migratePreLoginJournalsToUserCredential(profile.credentialIdHex);
+      }
+
+      appState.userProfile = profile;
+      localStorage.setItem('ephphatha_biometric_profile_v3', JSON.stringify(profile));
+      if (profile.displayName) {
+        localStorage.setItem('ephphatha_member_name_v3', profile.displayName);
+      }
+      renderUserProfileBadge();
+
       const localProgress = getAllRecordsMapSync('progress');
       const mergeResult = mergeCrdtShardMaps(localProgress, cloudRes.progressMap);
 
@@ -4212,8 +4547,23 @@ async function executeCloudLoginAndRestore(displayNameOrId) {
         note.style.color = 'var(--text-accent)';
       }
       alert(`✓ Welcome back, ${cloudRes.user.displayName}!\nRestored ${cloudRes.completedCount} completed reading days and active fellowship cohort from Cloud Database.`);
+    } else if (deferredPersistOnCloudMatch) {
+      if (cloudRes?.ok) {
+        const notFoundErr = new Error('Account not found and biometric prompt was cancelled.');
+        notFoundErr.isAuthError = true;
+        throw notFoundErr;
+      }
+      pushTelemetryLog('CLOUD_LOGIN_OFFLINE', 'Offline sign-in without overwriting existing biometric profile');
     } else {
-      // New user or no records found yet in cloud -> push local progress to cloud
+      // New user or no records found yet in cloud -> migrate local journals, persist profile, and push progress to cloud
+      await migratePreLoginJournalsToUserCredential(profile.credentialIdHex);
+      appState.userProfile = profile;
+      localStorage.setItem('ephphatha_biometric_profile_v3', JSON.stringify(profile));
+      if (profile.displayName) {
+        localStorage.setItem('ephphatha_member_name_v3', profile.displayName);
+      }
+      renderUserProfileBadge();
+
       const localMap = getAllRecordsMapSync('progress');
       await syncUserDataToGoogleSheet(profile, localMap);
       const note = document.getElementById('user-profile-status-note');
@@ -4224,10 +4574,24 @@ async function executeCloudLoginAndRestore(displayNameOrId) {
       pushTelemetryLog('CLOUD_USER_REGISTERED', `Registered profile ${profile.displayName} in Cloud Database`);
     }
   } catch (err) {
-    pushTelemetryLog('CLOUD_LOGIN_OFFLINE', `Local login completed: ${err.message}`);
+    if (err?.isAuthError) {
+      throw err;
+    }
+    if (deferredPersistOnCloudMatch) {
+      pushTelemetryLog('CLOUD_LOGIN_OFFLINE', `Offline sign-in without overwriting existing biometric profile: ${err.message}`);
+    } else {
+      await migratePreLoginJournalsToUserCredential(profile.credentialIdHex);
+      appState.userProfile = profile;
+      localStorage.setItem('ephphatha_biometric_profile_v3', JSON.stringify(profile));
+      if (profile.displayName) {
+        localStorage.setItem('ephphatha_member_name_v3', profile.displayName);
+      }
+      renderUserProfileBadge();
+      pushTelemetryLog('CLOUD_LOGIN_OFFLINE', `Local login completed: ${err.message}`);
+    }
   }
 
-  // Re-load journal with hardware credential key
+  // Re-load journal with hardware/canonical credential key
   await loadDayJournalEntry(appState.selectedDay, appState.scheduleByDay[appState.selectedDay]);
   renderFellowshipView();
   return profile;
@@ -4242,6 +4606,70 @@ export function showCloudSyncToast(message = '☁️ Synced') {
   pill._timer = setTimeout(() => {
     pill.classList.add('hidden');
   }, 2600);
+}
+
+export function showUndoToast({ message = 'Removed', durationMs = 5500, onUndo = null } = {}) {
+  if (typeof document === 'undefined' || !document.body) return null;
+  let toast = document.getElementById('ephphatha-undo-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'ephphatha-undo-toast';
+    toast.className = 'eph-undo-toast hidden';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+
+    const msgSpan = document.createElement('span');
+    msgSpan.className = 'eph-undo-toast-msg';
+
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'eph-undo-toast-btn';
+    undoBtn.textContent = 'Undo';
+    undoBtn.addEventListener('click', async () => {
+      const fn = toast._onUndoAction;
+      toast._onUndoAction = null;
+      clearTimeout(toast._timer);
+      toast.classList.add('hidden');
+      if (typeof fn === 'function') {
+        await fn();
+        showCloudSyncToast('↩️ Restored bookmark');
+      }
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'eph-undo-toast-close';
+    closeBtn.setAttribute('aria-label', 'Dismiss');
+    closeBtn.textContent = '✕';
+    closeBtn.addEventListener('click', () => {
+      toast._onUndoAction = null;
+      clearTimeout(toast._timer);
+      toast.classList.add('hidden');
+    });
+
+    toast.appendChild(msgSpan);
+    toast.appendChild(undoBtn);
+    toast.appendChild(closeBtn);
+    document.body.appendChild(toast);
+  }
+
+  const msgSpan = toast.querySelector('.eph-undo-toast-msg');
+  const undoBtn = toast.querySelector('.eph-undo-toast-btn');
+
+  if (msgSpan) msgSpan.textContent = message;
+  clearTimeout(toast._timer);
+
+  toast._onUndoAction = typeof onUndo === 'function' ? onUndo : null;
+  if (undoBtn) {
+    undoBtn.classList.toggle('hidden', typeof onUndo !== 'function');
+  }
+
+  toast.classList.remove('hidden');
+  toast._timer = setTimeout(() => {
+    toast._onUndoAction = null;
+    toast.classList.add('hidden');
+  }, Math.max(1500, Number(durationMs) || 5500));
+  return toast;
 }
 
 function openAuthModal(defaultTab = 'signin') {

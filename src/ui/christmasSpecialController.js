@@ -19,14 +19,14 @@ import {
   isChristmasDayComplete,
   loadChristmasProgress,
   toggleChristmasDayComplete
-} from '../domain/christmasSpecial.js?v=3.7.7';
+} from '../domain/christmasSpecial.js';
 import {
   ENGLISH_BIBLE_VERSIONS,
   fetchPassageWithFailover,
   getPocChapterVerses,
   initScriptureVault,
   parsePassageSegments
-} from '../adapters/bibleFailoverGateway.js?v=3.7.3';
+} from '../adapters/bibleFailoverGateway.js';
 import {
   APPLE_LOGO_SVG,
   WHATSAPP_LOGO_SVG,
@@ -34,11 +34,11 @@ import {
   buildBethlehemWhatsAppShareUrl,
   isStandalonePwa,
   renderChristmasInstallBannerHtml
-} from './christmasInstallModal.js?v=3.7.1';
+} from './christmasInstallModal.js';
 import {
   initChristmas5AmReminder,
   openMorningReminderModal
-} from './christmasReminder.js?v=3.7.7';
+} from './christmasReminder.js';
 import {
   bumpCachedChristmasGlimpseReadingDelta,
   fetchChristmasFellowshipGlimpse,
@@ -46,21 +46,21 @@ import {
   getChristmasReaderName,
   sendChristmasBeacon,
   setChristmasReaderName
-} from '../adapters/christmasBeaconAdapter.js?v=3.7.7';
-import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js?v=3.6.5';
+} from '../adapters/christmasBeaconAdapter.js';
+import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js';
 import {
   DAILY_FOCUS_STORAGE_KEY,
   YALDA_QUIZ_STORAGE_KEY,
   getChristmasQuizLockedMessage,
   isChristmasQuizUnlocked
-} from '../domain/christmasFocusQuiz.js?v=3.7.7';
+} from '../domain/christmasFocusQuiz.js';
 import {
   bindDailyFocusEvents,
   closeYaldaQuizModal,
   openYaldaQuizModal,
   renderDailyFocusCardHtml,
   renderOverviewYaldaCardHtml
-} from './christmasFocusQuizUi.js?v=3.7.7';
+} from './christmasFocusQuizUi.js';
 
 const VALID_LANG_MODES = ['bilingual', 'en', 'ml'];
 
@@ -1507,7 +1507,19 @@ async function loadAndRenderScriptureVerses(day) {
   }
 }
 
+function ensureChristmasSpecialStylesheet() {
+  if (typeof document === 'undefined' || !document.head) return;
+  const existing = document.querySelector('link[data-xmas-stylesheet="true"], link[href*="christmasSpecial.css"]');
+  if (existing) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = './src/styles/christmasSpecial.css';
+  link.dataset.xmasStylesheet = 'true';
+  document.head.appendChild(link);
+}
+
 export async function bootstrapChristmasSpecialApp() {
+  ensureChristmasSpecialStylesheet();
   christmasState.progressMap = loadChristmasProgress();
 
   // Activate Christmas Special mode on document root

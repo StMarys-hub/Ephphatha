@@ -4,8 +4,8 @@
  * — zero startup JS cost and zero layout impact on the 365-Day Sanctuary.
  */
 
-import { SPECIAL_EDITIONS } from '../domain/specialEditionsRegistry.js?v=3.6.5';
-import { setFullAppOverride } from '../domain/christmasSpecial.js?v=3.7.7';
+import { SPECIAL_EDITIONS } from '../domain/specialEditionsRegistry.js';
+import { setFullAppOverride } from '../domain/christmasSpecial.js';
 
 let activeKeyDownHandler = null;
 let previousFocusEl = null;
