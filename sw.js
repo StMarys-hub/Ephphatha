@@ -1,11 +1,11 @@
 /**
- * EPHPHATHA SERVICE WORKER (v3.8.2)
- * - HTML navigations: Network-First with Offline Cache Fallback (fresh deploys load immediately)
- * - Static JS / CSS / Fonts / JSON: Stale-While-Revalidate with normalized cache keys
+ * EPHPHATHA SERVICE WORKER (v3.8.3)
+ * - HTML / JS / CSS: Network-First with Offline Cache Fallback (prevents HTML/JS/CSS version mismatch on deploys)
+ * - Fonts / Images / JSON vaults: Stale-While-Revalidate with normalized cache keys
  *   (strips `?v=` query parameter so precached and versioned asset requests map identically)
  */
 
-const CACHE_NAME = 'ephphatha-sanctuary-v3.8.2';
+const CACHE_NAME = 'ephphatha-sanctuary-v3.8.3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -89,9 +89,10 @@ self.addEventListener('fetch', (event) => {
   const normalizedKey = getNormalizedCacheKey(event.request.url);
   const reqUrl = new URL(event.request.url);
   const isNavigation = event.request.mode === 'navigate' || reqUrl.pathname.endsWith('/') || /\.html$/i.test(reqUrl.pathname);
+  const isCodeAsset = /\.(js|css)$/i.test(reqUrl.pathname);
 
-  if (isNavigation) {
-    // Network-First for HTML so fresh versions take effect immediately
+  if (isNavigation || isCodeAsset) {
+    // Network-First for HTML, JS, and CSS so fresh deploys never mix new HTML with stale JS/CSS
     event.respondWith(
       fetch(new Request(event.request, { cache: 'no-cache' }))
         .then((networkResponse) => {

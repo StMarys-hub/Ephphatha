@@ -5,7 +5,7 @@
  * and removes duplicate Manjari download since Manjari-*.woff2 is preloaded locally).
  */
 
-const APP_VERSION = '3.8.0';
+const APP_VERSION = '3.8.3';
 const RECOVER_KEY = `ephphatha_sw_recover_${APP_VERSION}`;
 
 // 1. Capture native PWA install prompt synchronously
@@ -53,7 +53,7 @@ async function recoverStaleMobileCacheOnce() {
 
 async function boot() {
   try {
-    const mod = await import('./appController.js');
+    const mod = await import(`./appController.js?v=${APP_VERSION}`);
     window.selectJumpDay = (d) => {
       if (document.documentElement.getAttribute('data-mode') === 'christmas-special') return;
       return mod.selectDay(d);
@@ -65,6 +65,14 @@ async function boot() {
   }
 
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloadedForSw = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloadedForSw) {
+        reloadedForSw = true;
+        window.location.reload();
+      }
+    });
     navigator.serviceWorker.register('./sw.js', { scope: './' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
