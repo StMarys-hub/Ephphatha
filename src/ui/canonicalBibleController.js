@@ -28,6 +28,7 @@ import {
   getActiveVerseTexts,
   refreshVerseBadgeForMode,
   schedulePassageVersionPrefetch,
+  setVerseActionButtonIcon,
   updateVerseActionButton
 } from './verseVersionSwitcher.js';
 import { christmasSpeechEngine } from '../adapters/christmasSpeechEngine.js';
@@ -931,7 +932,7 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
             });
             versesStream.querySelectorAll('[data-bible-speak-idx]').forEach(b => {
               b.classList.remove('is-speaking-verse');
-              b.textContent = '🔊';
+              setVerseActionButtonIcon(b, '🔊');
               b.title = 'Listen from this verse (continues automatically)';
             });
             if (isPlaying && currentIndex >= 0) {
@@ -945,7 +946,7 @@ function renderCanonicalChapterVerses(passageData, book, chapterNum) {
               const activeBtn = versesStream.querySelector(`[data-bible-speak-idx="${currentIndex}"]`);
               if (activeBtn) {
                 activeBtn.classList.add('is-speaking-verse');
-                activeBtn.textContent = '⏹';
+                setVerseActionButtonIcon(activeBtn, '⏹');
                 activeBtn.title = 'Stop continuous verse reading';
               }
             }

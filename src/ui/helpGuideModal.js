@@ -85,13 +85,13 @@ const HELP_COPY = {
       { icon: '🔍', title: 'Bible (73 Books)', body: 'Search and read any book or chapter in the Old & New Testaments in English, Malayalam, or side-by-side.' },
       { icon: '📅', title: '365 Plan', body: 'View all 12 Periods, your completed day checkmarks, Era Milestone Cards, and printable 365-day schedule.' },
       { icon: '🤝', title: 'Fellowship Groups', body: 'Start a named family or parish group (or join by invite code) to track progress together, rename your group anytime (✏️), and share reflections &amp; prayers.' },
-      { icon: '🔖', title: 'Saved', body: 'All your bookmarked verses and notes in one place—tap any item to jump straight back.' },
-      { icon: '⚙️', title: 'Top Bar (👤 • AA • ☀️ • ? • ⚙️)', body: 'Sign in &amp; back up progress (<code>👤</code>), resize text (<code>AA</code>), switch Light/Dark theme (<code>☀️</code>), open this Guide (<code>?</code>), or customize Bible version, fonts, start date &amp; reminders (<code>⚙️</code>).' }
+      { icon: '🔖', title: 'Saved (Top Bar 🔖)', body: 'Tap <code>🔖</code> in the top bar anytime to search &amp; filter your saved verses and notes—tap it again to return to where you were.' },
+      { icon: '⚙️', title: 'Top Bar (AA • 🔖 • ☀️ • ? • ⚙️)', body: 'Adjust reader text size up to 160% (<code>AA</code>), toggle Saved verses (<code>🔖</code>), switch Light/Dark mode (<code>☀️</code>), open this Guide (<code>?</code>), or manage Account, Bible translation, fonts &amp; reminders (<code>⚙️</code>).' }
     ],
     tipsCards: [
       {
         icon: '🔄',
-        title: 'Compare Versions on Any Verse',
+        title: 'Compare Translations on Any Verse',
         body: 'Tap any verse badge (like <em>Genesis 1:1</em>) or gently swipe left/right on a verse to switch between <strong>NABRE ↔ RSV-2CE ↔ BSB ↔ WEB</strong> and <strong>POC ↔ MOV</strong> without losing your place.'
       },
       {
@@ -116,13 +116,13 @@ const HELP_COPY = {
       },
       {
         icon: '🔤',
-        title: 'Bigger, Clearer Text',
-        body: 'Tap <strong>AA</strong> in the top bar for larger text, or open <strong>⚙️ Settings → Text Contrast</strong> to choose <strong>Strong</strong> or <strong>Bold</strong> and your favorite font.'
+        title: 'Bigger, Clearer Text (5 Sizes + Pinch Zoom)',
+        body: 'Tap <strong>AA</strong> in the top bar—or simply <strong>pinch in/out</strong> with two fingers—to enlarge Scripture text up to <strong>160%</strong> without crowding the buttons. You can also choose <strong>Strong</strong> or <strong>Bold</strong> contrast in <strong>⚙️ Settings</strong>.'
       },
       {
         icon: '📲',
         title: 'Save to Your Home Screen',
-        body: 'Install Ephphatha on your phone or tablet so it opens in 1 tap like a regular app, even offline.'
+        body: 'Install Ephphatha so it opens in 1 tap like a regular app, even offline. On <strong>iPhone Safari</strong>, tap <strong>•••</strong> (bottom-right) → <strong>Share (⬆)</strong> — or tap <strong>Share (⬆)</strong> at bottom-center — then tap <strong>Add to Home Screen</strong>.'
       }
     ]
   },
@@ -183,7 +183,7 @@ const HELP_COPY = {
       {
         num: '1',
         title: 'ഇന്നുതന്നെ Day 1 മുതൽ തുടങ്ങാം',
-        body: 'ജനുവരി 1 വരെ കാത്തിരിക്കേണ്ട. താഴെയുള്ള <strong>Reading</strong> ബട്ടണിൽ തൊട്ട് Day 1 തുറക്കുക (ദിവസവും 2–3 ചെറിയ വായനകൾ മാത്രം). വേണമെങ്കിൽ <strong>⚙️ Settings</strong>-ൽ നിങ്ങളുടെ തുടക്കത്തീയതി (Start Date) ക്രമീകരിക്കാം.'
+        body: 'ജനുവരി 1 വരെ കാത്തിരിക്കേണ്ട. താഴെയുള്ള <strong>Reading</strong> ബട്ടണിൽ തൊട്ട് Day 1 തുറക്കുക (ദിവസവും 2–3 ചെറിയ വായനകൾ മാത്രം). വേണമെങ്കിൽ <strong>⚙️ Settings</strong>-ൽ നിങ്ങൾ തുടങ്ങുന്ന തീയതി (Start Date) തിരഞ്ഞെടുക്കാം.'
       },
       {
         num: '2',
@@ -202,13 +202,13 @@ const HELP_COPY = {
       }
     ],
     optionsCards: [
-      { icon: '🏠', title: 'Home', body: 'അന്നത്തെ വായന, ഓഡിയോ, Special Editions, ഇതുവരെയുള്ള പുരോഗതി, ആപ്പ് പങ്കുവയ്ക്കൽ (A4 QR പോസ്റ്റർ ഉൾപ്പെടെ) എല്ലാം ഒറ്റനോട്ടത്തിൽ.' },
+      { icon: '🏠', title: 'Home', body: 'ഇന്നത്തെ വായന, ഓഡിയോ, Special Editions, ഇതുവരെയുള്ള പുരോഗതി, ആപ്പ് പങ്കുവയ്ക്കൽ (A4 QR പോസ്റ്റർ ഉൾപ്പെടെ) എല്ലാം ഒറ്റനോട്ടത്തിൽ.' },
       { icon: '📖', title: 'Reading', body: '365 ദിവസത്തെ വായനകൾ, ചരിത്ര കുറിപ്പ്, പ്രാർത്ഥനാ ഡയറി, ഓഡിയോ പ്ലെയർ.' },
       { icon: '🔍', title: 'Bible (73 പുസ്തകങ്ങൾ)', body: 'പഴയനിയമത്തിലും പുതിയനിയമത്തിലുമുള്ള ഏത് പുസ്തകവും അധ്യായവും മലയാളത്തിലോ ഇംഗ്ലീഷിലോ ഒരുമിച്ചോ തിരഞ്ഞു വായിക്കാം.' },
-      { icon: '📅', title: '365 Plan', body: '12 കാലഘട്ടങ്ങളും പൂർത്തിയാക്കിയ ദിവസങ്ങളും അഭിനന്ദന കാർഡുകളും പ്രിന്റ് ചെയ്യാവുന്ന 365 ദിവസത്തെ ഷെഡ്യൂളും ഇവിടെ കാണാം.' },
-      { icon: '🤝', title: 'Fellowship Groups', body: 'കുടുംബത്തിനോ സുഹൃത്തുക്കൾക്കോ പേരുള്ള ഗ്രൂപ്പ് തുടങ്ങാം (അല്ലെങ്കിൽ കോഡ് വഴി ചേരാം). എപ്പോൾ വേണമെങ്കിലും ഗ്രൂപ്പിന്റെ പേര് മാറ്റാനും (✏️) പ്രാർത്ഥനകളും ധ്യാനങ്ങളും പങ്കുവയ്ക്കാനും കഴിയും.' },
-      { icon: '🔖', title: 'Saved', body: 'നിങ്ങൾ സേവ് ചെയ്ത വചനങ്ങളും കുറിപ്പുകളും ഒരിടത്ത്; തൊട്ടാൽ നേരെ ആ വചനത്തിലേക്ക് പോകാം.' },
-      { icon: '⚙️', title: 'മുകളിലെ ബട്ടണുകൾ (👤 • AA • ☀️ • ? • ⚙️)', body: 'വായന സുരക്ഷിതമായി സേവ് ചെയ്യാൻ <code>👤</code>, അക്ഷരവലിപ്പം കൂട്ടാൻ <code>AA</code>, പകൽ/രാത്രി തീം മാറ്റാൻ <code>☀️</code>, സഹായത്തിന് <code>?</code>, ഫോണ്ടും വിവർത്തനവും പ്രഭാത ഓർമ്മപ്പെടുത്തലും മാറ്റാൻ <code>⚙️</code>.' }
+      { icon: '📅', title: '365 Plan', body: '12 കാലഘട്ടങ്ങളും 6 ഉടമ്പടികളും പൂർത്തിയാക്കിയ ദിവസങ്ങളും അഭിനന്ദന കാർഡുകളും ഇവിടെ കാണാം; 365 ദിവസത്തെ വായനാ പട്ടിക പ്രിന്റ് ചെയ്യാനും സൗകര്യമുണ്ട്.' },
+      { icon: '🤝', title: 'Groups (Fellowship)', body: 'കുടുംബത്തിനോ സുഹൃത്തുക്കൾക്കോ പേരുള്ള ഗ്രൂപ്പ് തുടങ്ങാം (അല്ലെങ്കിൽ കോഡ് വഴി ചേരാം). എപ്പോൾ വേണമെങ്കിലും ഗ്രൂപ്പിന്റെ പേര് മാറ്റാനും (✏️) പ്രാർത്ഥനകളും ധ്യാനങ്ങളും പങ്കുവയ്ക്കാനും കഴിയും.' },
+      { icon: '🔖', title: 'Saved (മുകളിലെ 🔖 ബട്ടൺ)', body: 'നിങ്ങൾ സേവ് ചെയ്ത വചനങ്ങളും കുറിപ്പുകളും തിരഞ്ഞു കണ്ടെത്താൻ മുകളിലെ <code>🔖</code> ബട്ടൺ തൊടുക; വീണ്ടും തൊട്ടാൽ മുമ്പ് വായിച്ചിരുന്ന പേജിലേക്ക് തിരിച്ചുപോകാം.' },
+      { icon: '⚙️', title: 'മുകളിലെ ബട്ടണുകൾ (AA • 🔖 • ☀️ • ? • ⚙️)', body: 'വായനയുടെ അക്ഷരവലിപ്പം കൂട്ടാൻ <code>AA</code>, സേവ് ചെയ്ത വചനങ്ങൾ കാണാൻ <code>🔖</code>, പകൽ/രാത്രി തീം മാറ്റാൻ <code>☀️</code>, സഹായത്തിന് <code>?</code>, അക്കൗണ്ടും ഫോണ്ടും ഓർമ്മപ്പെടുത്തലും ക്രമീകരിക്കാൻ <code>⚙️</code>.' }
     ],
     tipsCards: [
       {
@@ -224,7 +224,7 @@ const HELP_COPY = {
       {
         icon: '☁️',
         title: 'ഫോൺ മാറിയാലും വായന നഷ്ടപ്പെടാതിരിക്കാൻ',
-        body: 'മുകളിലെ <strong>👤 Profile</strong> ഐക്കണിൽ തൊട്ട് ഒരിക്കൽ സൈൻ-ഇൻ ചെയ്തുവച്ചാൽ, നിങ്ങൾ പൂർത്തിയാക്കിയ ദിവസങ്ങളും Fellowship ഗ്രൂപ്പും ഏത് ഫോണിൽ കയറിയാലും തിരികെ ലഭിക്കും.'
+        body: '<strong>⚙️ Settings</strong>-ൽ (അല്ലെങ്കിൽ മുകളിലെ <strong>👤</strong> വഴി) ഒരിക്കൽ സൈൻ-ഇൻ ചെയ്തുവച്ചാൽ, നിങ്ങൾ പൂർത്തിയാക്കിയ ദിവസങ്ങളും ഗ്രൂപ്പും പുതിയ ഫോണിൽ തുറന്നാലും തിരികെ ലഭിക്കും.'
       },
       {
         icon: '🔔',
@@ -234,17 +234,17 @@ const HELP_COPY = {
       {
         icon: '🌙',
         title: 'രാത്രി ഉറങ്ങുന്നതിനു മുമ്പ് കേൾക്കാൻ (Sleep Timer)',
-        body: 'ഓഡിയോ ബാറിന്റെ വലത്തേ അറ്റത്തുള്ള ചന്ദ്രൻ (🌙) ഐക്കൺ തൊട്ടാൽ 15 മിനിറ്റോ 30 മിനിറ്റോ കഴിയുമ്പോൾ, അല്ലെങ്കിൽ അന്നത്തെ വായന തീരുമ്പോൾ ഓഡിയോ തനിയെ നിൽക്കും.'
+        body: 'ഓഡിയോ ബാറിന്റെ വലത്തേ അറ്റത്തുള്ള ചന്ദ്രൻ (🌙) ഐക്കൺ തൊട്ടാൽ 15 മിനിറ്റോ 30 മിനിറ്റോ കഴിയുമ്പോൾ, അല്ലെങ്കിൽ ആ ദിവസത്തെ വായന തീരുമ്പോൾ ഓഡിയോ തനിയെ നിൽക്കും.'
       },
       {
         icon: '🔤',
-        title: 'അക്ഷരങ്ങൾ വലുതും തെളിഞ്ഞതുമാക്കാൻ',
-        body: 'മുകളിലെ <strong>AA</strong> തൊട്ട് അക്ഷരം വലുതാക്കാം. <strong>⚙️ Settings → Text Contrast</strong>-ൽ <strong>Strong</strong> അല്ലെങ്കിൽ <strong>Bold</strong> തിരഞ്ഞെടുത്താൽ വായന കൂടുതൽ തെളിച്ചമുള്ളതാകും.'
+        title: 'അക്ഷരങ്ങൾ വലുതും തെളിഞ്ഞതുമാക്കാൻ (Pinch Zoom)',
+        body: 'മുകളിലെ <strong>AA</strong> തൊട്ടോ സ്ക്രീനിൽ രണ്ടു വിരൽ കൊണ്ട് വലുതാക്കിയോ (pinch) ബൈബിൾ വചനങ്ങൾ <strong>160%</strong> വരെ വലുതാക്കി വായിക്കാം. <strong>⚙️ Settings → Text Contrast</strong>-ൽ <strong>Strong</strong> അല്ലെങ്കിൽ <strong>Bold</strong> തിരഞ്ഞെടുത്താൽ വായന കൂടുതൽ തെളിച്ചമുള്ളതാകും.'
       },
       {
         icon: '📲',
         title: 'ഫോണിൽ ആപ്പായി ഇൻസ്റ്റാൾ ചെയ്യാൻ',
-        body: 'ഹോം സ്ക്രീനിൽ ഇൻസ്റ്റാൾ ചെയ്തുവച്ചാൽ സാധാരണ ആപ്പ് പോലെ ഒറ്റ ടാപ്പിൽ തുറന്നു വായിക്കാം.'
+        body: 'ഹോം സ്ക്രീനിൽ ഇൻസ്റ്റാൾ ചെയ്തുവച്ചാൽ സാധാരണ ആപ്പ് പോലെ ഒറ്റ ടാപ്പിൽ തുറന്നു വായിക്കാം. <strong>ഐഫോൺ സഫാരിയിൽ</strong> താഴെ വലതുവശത്തുള്ള <strong>•••</strong> അമർത്തി <strong>Share (⬆)</strong> തിരഞ്ഞെടുക്കുക (അല്ലെങ്കിൽ താഴെ നടുവിലെ <strong>Share (⬆)</strong> അമർത്തുക), തുടർന്ന് <strong>Add to Home Screen</strong> തിരഞ്ഞെടുക്കുക.'
       }
     ]
   }

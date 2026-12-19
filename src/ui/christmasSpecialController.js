@@ -1034,7 +1034,7 @@ async function openChristmasDayReader(dayNum, { pushHash = true, preserveScroll 
           </div>
 
           ${showEn ? `
-            <div class="xmas-ver-segmented" role="group" aria-label="English Bible Version">
+            <div class="xmas-ver-segmented" role="group" aria-label="English Bible Translation">
               ${ENGLISH_BIBLE_VERSIONS.map(ver => `
                 <button
                   type="button"

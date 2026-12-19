@@ -153,7 +153,7 @@ export default {
     const corsHeaders = {
       'Access-Control-Allow-Origin': allowedOrigin || TRUSTED_ORIGINS[0],
       'Vary': 'Origin',
-      'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, HEAD, POST, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Range, X-Cohort-Token, X-Google-Sheet-Url, X-Ephphatha-Signature, X-Ephphatha-Timestamp',
       'Access-Control-Max-Age': '86400'
     };
@@ -314,7 +314,9 @@ export default {
         });
       }
 
-      const postBody = request.method === 'POST' ? await request.json().catch(() => null) : null;
+      const postBody = (request.method === 'POST' || request.method === 'DELETE')
+        ? await request.json().catch(() => null)
+        : null;
       const providedToken = request.headers.get('X-Cohort-Token') || postBody?.cohortToken || '';
       const expectedToken = await computeEdgeCohortToken(rawCode);
       if (!providedToken || providedToken !== expectedToken) {
@@ -415,7 +417,15 @@ export default {
                 isAnswered: Boolean(p.isAnswered),
                 createdAt: sanitizeEdgeString(p.createdAt, 40)
               }))
-            : []
+            : [],
+          removedMemberIds: (incoming.removedMemberIds && typeof incoming.removedMemberIds === 'object')
+            ? Object.fromEntries(
+                Object.entries(incoming.removedMemberIds)
+                  .slice(0, 100)
+                  .map(([k, v]) => [sanitizeEdgeString(k, 40), sanitizeEdgeString(v, 40)])
+                  .filter(([k]) => Boolean(k))
+              )
+            : {}
         };
 
         edgeCohortMemoryStore.set(rawCode, sanitizedCohort);
@@ -454,6 +464,65 @@ export default {
         }
 
         return new Response(JSON.stringify({ cohort: sanitizedCohort }), {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      if (request.method === 'DELETE') {
+        const requesterMemberId = sanitizeEdgeString(postBody?.requesterMemberId || '', 40);
+        let stored = edgeCohortMemoryStore.get(rawCode) || null;
+        const rawSheetsUrl = env.GOOGLE_SHEETS_WEBAPP_URL || request.headers.get('X-Google-Sheet-Url');
+        const sheetsUrl = isAllowedGoogleSheetsUrl(rawSheetsUrl) ? rawSheetsUrl.trim() : '';
+
+        if (!stored && sheetsUrl) {
+          try {
+            const sheetRes = await fetch(sheetsUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'getCohort', payload: { inviteCode: rawCode } })
+            });
+            if (sheetRes.ok) {
+              const sheetData = await sheetRes.json();
+              if (sheetData?.data?.cohort) stored = sheetData.data.cohort;
+            }
+          } catch (_) { /* ignore */ }
+        }
+
+        // Strict Red/Blue Team Guard: refuse deleting a cohort that still has other active members
+        if (stored && Array.isArray(stored.members)) {
+          const otherMembers = stored.members.filter(m => m && m.id && m.id !== requesterMemberId);
+          if (otherMembers.length > 0) {
+            return new Response(JSON.stringify({
+              deleted: false,
+              error: 'Cannot delete a cohort that still has other active members.',
+              remainingMembersCount: otherMembers.length
+            }), {
+              status: 409,
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+            });
+          }
+        }
+
+        edgeCohortMemoryStore.delete(rawCode);
+
+        if (sheetsUrl) {
+          const deletePromise = fetch(sheetsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'deleteCohort',
+              payload: { inviteCode: rawCode, requesterMemberId }
+            })
+          }).catch(() => {});
+          if (ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(deletePromise);
+          } else {
+            await deletePromise;
+          }
+        }
+
+        return new Response(JSON.stringify({ deleted: true, inviteCode: rawCode }), {
           status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });

@@ -5,7 +5,7 @@
  * and removes duplicate Manjari download since Manjari-*.woff2 is preloaded locally).
  */
 
-const APP_VERSION = '3.8.4';
+const APP_VERSION = '4.0.0';
 const RECOVER_KEY = `ephphatha_sw_recover_${APP_VERSION}`;
 
 // 1. Capture native PWA install prompt synchronously
@@ -20,10 +20,19 @@ window.addEventListener('appinstalled', () => {
   window.dispatchEvent(new CustomEvent('ephphatha:app-installed'));
 });
 
-// 2. Load Google Fonts asynchronously (non-blocking; local Manjari woff2 already preloaded)
-function loadDeferredEnglishFonts() {
-  const href =
-    'https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap';
+// 2. Load Google Fonts asynchronously & on-demand (cuts mobile font payload in half)
+const OPTIONAL_EN_FONTS = {
+  garamond: 'EB+Garamond:ital,wght@0,400;0,600;0,700;1,400',
+  literata: 'Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400',
+  merriweather: 'Merriweather:ital,wght@0,400;0,700;1,400'
+};
+const loadedFontSpecs = new Set();
+
+function injectNonBlockingFontSheet(families) {
+  const newFamilies = families.filter((f) => f && !loadedFontSpecs.has(f));
+  if (!newFamilies.length) return;
+  newFamilies.forEach((f) => loadedFontSpecs.add(f));
+  const href = `https://fonts.googleapis.com/css2?${newFamilies.map((f) => `family=${f}`).join('&')}&display=swap`;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = href;
@@ -32,6 +41,26 @@ function loadDeferredEnglishFonts() {
     link.media = 'all';
   }, { once: true });
   document.head.appendChild(link);
+}
+
+window.__ensureEnglishFontLoaded = function ensureEnglishFontLoaded(fontKey) {
+  const spec = OPTIONAL_EN_FONTS[fontKey];
+  if (spec) injectNonBlockingFontSheet([spec]);
+};
+
+function loadDeferredEnglishFonts() {
+  const coreFamilies = [
+    'Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400',
+    'Inter:wght@400;500;600;700;800',
+    'JetBrains+Mono:wght@400;600'
+  ];
+  try {
+    const activeEnFont = localStorage.getItem('ephphatha_english_font') || 'crimson';
+    if (OPTIONAL_EN_FONTS[activeEnFont]) {
+      coreFamilies.push(OPTIONAL_EN_FONTS[activeEnFont]);
+    }
+  } catch (_) { /* ignore */ }
+  injectNonBlockingFontSheet(coreFamilies);
 }
 loadDeferredEnglishFonts();
 

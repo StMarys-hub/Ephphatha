@@ -22,7 +22,7 @@ export function getAppInstallUrl() {
 
 export function detectInstallPlatform() {
   if (typeof navigator === 'undefined' || typeof window === 'undefined') {
-    return { isStandalone: false, isIos: false, isIpad: false, isAndroid: false, isInAppBrowser: false };
+    return { isStandalone: false, isIos: false, isIpad: false, isIosChrome: false, isAndroid: false, isInAppBrowser: false };
   }
   const ua = navigator.userAgent || '';
   const isStandalone = Boolean(
@@ -31,9 +31,10 @@ export function detectInstallPlatform() {
   );
   const isIpad = /ipad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isIos = /iphone|ipod/i.test(ua) || isIpad;
+  const isIosChrome = isIos && /CriOS/i.test(ua);
   const isAndroid = /android/i.test(ua);
   const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|wv\)/i.test(ua);
-  return { isStandalone, isIos, isIpad, isAndroid, isInAppBrowser };
+  return { isStandalone, isIos, isIpad, isIosChrome, isAndroid, isInAppBrowser };
 }
 
 /**

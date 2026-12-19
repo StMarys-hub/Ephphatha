@@ -34,7 +34,7 @@ export const DEFAULT_PERIODS = [
     theme: 'Liberation & Law', theme_ml: 'വിമോചനവും നിയമവും',
     accent_hex: '#A85A5A', bg_soft_light: '#F7EFEF', bg_soft_dark: '#2F2325',
     gdrive_folder: '/03_Egypt_And_Exodus/',
-    era_date: 'c. 1650 – 1260 BC (Late Bronze Age)',
+    era_date: 'c. 15th–13th c. BC (Exodus Era)',
     geography: 'Goshen (Nile Delta), Red Sea, Mount Sinai (Horeb)',
     lineage: 'Levi → Kohath → Amram → Moses, Aaron & Miriam'
   },
@@ -44,7 +44,7 @@ export const DEFAULT_PERIODS = [
     theme: 'Wilderness Testing', theme_ml: 'മരുഭൂമിയിലെ പരീക്ഷണങ്ങൾ',
     accent_hex: '#9C7A5B', bg_soft_light: '#F5F0EB', bg_soft_dark: '#2D2824',
     gdrive_folder: '/04_Desert_Wanderings/',
-    era_date: 'c. 1260 – 1220 BC (40 Years in the Wilderness)',
+    era_date: '40 Years in the Wilderness',
     geography: 'Sinai Wilderness, Kadesh-Barnea, Plains of Moab',
     lineage: 'Moses & Eleazar → Joshua & Caleb'
   },
@@ -62,7 +62,7 @@ export const DEFAULT_PERIODS = [
     id: 6, code: '06', name: 'Royal Kingdom', name_ml: 'രാജകീയ രാജ്യം',
     span: '1 Sam 9–31, 2 Sam, 1 Kgs 1–11 & Mark', span_ml: '1 സാമുവൽ 9–31, 2 സാമുവൽ, 1 രാജാക്കന്മാർ 1–11, മർക്കോസ്', day_start: 106, day_end: 161,
     theme: 'Davidic Throne', theme_ml: 'ദാവീദിന്റെ സിംഹാസനം',
-    accent_hex: '#846B9F', bg_soft_light: '#F2EEF6', bg_soft_dark: '#292433',
+    accent_hex: '#8C6278', bg_soft_light: '#F4EFF2', bg_soft_dark: '#2B2329',
     gdrive_folder: '/07_Royal_Kingdom/',
     era_date: 'c. 1050 – 930 BC (United Monarchy)',
     geography: 'Hebron, Jerusalem (City of David & Solomon’s Temple)',
@@ -80,7 +80,7 @@ export const DEFAULT_PERIODS = [
   },
   {
     id: 8, code: '08', name: 'Exile', name_ml: 'പ്രവാസം',
-    span: '2 Kgs 18–25, Prophets & Matthew', span_ml: '2 രാജാക്കന്മാർ 18–25, പ്രവാചകന്മാർ, മത്തായി', day_start: 184, day_end: 266,
+    span: '2 Kgs 18–25, Prophets, Tobit & Judith', span_ml: '2 രാജാക്കന്മാർ 18–25, പ്രവാചകന്മാർ, തോബിത്, യൂദിത്ത്', day_start: 184, day_end: 266,
     theme: 'Captivity & Hope', theme_ml: 'പ്രവാസവും പ്രത്യാശയും',
     accent_hex: '#5484A4', bg_soft_light: '#ECF2F7', bg_soft_dark: '#212A33',
     gdrive_folder: '/10_Exile/',
@@ -104,7 +104,7 @@ export const DEFAULT_PERIODS = [
     theme: 'Heroic Fidelity', theme_ml: 'ധീരമായ വിശ്വസ്തത',
     accent_hex: '#AC6E4E', bg_soft_light: '#F7EFEA', bg_soft_dark: '#2F2622',
     gdrive_folder: '/13_Maccabean_Revolt/',
-    era_date: '175 – 63 BC (Hellenistic Period)',
+    era_date: '167 – 63 BC (Crisis from 175 BC)',
     geography: 'Modin, Judea, Rededicated Temple in Jerusalem',
     lineage: 'Mattathias → Judas Maccabeus, Jonathan, Simon'
   },
@@ -150,6 +150,57 @@ export const PDF_AUDIO_FOLDERS_15 = [
   { seq: 13, folder: '13_Maccabean_Revolt', local_folder: '13.Maccabean Revolt', name: 'Maccabean Revolt', day_start: 282, day_end: 312, is_checkpoint: false },
   { seq: 14, folder: '14_Messianic_Fulfillment', local_folder: '14.Messianic Fulfillment', name: 'Messianic Fulfillment', day_start: 313, day_end: 321, is_checkpoint: false },
   { seq: 15, folder: '15_The_Church', local_folder: '15.The Church', name: 'The Church', day_start: 322, day_end: 365, is_checkpoint: false }
+];
+
+/**
+ * The 6 Expanding Covenants of Salvation History (Couple -> Family -> Tribe -> Nation -> Kingdom -> Universal Church)
+ */
+export const SIX_COVENANTS = [
+  { id: 1, mediator: 'Adam', mediator_ml: 'ആദം', scope: 'Couple', scope_ml: 'ദമ്പതികൾ', sign: 'Sabbath', ref: 'Gen 1–2', periodId: 1 },
+  { id: 2, mediator: 'Noah', mediator_ml: 'നോഹ', scope: 'Family', scope_ml: 'കുടുംബം', sign: 'Rainbow', ref: 'Gen 9', periodId: 1 },
+  { id: 3, mediator: 'Abraham', mediator_ml: 'അബ്രാഹം', scope: 'Tribe', scope_ml: 'ഗോത്രം', sign: 'Circumcision', ref: 'Gen 12–17', periodId: 2 },
+  { id: 4, mediator: 'Moses', mediator_ml: 'മോശ', scope: 'Nation', scope_ml: 'ജനത', sign: 'Passover & Law', ref: 'Exod 19–24', periodId: 3 },
+  { id: 5, mediator: 'David', mediator_ml: 'ദാവീദ്', scope: 'Kingdom', scope_ml: 'രാജ്യം', sign: 'Throne & Temple', ref: '2 Sam 7', periodId: 6 },
+  { id: 6, mediator: 'Jesus', mediator_ml: 'യേശു', scope: 'Universal Church', scope_ml: 'തിരുസഭ', sign: 'New Covenant', ref: 'Luke 22', periodId: 11 }
+];
+
+/**
+ * The 3 Gold Messianic Checkpoints woven into the 365-Day Reading Plan
+ */
+export const MESSIANIC_CHECKPOINTS = [
+  {
+    id: 'cp1',
+    number: 1,
+    afterPeriodId: 5,
+    gospel: 'Gospel of John',
+    gospel_ml: 'യോഹന്നാന്റെ സുവിശേഷം',
+    day_start: 99,
+    day_end: 105,
+    summary: 'Pause in the Old Testament to meet Jesus, the Eternal Word (John 1–21).',
+    summary_ml: 'പഴയനിയമ യാത്രയ്ക്കിടയിൽ നിത്യവചനമായ യേശുവിനെ കാണുന്ന ഘട്ടം (യോഹന്നാൻ 1–21).'
+  },
+  {
+    id: 'cp2',
+    number: 2,
+    afterPeriodId: 6,
+    gospel: 'Gospel of Mark',
+    gospel_ml: 'മർക്കോസിന്റെ സുവിശേഷം',
+    day_start: 154,
+    day_end: 161,
+    summary: 'Walk with Christ the Servant-King — including "Ephphatha!" on Day 157 (Mark 1–16).',
+    summary_ml: 'ദാസനും രാജാവുമായ ക്രിസ്തുവിനൊപ്പം — 157-ാം ദിവസം “എഫ്ഫാത്താ!” (മർക്കോസ് 1–16).'
+  },
+  {
+    id: 'cp3',
+    number: 3,
+    afterPeriodId: 8,
+    gospel: 'Gospel of Matthew',
+    gospel_ml: 'മത്തായിയുടെ സുവിശേഷം',
+    day_start: 258,
+    day_end: 266,
+    summary: 'Discover Jesus as the promised Son of David fulfilling the Prophets (Matthew 1–28).',
+    summary_ml: 'പ്രവാചകന്മാരുടെ വാഗ്ദാനങ്ങൾ നിറവേറ്റുന്ന ദാവീദിന്റെ പുത്രനായ യേശു (മത്തായി 1–28).'
+  }
 ];
 
 export const GOSPEL_CHECKPOINT_CONTEXT = {
@@ -208,9 +259,9 @@ export const PERIOD_THEME_TOKENS = {
     dark:  { accent: '#6D9E7B', text: '#9AC2A6', bgSoft: 'rgba(109, 158, 123, 0.12)' }
   },
   6: {
-    // Period 6: Royal Kingdom — Soft muted amethyst/lavender in dark mode; subdued plum in light mode
-    light: { accent: '#6D5487', text: '#55406B', bgSoft: '#F0ECF5' },
-    dark:  { accent: '#9B84B5', text: '#C1B0D6', bgSoft: 'rgba(155, 132, 181, 0.13)' }
+    // Period 6: Royal Kingdom — Warm subdued plum-burgundy (eye-comfort, zero harsh purple)
+    light: { accent: '#7D5168', text: '#5E3B4E', bgSoft: '#F3ECF0' },
+    dark:  { accent: '#B0849B', text: '#D4B4C5', bgSoft: 'rgba(176, 132, 155, 0.13)' }
   },
   7: {
     light: { accent: '#526273', text: '#3E4B59', bgSoft: '#EDF0F3' },

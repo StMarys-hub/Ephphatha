@@ -25,6 +25,7 @@ import {
 } from './indexedDbRepo.js';
 import { enqueueCloudSyncMutation } from './syncWorkerClient.js';
 import {
+  deleteCohortFromGoogleSheet,
   fetchCohortFromGoogleSheet,
   syncCohortToGoogleSheet
 } from './googleSheetsAdapter.js';
@@ -49,6 +50,13 @@ if (broadcastChannel) {
         putRecord('fellowships', data.cohort).then(() => {
           notifyCohortListeners(data.cohort, 'REALTIME_BROADCAST');
         });
+      }
+    } else if (data && data.type === 'COHORT_DELETED' && data.inviteCode) {
+      const activeCode = getActiveCohortCode();
+      deleteRecord('fellowships', `cohort_${data.inviteCode}`).catch(() => {});
+      if (activeCode && activeCode === data.inviteCode) {
+        setActiveCohortCode('');
+        notifyCohortListeners(null, 'COHORT_DELETED');
       }
     }
   });
@@ -230,7 +238,18 @@ export function mergeCohortSnapshots(localCohort, remoteCohort) {
   if (!remoteCohort) return localCohort;
   if (localCohort.inviteCode !== remoteCohort.inviteCode) return localCohort;
 
-  // 1. Merge Members by `id` (latest `updatedAt` wins)
+  // 0. Merge removedMemberIds tombstones (latest removal timestamp per memberId wins)
+  const removedMap = {};
+  for (const [id, ts] of Object.entries(localCohort.removedMemberIds || {})) {
+    if (id) removedMap[id] = ts;
+  }
+  for (const [id, ts] of Object.entries(remoteCohort.removedMemberIds || {})) {
+    if (id && (!removedMap[id] || String(ts || '') > String(removedMap[id] || ''))) {
+      removedMap[id] = ts;
+    }
+  }
+
+  // 1. Merge Members by `id` (latest `updatedAt` wins; tombstones prevent ghost resurrection)
   const membersMap = new Map();
   for (const m of (localCohort.members || [])) membersMap.set(m.id, m);
   for (const m of (remoteCohort.members || [])) {
@@ -241,6 +260,12 @@ export function mergeCohortSnapshots(localCohort, remoteCohort) {
         ...m,
         encouragements: Math.max(Number(prev?.encouragements || 0), Number(m.encouragements || 0))
       });
+    }
+  }
+  for (const [mId, member] of membersMap.entries()) {
+    const removedAt = removedMap[mId];
+    if (removedAt && String(removedAt) >= String(member.updatedAt || '')) {
+      membersMap.delete(mId);
     }
   }
 
@@ -303,7 +328,8 @@ export function mergeCohortSnapshots(localCohort, remoteCohort) {
     updatedAt: new Date().toISOString(),
     members: Array.from(membersMap.values()).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')),
     reflections: Array.from(reflectionsMap.values()).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
-    prayers: Array.from(prayersMap.values()).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    prayers: Array.from(prayersMap.values()).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
+    removedMemberIds: removedMap
   };
 }
 
@@ -608,6 +634,10 @@ export async function joinExistingCohortByCode({
   } else {
     cohort.members.unshift(memberRecord);
   }
+  // Clear any prior leave tombstone if the pilgrim is re-joining
+  if (cohort.removedMemberIds && cohort.removedMemberIds[identity.memberId]) {
+    delete cohort.removedMemberIds[identity.memberId];
+  }
 
   setActiveCohortCode(check.code);
   return persistAndSyncCohort(cohort, 'JOIN_COHORT');
@@ -793,4 +823,155 @@ export async function supportCohortItem(actionType, targetId) {
   }
 
   return persistAndSyncCohort(cohort, actionType);
+}
+
+/**
+ * 9. EXIT / LEAVE ACTIVE COHORT (WITH OPTIONAL DELETE-IF-EMPTY GUARD)
+ * Red/Blue/Purple Team hardened:
+ *  - Fetches live remote state first so we never misjudge a non-empty cohort as empty
+ *  - Records `removedMemberIds` tombstone to prevent CRDT ghost member resurrection
+ *  - Only deletes remotely if ZERO other active members remain (Edge + Sheets enforce 409/not_empty)
+ *  - Always cleans up local IndexedDB + activeCohortCode even when offline
+ */
+export async function leaveActiveCohort({ deleteIfEmpty = false } = {}) {
+  const activeCode = getActiveCohortCode();
+  if (!activeCode) return { left: false, deleted: false, reason: 'no_active_cohort' };
+
+  const identity = getLocalMemberIdentity();
+  const localCohort = getRecordSync('fellowships', `cohort_${activeCode}`);
+  let latestCohort = localCohort ? { ...localCohort } : null;
+
+  // 1. Refresh from remote first (if online) to get true live member count
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+    try {
+      const lookup = await fetchCohortByInviteCode(activeCode);
+      if (lookup?.cohort) {
+        latestCohort = localCohort
+          ? mergeCohortSnapshots(localCohort, lookup.cohort)
+          : lookup.cohort;
+      }
+    } catch (_) { /* proceed with local snapshot if offline */ }
+  }
+
+  const nowIso = new Date().toISOString();
+  const existingMembers = Array.isArray(latestCohort?.members) ? latestCohort.members : [];
+  const remainingMembers = existingMembers.filter(m => m && m.id && m.id !== identity.memberId);
+  const isNowEmpty = remainingMembers.length === 0;
+  let deletedRemotely = false;
+  let syncedRemotely = false;
+
+  if (isNowEmpty && deleteIfEmpty) {
+    const delRes = await deleteEmptyCohort(activeCode, identity.memberId);
+    deletedRemotely = Boolean(delRes?.deleted);
+    syncedRemotely = deletedRemotely;
+    if (!deletedRemotely && delRes?.reason === 'not_empty') {
+      // Another member joined right before deletion — fall back to clean exit only!
+      return leaveActiveCohort({ deleteIfEmpty: false });
+    }
+  } else if (latestCohort) {
+    const updatedCohort = {
+      ...latestCohort,
+      updatedAt: nowIso,
+      members: remainingMembers,
+      removedMemberIds: {
+        ...(latestCohort.removedMemberIds || {}),
+        [identity.memberId]: nowIso
+      }
+    };
+    try {
+      const syncRes = await persistAndSyncCohort(updatedCohort, 'LEAVE_COHORT');
+      syncedRemotely = Boolean(syncRes?.remoteSynced);
+    } catch (_) { /* local cleanup still proceeds */ }
+  }
+
+  // 2. Always clean up local device state immediately
+  await deleteRecord('fellowships', `cohort_${activeCode}`).catch(() => {});
+  setActiveCohortCode('');
+
+  if (broadcastChannel) {
+    try {
+      broadcastChannel.postMessage({
+        type: deletedRemotely ? 'COHORT_DELETED' : 'COHORT_LEFT',
+        inviteCode: activeCode
+      });
+    } catch (_) { /* ignore */ }
+  }
+
+  notifyCohortListeners(null, deletedRemotely ? 'COHORT_DELETED' : 'COHORT_LEFT');
+
+  return {
+    left: true,
+    deleted: Boolean(isNowEmpty && deleteIfEmpty),
+    deletedRemotely,
+    syncedRemotely,
+    remainingMembersCount: remainingMembers.length,
+    inviteCode: activeCode,
+    cohortName: latestCohort?.cohortName || `Group ${activeCode}`
+  };
+}
+
+/**
+ * 10. DELETE AN EMPTY COHORT (Edge Worker + Google Sheets + Local IndexedDB)
+ * Refuses deletion if any active member other than `requesterMemberId` remains.
+ */
+export async function deleteEmptyCohort(rawCode, requesterMemberId = '') {
+  const check = normalizeAndValidateInviteCode(rawCode);
+  if (!check.valid) return { deleted: false, reason: 'invalid_code' };
+
+  const code = check.code;
+  const memberId = requesterMemberId || getLocalMemberIdentity().memberId;
+  const cohortToken = await deriveCohortAccessToken(code);
+  let deleted = false;
+  let reason = 'offline';
+
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+    const edgeBase = getEdgeBaseUrl();
+    const sheetUrl = localStorage.getItem('ephphatha_google_sheet_url') || '';
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Cohort-Token': cohortToken
+    };
+    if (sheetUrl) headers['X-Google-Sheet-Url'] = sheetUrl;
+
+    try {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+      const res = await fetch(`${edgeBase}/api/fellowship/${code}`, {
+        method: 'DELETE',
+        headers,
+        body: JSON.stringify({ requesterMemberId: memberId, cohortToken }),
+        signal: controller?.signal
+      });
+      if (timer) clearTimeout(timer);
+      if (res.status === 409) {
+        return { deleted: false, reason: 'not_empty' };
+      }
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data?.deleted) {
+          deleted = true;
+          reason = 'edge_deleted';
+        }
+      }
+    } catch (_) { /* fallback to direct Google Sheets call below */ }
+
+    if (!deleted) {
+      try {
+        const sheetRes = await deleteCohortFromGoogleSheet(code, memberId);
+        if (sheetRes?.reason === 'not_empty') {
+          return { deleted: false, reason: 'not_empty' };
+        }
+        if (sheetRes?.deleted) {
+          deleted = true;
+          reason = 'sheets_deleted';
+        }
+      } catch (_) { /* ignore */ }
+    }
+  }
+
+  await deleteRecord('fellowships', `cohort_${code}`).catch(() => {});
+  if (getActiveCohortCode() === code) {
+    setActiveCohortCode('');
+  }
+  return { deleted, reason, inviteCode: code };
 }

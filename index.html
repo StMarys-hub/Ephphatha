@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=3.8.4" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=4.0.0" />
 </head>
 <body>
   <!-- ========================================================================
@@ -52,14 +52,31 @@
       </div>
 
       <div class="header-actions">
-        <button type="button" class="user-account-btn" id="btn-header-auth" title="Sign In or View Account">
-          👤 <span class="user-name-text">Sign In</span>
-        </button>
-        <button type="button" class="icon-action-btn desktop-only-fullscreen" id="btn-toggle-fullscreen" title="Enter Full Screen (Hide Browser Address Bar)">
-          ⛶
-        </button>
-        <button type="button" class="icon-action-btn" id="btn-font-scaler" title="Text Size (100% / 112% / 125%)">
-          AA
+        <div class="font-scaler-wrap">
+          <button type="button" class="icon-action-btn" id="btn-font-scaler" aria-expanded="false" aria-controls="font-scale-popover" title="Reader Text Size (5 Levels: 100%–160%)">
+            AA
+          </button>
+          <div class="font-scale-popover hidden" id="font-scale-popover" role="dialog" aria-label="Reader Text Size Controls">
+            <div class="font-popover-top">
+              <span class="font-popover-title">Reader Text Size</span>
+              <span class="font-popover-pct" id="font-popover-pct">100%</span>
+            </div>
+            <div class="font-popover-controls">
+              <button type="button" class="font-step-btn" id="btn-font-decrease" aria-label="Decrease text size">A−</button>
+              <div class="font-step-dots" id="font-step-dots" role="radiogroup" aria-label="Font size level">
+                <button type="button" class="font-dot active" data-font-step="100" aria-label="100% Default" title="100%"></button>
+                <button type="button" class="font-dot" data-font-step="115" aria-label="115% Comfortable" title="115%"></button>
+                <button type="button" class="font-dot" data-font-step="130" aria-label="130% Large" title="130%"></button>
+                <button type="button" class="font-dot" data-font-step="145" aria-label="145% Extra Large" title="145%"></button>
+                <button type="button" class="font-dot" data-font-step="160" aria-label="160% Maximum" title="160%"></button>
+              </div>
+              <button type="button" class="font-step-btn" id="btn-font-increase" aria-label="Increase text size">A+</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="icon-action-btn header-saved-btn" id="btn-header-saved" aria-label="Saved Verses &amp; Notes" title="Saved Verses &amp; Notes">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span class="header-saved-badge hidden" id="header-saved-count">0</span>
         </button>
         <button type="button" class="icon-action-btn" id="btn-toggle-theme" title="Toggle Light / Slate Dark Theme">
           ☀️
@@ -67,12 +84,24 @@
         <button type="button" class="icon-action-btn help-header-btn" id="btn-open-help-modal" aria-label="Help, How to Use &amp; Tips" title="Help, How to Use &amp; Tips">
           ?
         </button>
+        <button type="button" class="user-account-btn" id="btn-header-auth" title="Sign In or View Account">
+          👤 <span class="user-name-text">Sign In</span>
+        </button>
+        <button type="button" class="icon-action-btn desktop-only-fullscreen" id="btn-toggle-fullscreen" title="Enter Full Screen (Hide Browser Address Bar)">
+          ⛶
+        </button>
         <button type="button" class="icon-action-btn" id="btn-open-settings-drawer" title="Settings, Account, Share &amp; Audio Setup">
           ⚙️
         </button>
       </div>
     </div>
   </header>
+
+  <!-- Global Working / Busy Indicator Pill (prevents back-to-back duplicate backend actions) -->
+  <div class="ephphatha-busy-pill hidden" id="ephphatha-busy-indicator" role="status" aria-live="polite" aria-atomic="true">
+    <span class="ephphatha-busy-spinner" aria-hidden="true"></span>
+    <span id="ephphatha-busy-text">Working…</span>
+  </div>
 
   <!-- ========================================================================
        PRIMARY WORKSPACE CANVAS (>78% Viewport Priority)
@@ -163,7 +192,7 @@
         <!-- Functional Quick-Access Navigation Anchors Grid -->
         <div class="home-anchors-header">
           <h3>Quick Access Sanctuary Anchors</h3>
-          <span class="subtle-status-text">Tap any card to launch immediately</span>
+          <span class="subtle-status-text">Tap any card to open</span>
         </div>
 
         <div class="home-anchors-grid">
@@ -849,6 +878,30 @@
               </button>
             </div>
             <div class="fellowship-grid" id="fellowship-members-grid"></div>
+
+            <!-- Quiet Group Management Footer (Leave Group / Delete Empty Group) -->
+            <div class="cohort-manage-footer" id="cohort-manage-footer">
+              <div class="cohort-manage-actions">
+                <button type="button" class="cohort-exit-btn" id="btn-leave-cohort" title="Exit this fellowship group">
+                  🚪 Leave Group
+                </button>
+                <button type="button" class="cohort-delete-btn hidden" id="btn-delete-empty-cohort" title="Delete this empty group permanently">
+                  🗑️ Delete Empty Group
+                </button>
+              </div>
+              <div class="cohort-exit-confirm-box hidden" id="cohort-exit-confirm-box" role="alertdialog" aria-labelledby="cohort-exit-confirm-title">
+                <div class="cohort-exit-confirm-title" id="cohort-exit-confirm-title">Leave this group?</div>
+                <p class="cohort-exit-confirm-desc" id="cohort-exit-confirm-desc"></p>
+                <div class="cohort-exit-confirm-actions">
+                  <button type="button" class="cohort-confirm-danger-btn" id="btn-confirm-cohort-exit">
+                    Confirm
+                  </button>
+                  <button type="button" class="verse-icon-btn" id="btn-cancel-cohort-exit">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- SUB-VIEW 2: SPIRITUAL REFLECTION STREAM -->
@@ -936,6 +989,27 @@
                 ⬇️ Backup
               </button>
             </div>
+          </div>
+
+          <div class="vault-search-toolbar">
+            <div class="vault-search-input-wrap">
+              <span class="vault-search-icon" aria-hidden="true">🔍</span>
+              <input
+                type="search"
+                id="input-vault-search"
+                class="sanctuary-input vault-search-input"
+                placeholder="Search saved verses, books, or notes..."
+                autocomplete="off" />
+              <button type="button" class="vault-search-clear hidden" id="btn-vault-search-clear" aria-label="Clear search">✕</button>
+            </div>
+            <div class="vault-filter-pills" id="vault-filter-pills" role="tablist" aria-label="Filter Saved Verses">
+              <button type="button" class="vault-filter-pill active" data-vault-filter="all" role="tab" aria-selected="true">All</button>
+              <button type="button" class="vault-filter-pill" data-vault-filter="notes" role="tab" aria-selected="false">With Notes</button>
+              <button type="button" class="vault-filter-pill" data-vault-filter="bookmarks" role="tab" aria-selected="false">Bookmarks Only</button>
+              <button type="button" class="vault-filter-pill" data-vault-filter="ot" role="tab" aria-selected="false">Old Testament</button>
+              <button type="button" class="vault-filter-pill" data-vault-filter="nt" role="tab" aria-selected="false">New Testament</button>
+            </div>
+            <div class="vault-results-meta" id="vault-results-count"></div>
           </div>
 
           <div class="verses-list" id="vault-bookmarks-list"></div>
@@ -1125,7 +1199,7 @@
           <div class="settings-card-icon-wrap bible-icon">📖</div>
           <div class="settings-card-title-wrap">
             <div class="settings-card-title">Scripture Translation &amp; Display</div>
-            <div class="settings-card-subtitle">Version, languages &amp; font styling</div>
+            <div class="settings-card-subtitle">Translation, languages &amp; font styling</div>
           </div>
         </div>
         
@@ -1448,16 +1522,10 @@
       </div>
     </div>
 
-    <!-- Single-Row Consolidated Audio Reading & Reflection Player -->
-    <div class="audio-player-bar" role="region" aria-label="Daily Audio Reading & Reflection Player">
-      <button type="button" class="play-fab source-ml" id="btn-audio-play-pause" aria-label="Play Malayalam Audio Reading & Reflection" aria-pressed="false" title="Play Malayalam Audio">
-        <svg class="audio-play-status-svg" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <polygon points="8,5 19,12 8,19" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-        </svg>
-      </button>
-      <button type="button" class="audio-mini-btn" id="btn-audio-back-15" title="Rewind 15s">-15s</button>
-
-      <div class="audio-scrubber-wrap">
+    <!-- 2-Tier Slim Ergonomic Audio Reading & Reflection Player (Zero-Crush on 360px Mobile) -->
+    <div class="audio-player-bar audio-bar-2tier" role="region" aria-label="Daily Audio Reading & Reflection Player">
+      <div class="audio-tier-scrubber">
+        <span class="audio-time-label" id="audio-time-current">00:00</span>
         <div class="audio-scrubber-track-wrap">
           <div class="audio-track-bg" aria-hidden="true">
             <div class="audio-track-buffered" id="audio-track-buffered" style="width: 0%;"></div>
@@ -1465,41 +1533,49 @@
           </div>
           <input type="range" id="audio-scrubber" class="audio-range-input" min="0" max="1345" value="0" aria-label="Audio Timeline" />
         </div>
-        <div class="scrubber-meta">
-          <span id="audio-time-current">00:00</span>
-          <span id="audio-prefetch-badge" class="audio-status-dot" title="Daily Audio Reading & Theological Reflection">🎧 Audio Reading &amp; Reflection</span>
-          <span id="audio-time-total">22:25</span>
+        <span class="audio-time-label" id="audio-time-total">22:25</span>
+      </div>
+
+      <div class="audio-tier-controls">
+        <div class="audio-transport-group">
+          <button type="button" class="play-fab source-ml" id="btn-audio-play-pause" aria-label="Play Malayalam Audio Reading & Reflection" aria-pressed="false" title="Play Malayalam Audio">
+            <svg class="audio-play-status-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <polygon points="8,5 19,12 8,19" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button type="button" class="audio-mini-btn" id="btn-audio-back-15" title="Rewind 15s">−15s</button>
+          <button type="button" class="audio-mini-btn" id="btn-audio-fwd-15" title="Forward 15s">+15s</button>
+        </div>
+
+        <span id="audio-prefetch-badge" class="audio-status-dot" title="Daily Audio Reading & Theological Reflection">🎧 Audio</span>
+
+        <div class="audio-options-group">
+          <div class="audio-lang-toggle" id="audio-lang-toggle" role="group" aria-label="Audio Language">
+            <button type="button" class="lang-pill-btn active" id="btn-audio-lang-ml" data-lang="ml" title="Malayalam Audio (ML)">ML</button>
+            <button type="button" class="lang-pill-btn" id="btn-audio-lang-en" data-lang="en" title="English Audio (Fr. Mike Schmitz)">EN</button>
+          </div>
+          <button type="button" class="audio-mini-btn" id="btn-audio-speed" title="Playback Speed">1x</button>
+          <button type="button" class="audio-mini-btn audio-sleep-btn" id="btn-audio-sleep" title="Sleep Timer & Auto-Advance" aria-expanded="false" aria-controls="audio-sleep-popover">🌙</button>
         </div>
       </div>
-
-      <button type="button" class="audio-mini-btn" id="btn-audio-fwd-15" title="Forward 15s">+15s</button>
-
-      <!-- Compact Audio Language Toggle: ML | EN (YouTube) -->
-      <div class="audio-lang-toggle" id="audio-lang-toggle" role="group" aria-label="Audio Language">
-        <button type="button" class="lang-pill-btn active" id="btn-audio-lang-ml" data-lang="ml" title="Malayalam Audio (ML)">ML</button>
-        <button type="button" class="lang-pill-btn" id="btn-audio-lang-en" data-lang="en" title="English Audio (YouTube - Fr. Mike Schmitz)">EN</button>
-      </div>
-
-      <button type="button" class="audio-mini-btn" id="btn-audio-speed" title="Playback Speed">1x</button>
-      <button type="button" class="audio-mini-btn audio-sleep-btn" id="btn-audio-sleep" title="Sleep Timer & Auto-Advance" aria-expanded="false" aria-controls="audio-sleep-popover">🌙</button>
     </div>
 
-    <!-- Bottom Tab Navigation (With Permanent Home Button & Context-Specific Icons) -->
+    <!-- Bottom Tab Navigation (Consolidated 5-Tab Ergonomic Bar; Saved moved to Top Bar & Home) -->
     <nav class="bottom-tab-nav" aria-label="Primary App Navigation">
       <button type="button" class="tab-nav-btn" data-nav-tab="home" title="Home Dashboard & Quick Access">
-        <svg class="nav-tab-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="nav-tab-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z"/>
         </svg>
         <span>Home</span>
       </button>
       <button type="button" class="tab-nav-btn active" data-nav-tab="sanctuary" title="Daily Reading & Reflection">
-        <svg class="nav-tab-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="nav-tab-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
         </svg>
         <span>Reading</span>
       </button>
       <button type="button" class="tab-nav-btn" data-nav-tab="bible" title="Bible Search & 73 Books">
-        <svg class="nav-tab-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="nav-tab-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H13"/>
           <path d="M6.5 2H19v9"/>
           <path d="M6.5 2A2.5 2.5 0 0 0 4 4.5v15"/>
@@ -1508,24 +1584,18 @@
         </svg>
         <span>Bible</span>
       </button>
-      <button type="button" class="tab-nav-btn" data-nav-tab="curriculum" title="365-Day Progress Dashboard">
-        <svg class="nav-tab-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <button type="button" class="tab-nav-btn" data-nav-tab="curriculum" title="365-Day Salvation History Timeline">
+        <svg class="nav-tab-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
           <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
         </svg>
         <span>365 Plan</span>
       </button>
-      <button type="button" class="tab-nav-btn" data-nav-tab="fellowship" title="Parish Fellowship Cohorts">
-        <svg class="nav-tab-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <button type="button" class="tab-nav-btn" data-nav-tab="fellowship" title="Fellowship Groups">
+        <svg class="nav-tab-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
         </svg>
-        <span>Fellowship</span>
-      </button>
-      <button type="button" class="tab-nav-btn" data-nav-tab="vault" title="Saved Verses & Backup">
-        <svg class="nav-tab-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
-        </svg>
-        <span>Saved</span>
+        <span>Groups</span>
       </button>
     </nav>
   </div>
@@ -1846,6 +1916,9 @@
         <button type="button" class="ergonomic-btn primary-period hidden" id="btn-install-guide-copy-link" style="flex: 1; justify-content: center;">
           📋 Copy Link to Open in Safari / Chrome
         </button>
+        <button type="button" class="ergonomic-btn" id="btn-install-guide-ios-preview" style="justify-content: center;">
+          🍎 iPhone Guide
+        </button>
         <button type="button" class="ergonomic-btn" id="btn-install-guide-done" style="flex: 1; justify-content: center;">
           Got It
         </button>
@@ -1854,30 +1927,104 @@
   </div>
 
   <!-- ========================================================================
-       APPLE iPHONE / iPAD VISUAL SAFARI POINTER BAR (Option 2)
-       Points directly to Safari's Share (⬆️) button with zero reading friction
+       APPLE iPHONE / iPAD VISUAL SAFARI / CHROME POINTER BAR
+       Covers BOTH Compact Safari (bottom-right ••• → Share) & Classic Safari (bottom-center ⬆)
        ======================================================================== -->
   <div class="ios-install-pointer-backdrop hidden" id="ios-install-pointer" role="dialog" aria-modal="false" aria-label="Add Ephphatha to Home Screen">
-    <div class="ios-install-pointer-card" id="ios-install-pointer-card">
+    <div class="ios-install-pointer-card is-compact-safari" id="ios-install-pointer-card">
       <div class="ios-pointer-arrow top-arrow" aria-hidden="true"></div>
       <div class="ios-pointer-header">
-        <span class="ios-pointer-title">📲 Install Ephphatha on <span id="ios-pointer-device-name">iPhone</span></span>
+        <div>
+          <span class="ios-pointer-title">📲 Install on <span id="ios-pointer-device-name">iPhone (Safari)</span></span>
+          <div class="ios-pointer-sub" id="ios-pointer-sub">Which bottom bar do you see on your screen?</div>
+        </div>
         <button type="button" class="ios-pointer-close" id="btn-close-ios-pointer" aria-label="Close install hint">✕</button>
       </div>
-      <div class="ios-pointer-steps">
+
+      <!-- 2-Style Safari Bar Switcher (Compact ••• vs Classic ⬆) -->
+      <div class="ios-bar-style-tabs" id="ios-bar-style-tabs" role="tablist" aria-label="Choose your Safari bar style">
+        <button type="button" class="ios-bar-style-tab active" data-ios-bar-style="compact" role="tab" aria-selected="true">
+          See <strong>•••</strong> at bottom-right
+        </button>
+        <button type="button" class="ios-bar-style-tab" data-ios-bar-style="classic" role="tab" aria-selected="false">
+          See <strong>⬆</strong> at bottom-center
+        </button>
+      </div>
+
+      <!-- Visual Preview A: Compact Safari Bar (‹) [ ≡ ephphatha ↻ ] (•••) -->
+      <div class="ios18-bar-preview ios-compact-preview" id="ios-compact-preview" aria-hidden="true">
+        <div class="ios-compact-pill-row">
+          <span class="ios-compact-circle">‹</span>
+          <span class="ios-compact-url-pill">
+            <span class="ios-compact-icon-muted">≡</span>
+            <span>ephphatha</span>
+            <span class="ios-compact-icon-muted">↻</span>
+          </span>
+          <span class="ios-compact-more-spotlight">
+            <span class="ios18-tap-callout">TAP •••</span>
+            <span>•••</span>
+          </span>
+        </div>
+        <div class="ios-compact-menu-hint">
+          <span>Opens menu → tap</span>
+          <span class="ios-compact-share-chip">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>
+            </svg>
+            <strong>Share</strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- Visual Preview B: Classic Safari Bar / Chrome Top Bar -->
+      <div class="ios18-bar-preview ios-classic-preview hidden" id="ios-classic-preview" aria-hidden="true">
+        <div class="ios18-safari-url-pill">
+          <span>🔒</span>
+          <span>ephphatha</span>
+          <span class="ios18-chrome-share-spot" title="Share in Chrome">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>
+            </svg>
+          </span>
+        </div>
+        <div class="ios18-safari-icons-row">
+          <span>‹</span>
+          <span>›</span>
+          <span class="ios18-share-spotlight">
+            <span class="ios18-tap-callout">TAP SHARE</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>
+            </svg>
+          </span>
+          <span>📖</span>
+          <span>❐</span>
+        </div>
+      </div>
+
+      <div class="ios-pointer-steps-vertical">
         <div class="ios-pointer-step">
           <span class="ios-share-glyph" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/>
             </svg>
           </span>
-          <span>1. Tap <strong>Share</strong> <span id="ios-pointer-where">below</span></span>
+          <div>
+            <strong id="ios-pointer-step1-en">1. Tap ••• (bottom-right) → then tap Share (⬆)</strong>
+            <div class="ios-pointer-ml lang-ml" id="ios-pointer-where-ml">താഴെ വലതുവശത്തുള്ള ••• അമർത്തി Share (⬆) തിരഞ്ഞെടുക്കുക.</div>
+          </div>
         </div>
-        <span class="ios-pointer-sep" aria-hidden="true">→</span>
         <div class="ios-pointer-step">
           <span class="ios-add-glyph" aria-hidden="true">＋</span>
-          <span>2. <strong>Add to Home Screen</strong></span>
+          <div>
+            <strong>2. Tap “Add to Home Screen” (scroll down / View More if needed) → tap “Add”</strong>
+            <div class="ios-pointer-ml lang-ml">താഴേക്ക് സ്ക്രോൾ ചെയ്ത് “Add to Home Screen” → “Add” അമർത്തുക.</div>
+          </div>
         </div>
+      </div>
+
+      <div class="ios18-hidden-bar-tip" id="ios18-hidden-bar-tip">
+        💡 <strong>Bar hidden while scrolling?</strong> Tap the bottom of your screen or scroll up slightly to bring it back.
+        <span class="lang-ml"> • ബാർ കാണുന്നില്ലെങ്കിൽ അൽപ്പം മുകളിലേക്ക് സ്ക്രോൾ ചെയ്യുക.</span>
       </div>
       <div class="ios-pointer-arrow bottom-arrow" aria-hidden="true"></div>
     </div>
@@ -2021,7 +2168,7 @@
             <div class="help-item-card">
               <span class="help-item-icon">🔄</span>
               <div>
-                <strong>Compare Bible Versions on Any Verse</strong>
+                <strong>Compare Bible Translations on Any Verse</strong>
                 <p>Tap any verse badge (like <em>Genesis 1:1</em>) or gently swipe left/right on a verse to switch between <strong>NABRE ↔ RSV-2CE ↔ BSB ↔ WEB</strong> and <strong>POC ↔ MOV</strong> without leaving your place.</p>
               </div>
             </div>
@@ -2070,6 +2217,6 @@
 
 
 
-  <script type="module" src="./src/ui/appBoot.js?v=3.8.4"></script>
+  <script type="module" src="./src/ui/appBoot.js?v=4.0.0"></script>
 </body>
 </html>

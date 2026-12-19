@@ -546,14 +546,34 @@ export function updateVerseActionButton(btn, { icon, title, isActive } = {}) {
   if (iconEl && icon !== undefined) iconEl.textContent = icon;
 }
 
+const VERSE_ACTION_SVG_MAP = {
+  '🔊': '<svg class="verse-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
+  '⏹': '<svg class="verse-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>',
+  '🔖': '<svg class="verse-svg-icon verse-svg-bookmark" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
+  '📝': '<svg class="verse-svg-icon verse-svg-note" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+  '📤': '<svg class="verse-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>'
+};
+
+export function setVerseActionButtonIcon(btn, iconKey) {
+  if (!btn) return;
+  const iconEl = btn.querySelector('.verse-btn-icon') || btn;
+  const svg = VERSE_ACTION_SVG_MAP[iconKey];
+  if (svg) {
+    iconEl.innerHTML = svg;
+  } else {
+    iconEl.textContent = iconKey;
+  }
+}
+
 /**
- * Builds a uniform, fixed-footprint icon-only button for verse toolbars
- * so toggling states never shifts neighboring controls or squeezes the reference badge.
+ * Builds a uniform, calm, monochrome SVG action button for verse toolbars
+ * so toggling states never shifts neighboring controls or introduces harsh OS emoji colors.
  */
 export function createVerseActionButton({ icon, title, isActive = false, onClick }) {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = `verse-icon-btn verse-action-tile ${isActive ? 'bookmarked' : ''}`.trim();
+  const kindClass = icon === '🔖' ? 'is-bookmark-btn' : (icon === '📝' ? 'is-note-btn' : (icon === '🔊' ? 'is-speak-btn' : 'is-share-btn'));
+  btn.className = `verse-icon-btn verse-action-tile ${kindClass} ${isActive ? 'bookmarked' : ''}`.trim();
   btn.title = title;
   btn.setAttribute('aria-label', title);
   btn.setAttribute('aria-pressed', String(Boolean(isActive)));
@@ -561,7 +581,12 @@ export function createVerseActionButton({ icon, title, isActive = false, onClick
   const iconEl = document.createElement('span');
   iconEl.className = 'verse-btn-icon';
   iconEl.setAttribute('aria-hidden', 'true');
-  iconEl.textContent = icon;
+  const svg = VERSE_ACTION_SVG_MAP[icon];
+  if (svg) {
+    iconEl.innerHTML = svg;
+  } else {
+    iconEl.textContent = icon;
+  }
 
   btn.appendChild(iconEl);
   if (typeof onClick === 'function') {

@@ -378,6 +378,23 @@ export async function syncCohortToGoogleSheet(cohort) {
 }
 
 /**
+ * 5b. DELETE AN EMPTY COHORT FROM GOOGLE SHEET (Server enforces empty-only guard)
+ */
+export async function deleteCohortFromGoogleSheet(inviteCode, requesterMemberId = '') {
+  if (!inviteCode) return { deleted: false, reason: 'missing_code' };
+  const cleanCode = String(inviteCode).toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
+
+  const resp = await callSheetsBackend('deleteCohort', {
+    inviteCode: cleanCode,
+    requesterMemberId: String(requesterMemberId || '').trim()
+  });
+  if (resp && resp.ok && resp.data) {
+    return resp.data;
+  }
+  return { deleted: false, reason: resp?.error || 'unreachable' };
+}
+
+/**
  * 6. SINGLE-ACTION QUICK PROGRESS SYNC
  */
 export async function syncDayProgressToGoogleSheet({

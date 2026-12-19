@@ -23,6 +23,7 @@ import {
   getActiveCohortCode,
   getLocalMemberIdentity,
   joinExistingCohortByCode,
+  leaveActiveCohort,
   normalizeAndValidateInviteCode,
   onCohortStateChange,
   publishCohortPrayerRequest,
@@ -50,7 +51,13 @@ import {
   initBackgroundSyncLifecycle,
   onSyncStatusChange
 } from '../adapters/syncWorkerClient.js';
-import { buildFull365Curriculum, calculateGraceStreak, getPeriodTokens } from '../domain/periods.js';
+import {
+  buildFull365Curriculum,
+  calculateGraceStreak,
+  getPeriodTokens,
+  MESSIANIC_CHECKPOINTS,
+  SIX_COVENANTS
+} from '../domain/periods.js';
 import {
   clearReadingStartDateDirty,
   formatIsoDateHuman,
@@ -122,6 +129,7 @@ import {
   attachVerseVersionSwitcher,
   beginVerseVersionScope,
   createVerseActionButton,
+  setVerseActionButtonIcon,
   formatVerseRefBadge,
   getActiveVerseTexts,
   schedulePassageVersionPrefetch
@@ -617,6 +625,9 @@ export function applyTypographyAndLanguagePreferences() {
   const activeEnFont = appState.englishFont || 'crimson';
   const activeMlFont = appState.malayalamFont || 'manjari';
 
+  if (typeof window !== 'undefined' && typeof window.__ensureEnglishFontLoaded === 'function') {
+    window.__ensureEnglishFontLoaded(activeEnFont);
+  }
   document.documentElement.setAttribute('data-verse-weight', activeWeight);
   document.documentElement.setAttribute('data-english-font', activeEnFont);
   document.documentElement.setAttribute('data-malayalam-font', activeMlFont);
@@ -649,17 +660,36 @@ export function applyTypographyAndLanguagePreferences() {
   document.body.classList.toggle('show-latin-vulgata', Boolean(appState.showLatinVulgate));
 }
 
+const READER_FONT_STEPS = ['100', '115', '130', '145', '160'];
+
 function applyFontScale(scaleStr) {
-  const valid = ['100', '112', '125'].includes(String(scaleStr)) ? String(scaleStr) : '100';
+  let raw = String(scaleStr || '100');
+  if (raw === '112') raw = '115';
+  if (raw === '125') raw = '130';
+  const valid = READER_FONT_STEPS.includes(raw) ? raw : '100';
   appState.fontScale = valid;
+  const multiplier = (Number(valid) / 100).toFixed(2);
   document.documentElement.setAttribute('data-font-scale', valid);
+  document.documentElement.style.setProperty('--reader-font-scale', multiplier);
   localStorage.setItem('ephphatha_font_scale', valid);
 
   const fontBtn = document.getElementById('btn-font-scaler');
   if (fontBtn) {
     fontBtn.innerHTML = `AA<span class="scale-pct-label">${valid === '100' ? '' : ' ' + valid + '%'}</span>`;
-    fontBtn.title = `Text Size: ${valid}% (Click to cycle 100%, 112%, 125%)`;
+    fontBtn.title = `Reader Text Size: ${valid}% (Tap to adjust 100%–160%)`;
   }
+  const pctEl = document.getElementById('font-popover-pct');
+  if (pctEl) pctEl.textContent = `${valid}%`;
+
+  const idx = READER_FONT_STEPS.indexOf(valid);
+  const decBtn = document.getElementById('btn-font-decrease');
+  const incBtn = document.getElementById('btn-font-increase');
+  if (decBtn) decBtn.disabled = idx <= 0;
+  if (incBtn) incBtn.disabled = idx >= READER_FONT_STEPS.length - 1;
+
+  document.querySelectorAll('#font-step-dots .font-dot').forEach(dot => {
+    dot.classList.toggle('active', dot.getAttribute('data-font-step') === valid);
+  });
 }
 
 /* ============================================================================
@@ -1494,7 +1524,7 @@ function renderScriptureVerses(passageData) {
             });
             document.querySelectorAll('#verses-list [data-reading-speak-idx]').forEach(b => {
               b.classList.remove('is-speaking-verse');
-              b.textContent = '🔊';
+              setVerseActionButtonIcon(b, '🔊');
               b.title = 'Listen from this verse (continues automatically)';
             });
             if (isPlaying && currentIndex >= 0) {
@@ -1506,7 +1536,7 @@ function renderScriptureVerses(passageData) {
               const activeBtn = document.querySelector(`#verses-list [data-reading-speak-idx="${currentIndex}"]`);
               if (activeBtn) {
                 activeBtn.classList.add('is-speaking-verse');
-                activeBtn.textContent = '⏹';
+                setVerseActionButtonIcon(activeBtn, '⏹');
                 activeBtn.title = 'Stop continuous verse reading';
               }
             }
@@ -2136,6 +2166,17 @@ function renderFellowshipView() {
     ? `Group avg: ${avgDone}/365 days • Auto-synced`
     : `Your progress syncs automatically`);
 
+  // Show "Delete Empty Group" only when zero other members remain (only you or 0 members)
+  const otherMembersCount = members.filter(m => m && m.id && m.id !== identity.memberId).length;
+  const deleteEmptyBtn = document.getElementById('btn-delete-empty-cohort');
+  if (deleteEmptyBtn) {
+    deleteEmptyBtn.classList.toggle('hidden', otherMembersCount > 0);
+  }
+  const exitConfirmBox = document.getElementById('cohort-exit-confirm-box');
+  if (exitConfirmBox) {
+    exitConfirmBox.classList.add('hidden');
+  }
+
   // 1. Render Social Member Progress Cards
   const membersGrid = document.getElementById('fellowship-members-grid');
   if (membersGrid) {
@@ -2646,26 +2687,151 @@ function renderCurriculumMapView() {
 
   const progressMap = getAllRecordsMapSync('progress');
   const eraSummary = getCompletedPeriodsSummary(appState.periods, progressMap);
+  const activeDay = Number(appState.selectedDay) || 1;
+  const activePeriodId = appState.scheduleByDay[activeDay]?.period_id || 1;
 
+  if (!appState.timelineFilter) appState.timelineFilter = 'all';
+  if (!appState.expandedPeriodIds) {
+    appState.expandedPeriodIds = new Set([activePeriodId]);
+  }
+  if (!appState.expandedCheckpointIds) {
+    appState.expandedCheckpointIds = new Set();
+  }
+
+  // Helper to build a single day pill button
+  const buildDayPill = (d, accentHex) => {
+    const isDone = Boolean(progressMap[String(d)]?.completed);
+    const isPlayingDay = audioEngine.isPlaying && audioEngine.currentDay === d;
+    const isTodayDay = todaySched.status === 'active' && todaySched.scheduledDay === d;
+    const isCurrentSelected = d === activeDay;
+    const dayBtn = document.createElement('button');
+    dayBtn.type = 'button';
+    dayBtn.className = `verse-pill timeline-day-pill ${isPlayingDay ? 'curriculum-day-playing' : ''} ${isTodayDay ? 'curriculum-day-today' : ''} ${isDone ? 'curriculum-day-done' : ''} ${isCurrentSelected ? 'timeline-day-selected' : ''}`.trim();
+    dayBtn.setAttribute('data-curriculum-day', String(d));
+    if (isTodayDay) {
+      dayBtn.setAttribute('aria-current', 'date');
+      dayBtn.setAttribute('aria-label', `Day ${d}, Today's scheduled reading${isDone ? ', completed' : ''}`);
+      dayBtn.title = `Day ${d} — Today's Scheduled Reading`;
+    }
+    if (isDone && accentHex) {
+      dayBtn.style.backgroundColor = accentHex;
+      dayBtn.style.color = '#FFFFFF';
+    }
+    dayBtn.textContent = isDone ? `✓ Day ${d}` : `Day ${d}`;
+    if (isTodayDay) {
+      const tag = document.createElement('span');
+      tag.className = 'curriculum-today-tag';
+      tag.setAttribute('aria-hidden', 'true');
+      tag.textContent = 'Today';
+      dayBtn.appendChild(tag);
+    }
+    dayBtn.addEventListener('click', () => {
+      switchMainTab('sanctuary');
+      selectDay(d);
+    });
+    return dayBtn;
+  };
+
+  // 1. Top Area (milestonesWrap): 6-Covenant Progression Strip + Quick Filter Bar
   if (milestonesWrap) {
     milestonesWrap.textContent = '';
 
-    const shelfHeader = document.createElement('div');
-    shelfHeader.className = 'era-milestones-header';
+    // 1a. Interactive 6 Expanding Covenants Strip
+    const covSection = document.createElement('div');
+    covSection.className = 'covenant-strip-card';
 
-    const shelfTitle = document.createElement('div');
-    shelfTitle.className = 'era-milestones-title';
-    shelfTitle.textContent = `🏆 Salvation History Era Milestones (${eraSummary.completedCount} / ${eraSummary.totalCount} Completed)`;
+    const covHeader = document.createElement('div');
+    covHeader.className = 'covenant-strip-header';
+    const covTitle = document.createElement('span');
+    covTitle.className = 'covenant-strip-title';
+    covTitle.textContent = '6 Covenants of Salvation History';
+    const covSub = document.createElement('span');
+    covSub.className = 'covenant-strip-sub';
+    covSub.textContent = 'Tap any covenant to jump to its Era';
+    covHeader.appendChild(covTitle);
+    covHeader.appendChild(covSub);
+    covSection.appendChild(covHeader);
 
-    const shelfSub = document.createElement('div');
-    shelfSub.className = 'era-milestones-sub';
+    const covTrack = document.createElement('div');
+    covTrack.className = 'covenant-strip-track';
+    SIX_COVENANTS.forEach((cov, idx) => {
+      const isActiveCov = cov.periodId === activePeriodId;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `covenant-pill ${isActiveCov ? 'is-active' : ''}`;
+      btn.title = `${cov.mediator} (${cov.scope}) — ${cov.sign} (${cov.ref})`;
+
+      const topSpan = document.createElement('span');
+      topSpan.className = 'covenant-pill-name';
+      topSpan.textContent = `${idx + 1}. ${cov.mediator}`;
+
+      const scopeSpan = document.createElement('span');
+      scopeSpan.className = 'covenant-pill-scope';
+      scopeSpan.textContent = `${cov.scope} • ${cov.sign}`;
+
+      btn.appendChild(topSpan);
+      btn.appendChild(scopeSpan);
+      btn.addEventListener('click', () => {
+        appState.timelineFilter = 'all';
+        appState.expandedPeriodIds.add(cov.periodId);
+        renderCurriculumMapView();
+        setTimeout(() => {
+          document.getElementById(`curriculum-period-card-${cov.periodId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 40);
+      });
+      covTrack.appendChild(btn);
+    });
+    covSection.appendChild(covTrack);
+    milestonesWrap.appendChild(covSection);
+
+    // 1b. Quick Filter Bar
+    const filterBar = document.createElement('div');
+    filterBar.className = 'timeline-filter-bar';
+    filterBar.setAttribute('role', 'tablist');
+    filterBar.setAttribute('aria-label', 'Timeline View Filter');
+
+    const filters = [
+      { key: 'all', label: 'All 12 Eras' },
+      { key: 'current', label: `My Era (Day ${activeDay})` },
+      { key: 'checkpoints', label: '3 Checkpoints' },
+      { key: 'milestones', label: `Milestones (${eraSummary.completedCount}/12)` }
+    ];
+
+    filters.forEach(f => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.role = 'tab';
+      const isSelected = appState.timelineFilter === f.key;
+      btn.setAttribute('aria-selected', String(isSelected));
+      btn.className = `timeline-filter-pill ${isSelected ? 'active' : ''}`;
+      btn.textContent = f.label;
+      btn.addEventListener('click', () => {
+        appState.timelineFilter = f.key;
+        if (f.key === 'current') {
+          appState.expandedPeriodIds.add(activePeriodId);
+        }
+        renderCurriculumMapView();
+      });
+      filterBar.appendChild(btn);
+    });
+    milestonesWrap.appendChild(filterBar);
+  }
+
+  // 2. If "Milestones" filter is selected, show the 12-Era Milestone Medallion Grid
+  if (appState.timelineFilter === 'milestones') {
+    const shelfCard = document.createElement('div');
+    shelfCard.className = 'day-hero-card timeline-milestones-view';
+
+    const shelfTitle = document.createElement('h3');
+    shelfTitle.style.marginBottom = '4px';
+    shelfTitle.textContent = `Salvation History Era Milestones (${eraSummary.completedCount} / ${eraSummary.totalCount} Completed)`;
+    const shelfSub = document.createElement('p');
+    shelfSub.style.fontSize = '0.84rem';
+    shelfSub.style.color = 'var(--text-secondary)';
+    shelfSub.style.marginBottom = '12px';
     shelfSub.textContent = eraSummary.completedCount > 0
-      ? 'Tap any completed Era to view & share its commemorative card'
-      : 'Complete every day of an Era to unlock its shareable Milestone Card';
-
-    shelfHeader.appendChild(shelfTitle);
-    shelfHeader.appendChild(shelfSub);
-    milestonesWrap.appendChild(shelfHeader);
+      ? 'Tap any completed Era to view & share its commemorative Milestone Card, or tap an in-progress Era to open its days.'
+      : 'Complete every day of an Era to unlock its shareable Milestone Card.';
 
     const pillGrid = document.createElement('div');
     pillGrid.className = 'era-milestone-pills';
@@ -2702,106 +2868,295 @@ function renderCurriculumMapView() {
         if (isComplete) {
           openPeriodRecapModal(period);
         } else {
-          document.getElementById(`curriculum-period-card-${period.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          appState.timelineFilter = 'all';
+          appState.expandedPeriodIds.add(period.id);
+          renderCurriculumMapView();
+          setTimeout(() => {
+            document.getElementById(`curriculum-period-card-${period.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 40);
         }
       });
 
       pillGrid.appendChild(medBtn);
     });
 
-    milestonesWrap.appendChild(pillGrid);
+    shelfCard.appendChild(shelfTitle);
+    shelfCard.appendChild(shelfSub);
+    shelfCard.appendChild(pillGrid);
+    container.appendChild(shelfCard);
+    return;
   }
 
-  appState.periods.forEach(period => {
+  // 3. Render Vertical Pilgrimage Spine
+  const spine = document.createElement('div');
+  spine.className = 'pilgrimage-spine';
+
+  const renderCheckpointGate = (cp, forceExpanded = false) => {
+    const cpTotal = cp.day_end - cp.day_start + 1;
+    let cpDone = 0;
+    for (let d = cp.day_start; d <= cp.day_end; d++) {
+      if (progressMap[String(d)]?.completed) cpDone++;
+    }
+    const isCpExpanded = forceExpanded || appState.expandedCheckpointIds.has(cp.id) || (activeDay >= cp.day_start && activeDay <= cp.day_end);
+    const isCpActive = activeDay >= cp.day_start && activeDay <= cp.day_end;
+
+    const gateRow = document.createElement('div');
+    gateRow.className = `timeline-row checkpoint-row ${isCpActive ? 'is-current' : ''}`;
+
+    const railNode = document.createElement('div');
+    railNode.className = 'timeline-rail-col';
+    const diamond = document.createElement('div');
+    diamond.className = 'checkpoint-diamond';
+    diamond.setAttribute('aria-hidden', 'true');
+    diamond.textContent = '✦';
+    railNode.appendChild(diamond);
+
+    const gateCard = document.createElement('div');
+    gateCard.className = 'checkpoint-gate-card';
+
+    const gateHead = document.createElement('button');
+    gateHead.type = 'button';
+    gateHead.className = 'checkpoint-gate-head';
+    gateHead.setAttribute('aria-expanded', String(isCpExpanded));
+
+    const headLeft = document.createElement('div');
+    headLeft.className = 'checkpoint-head-left';
+    const eyebrow = document.createElement('div');
+    eyebrow.className = 'checkpoint-eyebrow';
+    eyebrow.textContent = `MESSIANIC CHECKPOINT ${cp.number} • DAYS ${cp.day_start}–${cp.day_end}`;
+    const cpTitle = document.createElement('div');
+    cpTitle.className = 'checkpoint-title';
+    cpTitle.textContent = `${cp.gospel} • ${cp.gospel_ml}`;
+    headLeft.appendChild(eyebrow);
+    headLeft.appendChild(cpTitle);
+
+    const headRight = document.createElement('div');
+    headRight.className = 'checkpoint-head-right';
+    const cpCount = document.createElement('span');
+    cpCount.className = 'checkpoint-count-pill';
+    cpCount.textContent = `${cpDone}/${cpTotal}`;
+    const cpChev = document.createElement('span');
+    cpChev.className = 'timeline-chevron';
+    cpChev.textContent = isCpExpanded ? '▾' : '▸';
+    headRight.appendChild(cpCount);
+    headRight.appendChild(cpChev);
+
+    gateHead.appendChild(headLeft);
+    gateHead.appendChild(headRight);
+    gateHead.addEventListener('click', () => {
+      if (appState.expandedCheckpointIds.has(cp.id)) {
+        appState.expandedCheckpointIds.delete(cp.id);
+      } else {
+        appState.expandedCheckpointIds.add(cp.id);
+      }
+      renderCurriculumMapView();
+    });
+
+    gateCard.appendChild(gateHead);
+
+    if (isCpExpanded) {
+      const cpBody = document.createElement('div');
+      cpBody.className = 'checkpoint-gate-body';
+
+      const cpSummary = document.createElement('p');
+      cpSummary.className = 'checkpoint-summary';
+      cpSummary.textContent = cp.summary;
+      cpBody.appendChild(cpSummary);
+
+      const cpDays = document.createElement('div');
+      cpDays.className = 'timeline-day-grid';
+      for (let d = cp.day_start; d <= cp.day_end; d++) {
+        cpDays.appendChild(buildDayPill(d, '#B4831E'));
+      }
+      cpBody.appendChild(cpDays);
+      gateCard.appendChild(cpBody);
+    }
+
+    gateRow.appendChild(railNode);
+    gateRow.appendChild(gateCard);
+    return gateRow;
+  };
+
+  if (appState.timelineFilter === 'checkpoints') {
+    MESSIANIC_CHECKPOINTS.forEach(cp => {
+      spine.appendChild(renderCheckpointGate(cp, true));
+    });
+    container.appendChild(spine);
+    return;
+  }
+
+  const periodsToRender = appState.timelineFilter === 'current'
+    ? appState.periods.filter(p => p.id === activePeriodId)
+    : appState.periods;
+
+  periodsToRender.forEach((period) => {
     const pStats = eraSummary.statsByPeriodId[period.id] || getPeriodCompletionStats(period, progressMap);
     const totalDaysInPeriod = pStats.totalDays;
     const completedInPeriod = pStats.completedDays;
     const isPeriodComplete = pStats.isCompleted;
+    const pct = totalDaysInPeriod > 0 ? Math.round((completedInPeriod / totalDaysInPeriod) * 100) : 0;
+    const isCurrentEra = period.id === activePeriodId;
+    const isExpanded = appState.timelineFilter === 'current' || appState.expandedPeriodIds.has(period.id);
 
+    const row = document.createElement('div');
+    row.id = `curriculum-period-card-${period.id}`;
+    row.className = `timeline-row ${isCurrentEra ? 'is-current' : ''} ${isPeriodComplete ? 'is-completed' : ''}`;
+    row.style.setProperty('--era-accent', period.accent_hex);
+
+    // Left Rail Node Badge
+    const railCol = document.createElement('div');
+    railCol.className = 'timeline-rail-col';
+    const nodeDot = document.createElement('div');
+    nodeDot.className = `timeline-node-badge ${isCurrentEra ? 'is-current' : ''} ${isPeriodComplete ? 'is-completed' : ''}`;
+    nodeDot.textContent = isPeriodComplete ? '✓' : period.code;
+    railCol.appendChild(nodeDot);
+
+    // Right Era Card
     const card = document.createElement('div');
-    card.id = `curriculum-period-card-${period.id}`;
-    card.className = 'reader-card';
-    card.style.borderLeft = `6px solid ${period.accent_hex}`;
-    card.style.setProperty('--era-accent', period.accent_hex);
+    card.className = `timeline-era-card ${isExpanded ? 'is-expanded' : ''}`;
 
-    const header = document.createElement('div');
-    header.className = 'section-header-row';
+    const headBtn = document.createElement('button');
+    headBtn.type = 'button';
+    headBtn.className = 'timeline-era-header';
+    headBtn.setAttribute('aria-expanded', String(isExpanded));
 
-    const title = document.createElement('h3');
-    title.textContent = `Period ${period.code}: ${period.name} (${period.name_ml}) — ${period.span}`;
+    const headMain = document.createElement('div');
+    headMain.className = 'timeline-era-main';
 
-    const progBadge = document.createElement('span');
-    progBadge.className = 'crypto-badge';
-    progBadge.textContent = isPeriodComplete
-      ? `✦ ${completedInPeriod} / ${totalDaysInPeriod} Days Complete`
-      : `${completedInPeriod} / ${totalDaysInPeriod} Days Complete`;
+    const titleLine = document.createElement('div');
+    titleLine.className = 'timeline-era-title-line';
+    const titleEl = document.createElement('h3');
+    titleEl.textContent = `${period.name}`;
+    const mlEl = document.createElement('span');
+    mlEl.className = 'timeline-era-ml lang-ml';
+    mlEl.textContent = period.name_ml;
+    titleLine.appendChild(titleEl);
+    titleLine.appendChild(mlEl);
 
-    header.appendChild(title);
-    header.appendChild(progBadge);
+    if (isCurrentEra) {
+      const youBadge = document.createElement('span');
+      youBadge.className = 'timeline-you-badge';
+      youBadge.textContent = `● Day ${activeDay}`;
+      titleLine.appendChild(youBadge);
+    }
 
-    const desc = document.createElement('p');
-    desc.style.fontSize = '0.88rem';
-    desc.style.color = 'var(--text-secondary)';
-    desc.style.marginBottom = '0.75rem';
-    desc.textContent = `${period.era_date} • Focus: ${period.theme} (${period.theme_ml})`;
+    const subLine = document.createElement('div');
+    subLine.className = 'timeline-era-meta';
+    subLine.textContent = `${period.era_date} • ${period.span}`;
 
-    const pillWrap = document.createElement('div');
-    pillWrap.style.display = 'flex';
-    pillWrap.style.flexWrap = 'wrap';
-    pillWrap.style.gap = '0.4rem';
+    headMain.appendChild(titleLine);
+    headMain.appendChild(subLine);
 
-    for (let d = period.day_start; d <= period.day_end; d++) {
-      const isDone = Boolean(progressMap[String(d)]?.completed);
-      const isPlayingDay = audioEngine.isPlaying && audioEngine.currentDay === d;
-      const isTodayDay = todaySched.status === 'active' && todaySched.scheduledDay === d;
-      const dayBtn = document.createElement('button');
-      dayBtn.type = 'button';
-      dayBtn.className = `verse-pill ${isPlayingDay ? 'curriculum-day-playing' : ''} ${isTodayDay ? 'curriculum-day-today' : ''} ${isDone ? 'curriculum-day-done' : ''}`.trim();
-      dayBtn.setAttribute('data-curriculum-day', String(d));
-      if (isTodayDay) {
-        dayBtn.setAttribute('aria-current', 'date');
-        dayBtn.setAttribute('aria-label', `Day ${d}, Today's scheduled reading${isDone ? ', completed' : ''}`);
-        dayBtn.title = `Day ${d} — Today's Scheduled Reading`;
+    const headSide = document.createElement('div');
+    headSide.className = 'timeline-era-side';
+    const progPill = document.createElement('span');
+    progPill.className = `timeline-prog-pill ${isPeriodComplete ? 'is-completed' : ''}`;
+    progPill.textContent = `${completedInPeriod}/${totalDaysInPeriod}`;
+    const chev = document.createElement('span');
+    chev.className = 'timeline-chevron';
+    chev.setAttribute('aria-hidden', 'true');
+    chev.textContent = isExpanded ? '▾' : '▸';
+    headSide.appendChild(progPill);
+    headSide.appendChild(chev);
+
+    headBtn.appendChild(headMain);
+    headBtn.appendChild(headSide);
+
+    // Thin Era Progress Bar
+    const barTrack = document.createElement('div');
+    barTrack.className = 'timeline-era-bar-track';
+    const barFill = document.createElement('div');
+    barFill.className = 'timeline-era-bar-fill';
+    barFill.style.width = `${Math.max(pct, completedInPeriod > 0 ? 4 : 0)}%`;
+    barTrack.appendChild(barFill);
+
+    headBtn.addEventListener('click', () => {
+      if (appState.expandedPeriodIds.has(period.id)) {
+        appState.expandedPeriodIds.delete(period.id);
+      } else {
+        appState.expandedPeriodIds.add(period.id);
       }
-      if (isDone) {
-        dayBtn.style.backgroundColor = period.accent_hex;
-        dayBtn.style.color = '#FFFFFF';
+      renderCurriculumMapView();
+    });
+
+    card.appendChild(headBtn);
+    card.appendChild(barTrack);
+
+    if (isExpanded) {
+      const body = document.createElement('div');
+      body.className = 'timeline-era-body';
+
+      // Rich Story Context Strip (Theme, Geography, Key People, Covenant)
+      const storyGrid = document.createElement('div');
+      storyGrid.className = 'timeline-story-strip';
+
+      const eraCovenants = SIX_COVENANTS.filter(c => c.periodId === period.id);
+      const storyItems = [
+        { label: 'Focus', val: `${period.theme} (${period.theme_ml})` },
+        { label: 'Key People', val: period.lineage },
+        { label: 'Setting', val: period.geography }
+      ];
+      if (eraCovenants.length > 0) {
+        storyItems.unshift({
+          label: 'Covenant',
+          val: eraCovenants.map(c => `${c.mediator} (${c.scope} • ${c.sign})`).join(' & ')
+        });
       }
-      dayBtn.textContent = isDone ? `✓ Day ${d}` : `Day ${d}`;
-      if (isTodayDay) {
-        const tag = document.createElement('span');
-        tag.className = 'curriculum-today-tag';
-        tag.setAttribute('aria-hidden', 'true');
-        tag.textContent = 'Today';
-        dayBtn.appendChild(tag);
-      }
-      dayBtn.addEventListener('click', () => {
-        switchMainTab('sanctuary');
-        selectDay(d);
+
+      storyItems.forEach(item => {
+        const chip = document.createElement('div');
+        chip.className = 'timeline-story-item';
+        const lbl = document.createElement('span');
+        lbl.className = 'timeline-story-label';
+        lbl.textContent = item.label;
+        const val = document.createElement('span');
+        val.className = 'timeline-story-val';
+        val.textContent = item.val;
+        chip.appendChild(lbl);
+        chip.appendChild(val);
+        storyGrid.appendChild(chip);
       });
-      pillWrap.appendChild(dayBtn);
+      body.appendChild(storyGrid);
+
+      // Day Pills Grid
+      const pillWrap = document.createElement('div');
+      pillWrap.className = 'timeline-day-grid';
+      for (let d = period.day_start; d <= period.day_end; d++) {
+        pillWrap.appendChild(buildDayPill(d, period.accent_hex));
+      }
+      body.appendChild(pillWrap);
+
+      if (isPeriodComplete) {
+        const actionsRow = document.createElement('div');
+        actionsRow.className = 'curriculum-card-actions';
+
+        const recapBtn = document.createElement('button');
+        recapBtn.type = 'button';
+        recapBtn.className = 'era-recap-action-btn';
+        recapBtn.textContent = `🏆 View & Share Era ${period.code} Milestone Card`;
+        recapBtn.addEventListener('click', () => openPeriodRecapModal(period));
+        actionsRow.appendChild(recapBtn);
+
+        body.appendChild(actionsRow);
+      }
+
+      card.appendChild(body);
     }
 
-    card.appendChild(header);
-    card.appendChild(desc);
-    card.appendChild(pillWrap);
+    row.appendChild(railCol);
+    row.appendChild(card);
+    spine.appendChild(row);
 
-    if (isPeriodComplete) {
-      const actionsRow = document.createElement('div');
-      actionsRow.className = 'curriculum-card-actions';
-
-      const recapBtn = document.createElement('button');
-      recapBtn.type = 'button';
-      recapBtn.className = 'era-recap-action-btn';
-      recapBtn.textContent = `🏆 View & Share Era ${period.code} Milestone Card`;
-      recapBtn.addEventListener('click', () => openPeriodRecapModal(period));
-      actionsRow.appendChild(recapBtn);
-
-      card.appendChild(actionsRow);
+    // Insert inline Gold Messianic Checkpoint Gate right after its host period
+    if (appState.timelineFilter === 'all') {
+      const cp = MESSIANIC_CHECKPOINTS.find(c => c.afterPeriodId === period.id);
+      if (cp) {
+        spine.appendChild(renderCheckpointGate(cp, false));
+      }
     }
-
-    container.appendChild(card);
   });
+
+  container.appendChild(spine);
 }
 
 function renderVaultView() {
@@ -2814,11 +3169,52 @@ function renderVaultView() {
     b.classList.toggle('active', b.getAttribute('data-lang-mode') === mode);
   });
 
-  const bookmarks = getAllRecordsSync('bookmarks');
-  if (bookmarks.length === 0) {
+  const allBookmarks = getAllRecordsSync('bookmarks');
+  const headerSavedBadge = document.getElementById('header-saved-count');
+  if (headerSavedBadge) {
+    headerSavedBadge.textContent = String(allBookmarks.length);
+    headerSavedBadge.classList.toggle('hidden', allBookmarks.length === 0);
+  }
+
+  const query = String(appState.vaultSearchQuery || '').trim().toLowerCase();
+  const activeFilter = appState.vaultFilter || 'all';
+  const bookmarks = allBookmarks.filter(bm => {
+    const hasNote = Boolean(bm.note && String(bm.note).trim());
+    if (activeFilter === 'notes' && !hasNote) return false;
+    if (activeFilter === 'bookmarks' && hasNote) return false;
+    if (activeFilter === 'ot' || activeFilter === 'nt') {
+      const loc = parseSavedBibleLocation(bm);
+      const isNt = loc?.book ? Number(loc.book.pocId) >= 47 : false;
+      if (activeFilter === 'ot' && isNt) return false;
+      if (activeFilter === 'nt' && !isNt) return false;
+    }
+    if (query) {
+      const hay = `${bm.referenceEn || ''} ${bm.referenceMl || ''} ${bm.en || ''} ${bm.ml || ''} ${bm.note || ''} ${bm.periodName || ''}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  const resultsMeta = document.getElementById('vault-results-count');
+  if (resultsMeta) {
+    if (allBookmarks.length === 0) {
+      resultsMeta.textContent = '';
+    } else if (query || activeFilter !== 'all') {
+      resultsMeta.textContent = `Showing ${bookmarks.length} of ${allBookmarks.length} saved items`;
+    } else {
+      resultsMeta.textContent = `${allBookmarks.length} saved ${allBookmarks.length === 1 ? 'verse' : 'verses'}`;
+    }
+  }
+
+  if (allBookmarks.length === 0) {
     const empty = document.createElement('p');
     empty.style.color = 'var(--text-secondary)';
-    empty.textContent = 'No highlighted or bookmarked verses yet. Tap any verse or "🔖" in Reading / Bible view to save it here.';
+    empty.textContent = 'No highlighted or bookmarked verses yet. Tap any verse or the bookmark icon in Reading / Bible view to save it here.';
+    bmContainer.appendChild(empty);
+  } else if (bookmarks.length === 0) {
+    const empty = document.createElement('p');
+    empty.style.color = 'var(--text-secondary)';
+    empty.textContent = 'No saved verses match your current search or filter.';
     bmContainer.appendChild(empty);
   } else {
     bookmarks.forEach(bm => {
@@ -3008,9 +3404,17 @@ function renderHomeDashboardView() {
   const daySchedule = appState.scheduleByDay[dayNum];
   if (!daySchedule) return;
 
+  const homeProgMap = getAllRecordsMapSync('progress');
+  const completedCount = Object.values(homeProgMap).filter(r => r?.completed).length;
+  const isReturningUser = completedCount > 0 || dayNum > 1;
+  document.getElementById('view-home')?.classList.toggle('is-returning-user', isReturningUser);
+
   const period = daySchedule.period || {};
   const periodLabel = period.name ? ` • ${period.name}` : '';
-  setText('btn-home-start-reading-label', `Open Day ${dayNum} Reading${periodLabel}`);
+  setText(
+    'btn-home-start-reading-label',
+    isReturningUser ? `Continue Day ${dayNum}${periodLabel}` : `Open Day ${dayNum} Reading${periodLabel}`
+  );
 
   const isPlaying = Boolean(audioEngine.isPlaying);
   const isEn = audioEngine.activeAudioSource === 'en';
@@ -3500,6 +3904,10 @@ function bindGlobalControls() {
   const closeGuideModal = () => guideModal?.classList.add('hidden');
   document.getElementById('btn-close-pwa-install-guide')?.addEventListener('click', closeGuideModal);
   document.getElementById('btn-install-guide-done')?.addEventListener('click', closeGuideModal);
+  document.getElementById('btn-install-guide-ios-preview')?.addEventListener('click', () => {
+    closeGuideModal();
+    openIosVisualPointer({ isIpad: false, isIosChrome: false });
+  });
   guideModal?.addEventListener('click', (e) => {
     if (e.target === guideModal) closeGuideModal();
   });
@@ -3525,23 +3933,34 @@ function bindGlobalControls() {
     if (p.isInAppBrowser) {
       if (eyebrowEl) eyebrowEl.textContent = '📲 Open in Your Browser First';
       if (titleEl) titleEl.textContent = p.isIos ? 'Open in Safari to Install' : 'Open in Chrome to Install';
-      if (subEl) subEl.textContent = 'In-app browsers (WhatsApp / Facebook / Instagram) block direct app installs';
+      if (subEl) subEl.textContent = 'WhatsApp / Facebook / Instagram hide the “Add to Home Screen” button';
       if (bodyEl) {
-        bodyEl.innerHTML = `
-          <div class="pwa-install-step"><span class="pwa-step-num">1</span><span>Tap the <strong>⋯ / ⋮</strong> menu in the corner and choose <strong>${p.isIos ? 'Open in Safari' : 'Open in Chrome'}</strong> (or copy the link below).</span></div>
-          <div class="pwa-install-step"><span class="pwa-step-num">2</span><span>Once open in ${p.isIos ? 'Safari' : 'Chrome'}, tap <strong>📲 Install App</strong> for instant home-screen setup.</span></div>
+        bodyEl.innerHTML = p.isIos ? `
+          <div class="pwa-install-step"><span class="pwa-step-num">1</span><span>Tap the <strong>Safari compass icon (🧭)</strong> at the bottom-right (or <strong>⋯ → Open in Safari</strong>), or copy the link below.<br><span class="lang-ml" style="font-size:0.82rem;opacity:0.9;">വാട്സാപ്പിൽ നിന്നാണ് തുറന്നതെങ്കിൽ താഴെ വലതുവശത്തുള്ള <strong>Safari (🧭)</strong> ഐക്കൺ അമർത്തുക.</span></span></div>
+          <div class="pwa-install-step"><span class="pwa-step-num">2</span><span>In Safari, tap <strong>•••</strong> (bottom-right) → <strong>Share (⬆)</strong> — or tap <strong>Share (⬆)</strong> directly at bottom-center — then tap <strong>Add to Home Screen (＋)</strong>.<br><span class="lang-ml" style="font-size:0.82rem;opacity:0.9;">സഫാരിയിൽ താഴെ വലതുവശത്തുള്ള <strong>•••</strong> അമർത്തി <strong>Share (⬆)</strong> → <strong>Add to Home Screen (＋)</strong> തിരഞ്ഞെടുക്കുക.</span></span></div>
+        ` : `
+          <div class="pwa-install-step"><span class="pwa-step-num">1</span><span>Tap the <strong>⋮</strong> menu in the top-right corner and choose <strong>Open in Chrome</strong> (or copy the link below).</span></div>
+          <div class="pwa-install-step"><span class="pwa-step-num">2</span><span>Once open in Chrome, tap <strong>📲 Install App</strong> for instant home-screen setup.</span></div>
         `;
       }
       guideCopyBtn?.classList.remove('hidden');
     } else if (p.isIos) {
       const deviceLabel = p.isIpad ? 'iPad' : 'iPhone';
-      if (eyebrowEl) eyebrowEl.textContent = `🍎 Apple ${deviceLabel} Quick Install`;
+      const step1En = p.isIosChrome
+        ? 'Tap the <strong>Share icon (⬆)</strong> at the top-right of the Chrome address bar.'
+        : (p.isIpad
+          ? 'Tap the <strong>Share icon (⬆)</strong> in the top-right Safari toolbar.'
+          : 'Tap <strong>•••</strong> (bottom-right) → <strong>Share (⬆)</strong> — or tap <strong>Share (⬆)</strong> directly at the bottom-center if shown.');
+      const step1Ml = p.isIosChrome || p.isIpad
+        ? 'മുകളിൽ വലതുവശത്തുള്ള <strong>Share (⬆)</strong> ബട്ടൺ അമർത്തുക.'
+        : 'താഴെ വലതുവശത്തുള്ള <strong>•••</strong> അമർത്തി <strong>Share (⬆)</strong> തിരഞ്ഞെടുക്കുക (അല്ലെങ്കിൽ താഴെ നടുവിലെ <strong>Share (⬆)</strong> അമർത്തുക).';
+      if (eyebrowEl) eyebrowEl.textContent = `🍎 Apple ${deviceLabel} Install`;
       if (titleEl) titleEl.textContent = `Add Ephphatha to Your ${deviceLabel}`;
-      if (subEl) subEl.textContent = 'Apple requires confirming home-screen apps in Safari (2 quick taps)';
+      if (subEl) subEl.textContent = '2 quick taps in Safari';
       if (bodyEl) {
         bodyEl.innerHTML = `
-          <div class="pwa-install-step"><span class="pwa-step-num">1</span><span>Tap Safari’s <strong>Share</strong> icon <strong>(⬆️)</strong> ${p.isIpad ? 'in the top bar' : 'at the bottom of your screen'}.</span></div>
-          <div class="pwa-install-step"><span class="pwa-step-num">2</span><span>Scroll slightly and tap <strong>Add to Home Screen (➕)</strong>, then tap <strong>Add</strong>.</span></div>
+          <div class="pwa-install-step"><span class="pwa-step-num">1</span><span>${step1En}<br><span class="lang-ml" style="font-size:0.82rem;opacity:0.9;">${step1Ml}</span></span></div>
+          <div class="pwa-install-step"><span class="pwa-step-num">2</span><span>Scroll down (tap <strong>View More</strong> if needed), tap <strong>Add to Home Screen (＋)</strong>, then tap <strong>Add</strong>.<br><span class="lang-ml" style="font-size:0.82rem;opacity:0.9;">താഴേക്ക് സ്ക്രോൾ ചെയ്ത് <strong>Add to Home Screen (＋)</strong> → <strong>Add</strong> അമർത്തുക.</span></span></div>
         `;
       }
       guideCopyBtn?.classList.add('hidden');
@@ -3561,7 +3980,7 @@ function bindGlobalControls() {
     guideModal.classList.remove('hidden');
   }
 
-  // Visual Animated iPhone / iPad Safari Pointer Bar (Option 2)
+  // Visual Animated iPhone / iPad Safari / Chrome Pointer Bar (Compact ••• & Classic ⬆)
   const iosPointerEl = document.getElementById('ios-install-pointer');
   const iosPointerCard = document.getElementById('ios-install-pointer-card');
   const closeIosPointer = () => iosPointerEl?.classList.add('hidden');
@@ -3570,17 +3989,76 @@ function bindGlobalControls() {
     if (e.target === iosPointerEl) closeIosPointer();
   });
 
-  function openIosVisualPointer(isIpad = false) {
+  function setIosBarStyle(style = 'compact') {
+    const isCompact = style === 'compact';
+    iosPointerCard?.classList.toggle('is-compact-safari', isCompact);
+    document.getElementById('ios-compact-preview')?.classList.toggle('hidden', !isCompact);
+    document.getElementById('ios-classic-preview')?.classList.toggle('hidden', isCompact);
+    document.querySelectorAll('[data-ios-bar-style]').forEach((btn) => {
+      const active = btn.getAttribute('data-ios-bar-style') === style;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    const step1En = document.getElementById('ios-pointer-step1-en');
+    const step1Ml = document.getElementById('ios-pointer-where-ml');
+    if (isCompact) {
+      if (step1En) step1En.textContent = '1. Tap ••• (bottom-right) → then tap Share (⬆)';
+      if (step1Ml) step1Ml.textContent = 'താഴെ വലതുവശത്തുള്ള ••• അമർത്തി Share (⬆) തിരഞ്ഞെടുക്കുക.';
+    } else {
+      if (step1En) step1En.textContent = '1. Tap Share (⬆) at the bottom-center';
+      if (step1Ml) step1Ml.textContent = 'സഫാരിയുടെ താഴെ നടുവിലായി കാണുന്ന Share (⬆) അമർത്തുക.';
+    }
+  }
+
+  document.querySelectorAll('[data-ios-bar-style]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setIosBarStyle(btn.getAttribute('data-ios-bar-style') || 'compact');
+    });
+  });
+
+  function openIosVisualPointer(platform = {}) {
     if (!iosPointerEl) {
       openPwaInstallGuideModal();
       return;
     }
-    iosPointerEl.classList.toggle('is-ipad', Boolean(isIpad));
-    iosPointerCard?.classList.toggle('is-ipad', Boolean(isIpad));
+    const isIpad = typeof platform === 'boolean' ? platform : Boolean(platform.isIpad);
+    const isIosChrome = typeof platform === 'object' && Boolean(platform.isIosChrome);
+    const pointsTopRight = isIpad || isIosChrome;
+
+    iosPointerEl.classList.toggle('is-ipad', pointsTopRight);
+    iosPointerCard?.classList.toggle('is-ipad', pointsTopRight);
+    iosPointerCard?.classList.toggle('is-ios-chrome', isIosChrome);
+
     const devEl = document.getElementById('ios-pointer-device-name');
-    const whereEl = document.getElementById('ios-pointer-where');
-    if (devEl) devEl.textContent = isIpad ? 'iPad' : 'iPhone';
-    if (whereEl) whereEl.textContent = isIpad ? 'top-right' : 'below';
+    const subEl = document.getElementById('ios-pointer-sub');
+    const tabsEl = document.getElementById('ios-bar-style-tabs');
+    const step1En = document.getElementById('ios-pointer-step1-en');
+    const whereMlEl = document.getElementById('ios-pointer-where-ml');
+    const hiddenTipEl = document.getElementById('ios18-hidden-bar-tip');
+
+    if (isIosChrome) {
+      tabsEl?.classList.add('hidden');
+      setIosBarStyle('classic');
+      if (devEl) devEl.textContent = 'iPhone (Chrome)';
+      if (subEl) subEl.textContent = 'Look at the top-right corner of the address bar for Share (⬆)';
+      if (step1En) step1En.textContent = '1. Tap Share (⬆) at the top-right of the address bar';
+      if (whereMlEl) whereMlEl.textContent = 'മുകളിൽ വലതുവശത്തായി കാണുന്ന Share (⬆) ബട്ടൺ അമർത്തുക.';
+      if (hiddenTipEl) hiddenTipEl.classList.add('hidden');
+    } else if (isIpad) {
+      tabsEl?.classList.add('hidden');
+      setIosBarStyle('classic');
+      if (devEl) devEl.textContent = 'iPad (Safari)';
+      if (subEl) subEl.textContent = 'Look at the top-right Safari toolbar for the square with an upward arrow';
+      if (step1En) step1En.textContent = '1. Tap Share (⬆) in the top-right toolbar';
+      if (whereMlEl) whereMlEl.textContent = 'മുകളിൽ വലതുവശത്തുള്ള Share (⬆) ബട്ടൺ അമർത്തുക.';
+      if (hiddenTipEl) hiddenTipEl.classList.add('hidden');
+    } else {
+      tabsEl?.classList.remove('hidden');
+      setIosBarStyle('compact');
+      if (devEl) devEl.textContent = 'iPhone (Safari)';
+      if (subEl) subEl.textContent = 'Which bottom bar do you see on your screen?';
+      if (hiddenTipEl) hiddenTipEl.classList.remove('hidden');
+    }
     iosPointerEl.classList.remove('hidden');
   }
 
@@ -3602,7 +4080,7 @@ function bindGlobalControls() {
     }
     const p = detectInstallPlatform();
     if (p.isIos && !p.isInAppBrowser) {
-      openIosVisualPointer(p.isIpad);
+      openIosVisualPointer(p);
       return;
     }
     openPwaInstallGuideModal();
@@ -3639,11 +4117,150 @@ function bindGlobalControls() {
   window.addEventListener('ephphatha:app-installed', onAppInstalled);
   window.addEventListener('appinstalled', onAppInstalled);
 
-  // 1-Tap Senior-First Font Scaler (AA)
-  document.getElementById('btn-font-scaler')?.addEventListener('click', () => {
-    const order = ['100', '112', '125'];
-    const next = order[(order.indexOf(appState.fontScale) + 1) % order.length];
-    applyFontScale(next);
+  // 5-Step Senior-First Decoupled Reader Font Scaler Popover (AA)
+  const fontScalerBtn = document.getElementById('btn-font-scaler');
+  const fontPopover = document.getElementById('font-scale-popover');
+  const closeFontPopover = () => {
+    fontPopover?.classList.add('hidden');
+    fontScalerBtn?.setAttribute('aria-expanded', 'false');
+  };
+  fontScalerBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = fontPopover?.classList.contains('hidden');
+    fontPopover?.classList.toggle('hidden', !willOpen);
+    fontScalerBtn.setAttribute('aria-expanded', String(Boolean(willOpen)));
+  });
+  document.getElementById('btn-font-decrease')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const idx = READER_FONT_STEPS.indexOf(appState.fontScale);
+    if (idx > 0) applyFontScale(READER_FONT_STEPS[idx - 1]);
+  });
+  document.getElementById('btn-font-increase')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const idx = READER_FONT_STEPS.indexOf(appState.fontScale);
+    if (idx >= 0 && idx < READER_FONT_STEPS.length - 1) applyFontScale(READER_FONT_STEPS[idx + 1]);
+  });
+  document.querySelectorAll('#font-step-dots .font-dot').forEach(dot => {
+    dot.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const step = dot.getAttribute('data-font-step');
+      if (step) applyFontScale(step);
+    });
+  });
+  document.addEventListener('click', (e) => {
+    if (fontPopover && !fontPopover.classList.contains('hidden') && !fontPopover.contains(e.target) && e.target !== fontScalerBtn) {
+      closeFontPopover();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeFontPopover();
+  });
+
+  // 2-Finger Pinch In/Out & Trackpad Pinch-to-Zoom -> Steps Decoupled AA Reader Font Scale (100%–160%)
+  const stepReaderFontScale = (delta) => {
+    const idx = READER_FONT_STEPS.indexOf(appState.fontScale);
+    const nextIdx = Math.max(0, Math.min(READER_FONT_STEPS.length - 1, idx + delta));
+    if (nextIdx !== idx) {
+      const nextVal = READER_FONT_STEPS[nextIdx];
+      applyFontScale(nextVal);
+      showCloudSyncToast(`AA Reader Text: ${nextVal}%`);
+    }
+  };
+
+  let pinchStartDist = 0;
+  let isPinchListenerActive = false;
+  const PINCH_STEP_PX = 36;
+  const getTouchDist = (t1, t2) => Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+
+  const onPinchTouchMove = (e) => {
+    if (!e.touches || e.touches.length !== 2 || !pinchStartDist) return;
+    e.preventDefault();
+    const curDist = getTouchDist(e.touches[0], e.touches[1]);
+    const diff = curDist - pinchStartDist;
+    if (Math.abs(diff) >= PINCH_STEP_PX) {
+      stepReaderFontScale(diff > 0 ? 1 : -1);
+      pinchStartDist = curDist;
+    }
+  };
+
+  const detachPinchListener = () => {
+    pinchStartDist = 0;
+    if (isPinchListenerActive) {
+      document.removeEventListener('touchmove', onPinchTouchMove, { passive: false });
+      isPinchListenerActive = false;
+    }
+  };
+
+  // Attach non-passive touchmove ONLY while 2 fingers are down so 1-finger scrolling stays 100% compositor-accelerated on iPhone & Android
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches && e.touches.length === 2) {
+      pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+      if (!isPinchListenerActive) {
+        document.addEventListener('touchmove', onPinchTouchMove, { passive: false });
+        isPinchListenerActive = true;
+      }
+    } else if (isPinchListenerActive) {
+      detachPinchListener();
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchend', (e) => {
+    if (!e.touches || e.touches.length < 2) {
+      detachPinchListener();
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchcancel', detachPinchListener, { passive: true });
+
+  let lastTrackpadPinchAt = 0;
+  document.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey || Math.abs(e.deltaY) < 4) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now - lastTrackpadPinchAt < 220) return;
+    lastTrackpadPinchAt = now;
+    stepReaderFontScale(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+
+  // Top Bar 1-Tap Saved Verses & Notes Vault toggle (1st click -> Saved, 2nd click -> previous screen)
+  document.getElementById('btn-header-saved')?.addEventListener('click', () => {
+    closeFontPopover();
+    if (appState.activeTab === 'vault') {
+      const prevTab = appState.previousTabBeforeVault && appState.previousTabBeforeVault !== 'vault'
+        ? appState.previousTabBeforeVault
+        : 'sanctuary';
+      switchMainTab(prevTab);
+    } else {
+      appState.previousTabBeforeVault = appState.activeTab || 'sanctuary';
+      switchMainTab('vault');
+    }
+  });
+
+  // Vault Search & Filter Controls
+  const vaultSearchInput = document.getElementById('input-vault-search');
+  const vaultSearchClear = document.getElementById('btn-vault-search-clear');
+  vaultSearchInput?.addEventListener('input', () => {
+    appState.vaultSearchQuery = vaultSearchInput.value || '';
+    vaultSearchClear?.classList.toggle('hidden', !appState.vaultSearchQuery.trim());
+    renderVaultView();
+  });
+  vaultSearchClear?.addEventListener('click', () => {
+    if (vaultSearchInput) vaultSearchInput.value = '';
+    appState.vaultSearchQuery = '';
+    vaultSearchClear.classList.add('hidden');
+    renderVaultView();
+    vaultSearchInput?.focus();
+  });
+  document.querySelectorAll('#vault-filter-pills [data-vault-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      appState.vaultFilter = btn.getAttribute('data-vault-filter') || 'all';
+      document.querySelectorAll('#vault-filter-pills [data-vault-filter]').forEach(b => {
+        const isAct = b.getAttribute('data-vault-filter') === appState.vaultFilter;
+        b.classList.toggle('active', isAct);
+        b.setAttribute('aria-selected', String(isAct));
+      });
+      renderVaultView();
+    });
   });
 
   // Slide-Over Settings & Telemetry Drawer Toggle (with Escape key & focus restore)
@@ -4456,6 +5073,13 @@ function switchMainTab(tabName) {
   document.querySelectorAll('[data-nav-tab]').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-nav-tab') === tabName);
   });
+  const savedHeaderBtn = document.getElementById('btn-header-saved');
+  if (savedHeaderBtn) {
+    const isVault = tabName === 'vault';
+    savedHeaderBtn.classList.toggle('is-active-tab', isVault);
+    savedHeaderBtn.setAttribute('aria-pressed', String(isVault));
+    savedHeaderBtn.title = isVault ? 'Return to Previous Screen' : 'Saved Verses & Notes';
+  }
 
   if (tabName === 'home') {
     renderHomeDashboardView();
@@ -4575,7 +5199,9 @@ async function executeCloudLoginAndRestore(displayNameOrId, options = {}) {
   setText('user-profile-status-note', `🔄 Querying Cloud Sync for "${queryKey}"...`);
 
   try {
-    const cloudRes = await loginAndRetrieveUserData(queryKey, profile.credentialIdHex, { email, pinHash });
+    const cloudRes = await runWithBusyState('Signing in & syncing…', () =>
+      loginAndRetrieveUserData(queryKey, profile.credentialIdHex, { email, pinHash })
+    );
 
     if (cloudRes?.authError) {
       if (!deferredPersistOnCloudMatch) {
@@ -4862,31 +5488,30 @@ function bindFellowshipModuleEvents() {
     const nameVal = document.getElementById('input-join-member-name')?.value || '';
     const roleVal = document.getElementById('input-join-member-role')?.value || '';
 
-    if (submitBtn) submitBtn.disabled = true;
-    try {
-      showCohortGatewayAlert('Finding your group and syncing...', false);
-      const res = await joinExistingCohortByCode({
-        inviteCode: codeVal,
-        memberName: nameVal,
-        memberRole: roleVal,
-        progressMetrics: getCurrentProgressMetrics(),
-        allowCreateIfMissing: Boolean(appState.pendingInviteCohortName),
-        fallbackCohortName: appState.pendingInviteCohortName || ''
-      });
-      appState.forceShowCohortGateway = false;
-      appState.pendingInviteCohortName = '';
-      showCohortGatewayAlert('');
-      if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
-      renderFellowshipView();
-      if (appState.userProfile) {
-        syncUserDataToGoogleSheet({ ...appState.userProfile, activeCohortCode: res.cohort.inviteCode }, getAllRecordsMapSync('progress')).catch(() => {});
+    await runWithBusyState('Joining group…', async () => {
+      try {
+        showCohortGatewayAlert('Finding your group and syncing...', false);
+        const res = await joinExistingCohortByCode({
+          inviteCode: codeVal,
+          memberName: nameVal,
+          memberRole: roleVal,
+          progressMetrics: getCurrentProgressMetrics(),
+          allowCreateIfMissing: Boolean(appState.pendingInviteCohortName),
+          fallbackCohortName: appState.pendingInviteCohortName || ''
+        });
+        appState.forceShowCohortGateway = false;
+        appState.pendingInviteCohortName = '';
+        showCohortGatewayAlert('');
+        if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
+        renderFellowshipView();
+        if (appState.userProfile) {
+          syncUserDataToGoogleSheet({ ...appState.userProfile, activeCohortCode: res.cohort.inviteCode }, getAllRecordsMapSync('progress')).catch(() => {});
+        }
+        pushTelemetryLog('COHORT_JOINED', `Joined isolated cohort ${res.cohort.inviteCode} (${res.cohort.cohortName})`);
+      } catch (err) {
+        showCohortGatewayAlert(err.message || 'Could not join group.', true);
       }
-      pushTelemetryLog('COHORT_JOINED', `Joined isolated cohort ${res.cohort.inviteCode} (${res.cohort.cohortName})`);
-    } catch (err) {
-      showCohortGatewayAlert(err.message || 'Could not join group.', true);
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
+    }, submitBtn);
   });
 
   // 1b. Roll / Generate New Preview Code inside Gateway
@@ -4909,32 +5534,31 @@ function bindFellowshipModuleEvents() {
     const nameVal = document.getElementById('input-create-member-name')?.value || '';
     const roleVal = document.getElementById('input-create-member-role')?.value || '';
 
-    if (submitBtn) submitBtn.disabled = true;
-    try {
-      showCohortGatewayAlert('Creating and saving your group...', false);
-      const res = await createNewCohortInstance({
-        cohortName: cohortNameVal,
-        memberName: nameVal,
-        memberRole: roleVal,
-        preferredInviteCode: appState.previewCohortCode,
-        progressMetrics: getCurrentProgressMetrics()
-      });
-      appState.forceShowCohortGateway = false;
-      appState.previewCohortCode = generateUniqueInviteCode(6);
-      showCohortGatewayAlert('');
-      const nameField = document.getElementById('input-create-cohort-name');
-      if (nameField) nameField.value = '';
-      if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
-      renderFellowshipView();
-      if (appState.userProfile) {
-        syncUserDataToGoogleSheet({ ...appState.userProfile, activeCohortCode: res.cohort.inviteCode }, getAllRecordsMapSync('progress')).catch(() => {});
+    await runWithBusyState('Creating group…', async () => {
+      try {
+        showCohortGatewayAlert('Creating and saving your group...', false);
+        const res = await createNewCohortInstance({
+          cohortName: cohortNameVal,
+          memberName: nameVal,
+          memberRole: roleVal,
+          preferredInviteCode: appState.previewCohortCode,
+          progressMetrics: getCurrentProgressMetrics()
+        });
+        appState.forceShowCohortGateway = false;
+        appState.previewCohortCode = generateUniqueInviteCode(6);
+        showCohortGatewayAlert('');
+        const nameField = document.getElementById('input-create-cohort-name');
+        if (nameField) nameField.value = '';
+        if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
+        renderFellowshipView();
+        if (appState.userProfile) {
+          syncUserDataToGoogleSheet({ ...appState.userProfile, activeCohortCode: res.cohort.inviteCode }, getAllRecordsMapSync('progress')).catch(() => {});
+        }
+        pushTelemetryLog('COHORT_CREATED', `Created new isolated cohort ${res.cohort.inviteCode} (${res.cohort.cohortName})`);
+      } catch (err) {
+        showCohortGatewayAlert(err.message || 'Could not create group.', true);
       }
-      pushTelemetryLog('COHORT_CREATED', `Created new isolated cohort ${res.cohort.inviteCode} (${res.cohort.cohortName})`);
-    } catch (err) {
-      showCohortGatewayAlert(err.message || 'Could not create group.', true);
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
+    }, submitBtn);
   });
 
   // 2b. Inline Group Rename Flow inside Active Workspace Header
@@ -4961,18 +5585,17 @@ function bindFellowshipModuleEvents() {
     if (!renameInput) return;
     const submitBtn = renameForm.querySelector('button[type="submit"]');
     if (submitBtn?.disabled) return;
-    if (submitBtn) submitBtn.disabled = true;
-    try {
-      const res = await renameActiveCohort(renameInput.value);
-      renameForm.classList.add('hidden');
-      if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
-      renderFellowshipView();
-      pushTelemetryLog('COHORT_RENAMED', `Renamed group ${res.cohort.inviteCode} to "${res.cohort.cohortName}"`);
-    } catch (err) {
-      alert(err.message || 'Could not rename group.');
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
+    await runWithBusyState('Saving group name…', async () => {
+      try {
+        const res = await renameActiveCohort(renameInput.value);
+        renameForm.classList.add('hidden');
+        if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
+        renderFellowshipView();
+        pushTelemetryLog('COHORT_RENAMED', `Renamed group ${res.cohort.inviteCode} to "${res.cohort.cohortName}"`);
+      } catch (err) {
+        alert(err.message || 'Could not rename group.');
+      }
+    }, submitBtn);
   });
 
   // 3. Switch / Open Cohort Gateway & Cancel Gateway
@@ -4986,6 +5609,79 @@ function bindFellowshipModuleEvents() {
     appState.forceShowCohortGateway = false;
     showCohortGatewayAlert('');
     renderFellowshipView();
+  });
+
+  // 3b. Leave Group & Delete Empty Group (with inline confirmation — zero accidental exits)
+  let pendingCohortExitMode = 'leave'; // 'leave' | 'delete'
+  const exitConfirmBox = document.getElementById('cohort-exit-confirm-box');
+  const exitConfirmTitle = document.getElementById('cohort-exit-confirm-title');
+  const exitConfirmDesc = document.getElementById('cohort-exit-confirm-desc');
+  const confirmExitBtn = document.getElementById('btn-confirm-cohort-exit');
+
+  const openCohortExitConfirm = (mode = 'leave') => {
+    const code = getActiveCohortCode();
+    if (!code || !exitConfirmBox) return;
+    const cohort = getRecordSync('fellowships', `cohort_${code}`);
+    const identity = getLocalMemberIdentity();
+    const members = Array.isArray(cohort?.members) ? cohort.members : [];
+    const otherCount = members.filter(m => m && m.id && m.id !== identity.memberId).length;
+    const gName = cohort?.cohortName || `Group ${code}`;
+
+    pendingCohortExitMode = (mode === 'delete' && otherCount === 0) ? 'delete' : 'leave';
+    if (pendingCohortExitMode === 'delete') {
+      if (exitConfirmTitle) exitConfirmTitle.textContent = `Delete empty group "${gName}"?`;
+      if (exitConfirmDesc) {
+        exitConfirmDesc.textContent = `You are the only member in "${gName}". This will remove you and permanently delete the empty group (${code}).`;
+      }
+      if (confirmExitBtn) confirmExitBtn.textContent = '🗑️ Yes, Delete Empty Group';
+    } else {
+      if (exitConfirmTitle) exitConfirmTitle.textContent = `Leave "${gName}"?`;
+      if (exitConfirmDesc) {
+        exitConfirmDesc.textContent = otherCount > 0
+          ? `Other members (${otherCount}) will continue reading together. You can rejoin anytime using code ${code}.`
+          : `You will exit "${gName}". You can also use "Delete Empty Group" if you want to remove it permanently.`;
+      }
+      if (confirmExitBtn) confirmExitBtn.textContent = '🚪 Yes, Leave Group';
+    }
+    exitConfirmBox.classList.remove('hidden');
+  };
+
+  document.getElementById('btn-leave-cohort')?.addEventListener('click', () => openCohortExitConfirm('leave'));
+  document.getElementById('btn-delete-empty-cohort')?.addEventListener('click', () => openCohortExitConfirm('delete'));
+  document.getElementById('btn-cancel-cohort-exit')?.addEventListener('click', () => {
+    exitConfirmBox?.classList.add('hidden');
+  });
+
+  confirmExitBtn?.addEventListener('click', async () => {
+    const deleteIfEmpty = pendingCohortExitMode === 'delete';
+    const prevLabel = confirmExitBtn.textContent;
+    confirmExitBtn.textContent = deleteIfEmpty ? 'Deleting...' : 'Leaving...';
+    await runWithBusyState(deleteIfEmpty ? 'Deleting empty group…' : 'Leaving group…', async () => {
+      try {
+        const res = await leaveActiveCohort({ deleteIfEmpty });
+        exitConfirmBox?.classList.add('hidden');
+        appState.forceShowCohortGateway = false;
+        if (appState.userProfile) {
+          appState.userProfile.activeCohortCode = '';
+          if (isGoogleSheetsConfigured()) {
+            syncUserDataToGoogleSheet({
+              user: appState.userProfile,
+              progressMap: getAllRecordsMapSync('progress')
+            }).catch(() => {});
+          }
+        }
+        renderFellowshipView();
+        if (res?.deleted) {
+          showCloudSyncToast(`🗑️ Deleted empty group "${res.cohortName}"`);
+        } else if (res?.left) {
+          showCloudSyncToast(`🚪 You left "${res.cohortName}"`);
+        }
+      } catch (err) {
+        showCloudSyncToast(`⚠️ ${err?.message || 'Could not update group right now.'}`);
+      } finally {
+        confirmExitBtn.textContent = prevLabel;
+      }
+    }, confirmExitBtn);
   });
 
   // 4. Copy Invitation Code & Share Invite Link
@@ -5028,15 +5724,19 @@ function bindFellowshipModuleEvents() {
     } catch (_) { /* ignore */ }
   });
 
-  // 5. Manual Sync & Push Progress Now
-  const handleManualSync = async () => {
+  // 5. Manual Sync & Push Progress Now (with busy indicator & double-tap lock)
+  const handleManualSync = async (e) => {
+    const triggerBtn = e?.currentTarget || null;
+    if (triggerBtn?.disabled) return;
     const code = getActiveCohortCode();
     if (!code) return;
-    setText('cohort-sync-status-badge', '🔄 Syncing...');
-    await fetchCohortByInviteCode(code);
-    await syncMemberProgressToActiveCohort(getCurrentProgressMetrics());
-    renderFellowshipView();
-    pushTelemetryLog('COHORT_SYNCED', `Synchronized cohort ${code} state & reading progress`);
+    await runWithBusyState('Syncing group progress…', async () => {
+      setText('cohort-sync-status-badge', '🔄 Syncing...');
+      await fetchCohortByInviteCode(code);
+      await syncMemberProgressToActiveCohort(getCurrentProgressMetrics());
+      renderFellowshipView();
+      pushTelemetryLog('COHORT_SYNCED', `Synchronized cohort ${code} state & reading progress`);
+    }, triggerBtn);
   };
   document.getElementById('btn-sync-cohort-now')?.addEventListener('click', handleManualSync);
   document.getElementById('btn-push-my-progress')?.addEventListener('click', handleManualSync);
@@ -5057,51 +5757,98 @@ function bindFellowshipModuleEvents() {
     });
   });
 
-  // 7. Publish Spiritual Reflection
+  // 7. Publish Spiritual Reflection (with busy indicator & double-tap lock)
   document.getElementById('form-post-reflection')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn?.disabled) return;
     const textarea = document.getElementById('input-cohort-reflection');
     if (!textarea) return;
     const daySchedule = appState.scheduleByDay[appState.selectedDay];
     const passageRef = daySchedule?.readings?.narrative || `Day ${appState.selectedDay}`;
-    try {
-      const res = await publishCohortReflection({
-        dayNumber: appState.selectedDay,
-        passageRef: `Day ${appState.selectedDay} • ${passageRef}`,
-        reflectionText: textarea.value
-      });
-      textarea.value = '';
-      if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
-      renderFellowshipView();
-      pushTelemetryLog('COHORT_REFLECTION_POSTED', `Published reflection on Day ${appState.selectedDay}`);
-    } catch (err) {
-      alert(err.message || 'Unable to post reflection.');
-    }
+    await runWithBusyState('Posting reflection…', async () => {
+      try {
+        const res = await publishCohortReflection({
+          dayNumber: appState.selectedDay,
+          passageRef: `Day ${appState.selectedDay} • ${passageRef}`,
+          reflectionText: textarea.value
+        });
+        textarea.value = '';
+        if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
+        renderFellowshipView();
+        pushTelemetryLog('COHORT_REFLECTION_POSTED', `Published reflection on Day ${appState.selectedDay}`);
+      } catch (err) {
+        alert(err.message || 'Unable to post reflection.');
+      }
+    }, submitBtn);
   });
 
-  // 8. Publish Prayer Request (with Anonymous Option)
+  // 8. Publish Prayer Request (with Anonymous Option, busy indicator & double-tap lock)
   document.getElementById('form-post-prayer')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn?.disabled) return;
     const catSelect = document.getElementById('select-prayer-category');
     const anonChk = document.getElementById('chk-prayer-anonymous');
     const textarea = document.getElementById('input-cohort-prayer');
     if (!textarea) return;
 
-    try {
-      const res = await publishCohortPrayerRequest({
-        category: catSelect?.value || 'General Petition',
-        requestText: textarea.value,
-        isAnonymous: Boolean(anonChk?.checked)
-      });
-      textarea.value = '';
-      if (anonChk) anonChk.checked = false;
-      if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
-      renderFellowshipView();
-      pushTelemetryLog('COHORT_PRAYER_POSTED', `Published prayer request (Anonymous: ${Boolean(anonChk?.checked)})`);
-    } catch (err) {
-      alert(err.message || 'Unable to publish prayer request.');
-    }
+    await runWithBusyState('Posting prayer request…', async () => {
+      try {
+        const res = await publishCohortPrayerRequest({
+          category: catSelect?.value || 'General Petition',
+          requestText: textarea.value,
+          isAnonymous: Boolean(anonChk?.checked)
+        });
+        textarea.value = '';
+        if (anonChk) anonChk.checked = false;
+        if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
+        renderFellowshipView();
+        pushTelemetryLog('COHORT_PRAYER_POSTED', `Published prayer request (Anonymous: ${Boolean(anonChk?.checked)})`);
+      } catch (err) {
+        alert(err.message || 'Unable to publish prayer request.');
+      }
+    }, submitBtn);
   });
+}
+
+let activeBusyCounter = 0;
+
+function showBusyIndicator(label = 'Working…') {
+  activeBusyCounter++;
+  const pill = document.getElementById('ephphatha-busy-indicator');
+  const txt = document.getElementById('ephphatha-busy-text');
+  if (txt) txt.textContent = label;
+  if (pill) pill.classList.remove('hidden');
+}
+
+function hideBusyIndicator() {
+  activeBusyCounter = Math.max(0, activeBusyCounter - 1);
+  if (activeBusyCounter === 0) {
+    document.getElementById('ephphatha-busy-indicator')?.classList.add('hidden');
+  }
+}
+
+async function runWithBusyState(label, asyncFn, triggerBtn = null) {
+  if (triggerBtn) {
+    if (triggerBtn.getAttribute('aria-busy') === 'true') return;
+    triggerBtn.disabled = true;
+    triggerBtn.classList.add('is-busy');
+    triggerBtn.setAttribute('aria-busy', 'true');
+  }
+  showBusyIndicator(label);
+  try {
+    return await asyncFn();
+  } finally {
+    hideBusyIndicator();
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.classList.remove('is-busy');
+      triggerBtn.removeAttribute('aria-busy');
+    }
+  }
 }
 
 function setText(id, text) {

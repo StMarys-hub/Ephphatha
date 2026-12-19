@@ -284,14 +284,20 @@ export function openChristmasInstallModal({ defaultTab = null, showToast = null 
         </button>
       </div>
 
-      <!-- APPLE iPHONE / iPAD ANIMATED WALKTHROUGH -->
+      <!-- APPLE iPHONE / iPAD ANIMATED WALKTHROUGH (iOS 18 CONTEXT) -->
       <div id="xmas-install-panel-apple" class="xmas-install-panel ${startTab === 'apple' ? '' : 'hidden'}">
         <div class="xmas-safari-tip">
-          <strong>Important:</strong> Open this page in <strong>Safari</strong> on your iPhone or iPad (if opened inside WhatsApp, tap the compass/Safari icon at bottom-right first).
+          <strong>Where is the Share button on iPhone?</strong>
+          <ul style="margin: 6px 0 0 16px; padding: 0; line-height: 1.45;">
+            <li><strong>Safari (Compact bar — <code>•••</code> at bottom-right):</strong> Tap <strong>•••</strong> (three dots) at the bottom-right → then tap <strong>Share (⬆)</strong>.</li>
+            <li><strong>Safari (Classic bar):</strong> Tap <strong>Share (⬆)</strong> directly at the bottom-center.</li>
+            <li><strong>Chrome / WhatsApp:</strong> In Chrome, Share (⬆) is at the top-right. In WhatsApp, tap the <strong>Safari compass (🧭)</strong> at bottom-right first.</li>
+          </ul>
+          <p class="lang-ml" lang="ml" style="margin: 6px 0 0; font-size: 0.8rem; opacity: 0.92;">ഐഫോൺ സഫാരിയിൽ താഴെ വലതുവശത്തുള്ള <strong>•••</strong> (മൂന്ന് കുത്തുകൾ) അമർത്തി <strong>Share (⬆)</strong> തിരഞ്ഞെടുക്കുക (അല്ലെങ്കിൽ താഴെ നടുവിലെ Share (⬆) അമർത്തുക).</p>
         </div>
 
-        <!-- LIVE ANIMATED iPHONE MOCKUP -->
-        <div class="xmas-ios-stage" aria-label="Animated 3-step Apple Safari installation demonstration">
+        <!-- LIVE ANIMATED iOS 18 iPHONE MOCKUP -->
+        <div class="xmas-ios-stage" aria-label="Animated 3-step Apple iOS 18 Safari installation demonstration">
           <div class="xmas-ios-phone" data-step="1">
             <div class="xmas-ios-notch" aria-hidden="true"></div>
 
@@ -303,10 +309,16 @@ export function openChristmasInstallModal({ defaultTab = null, showToast = null 
                 <div class="xmas-ios-mini-sub">25-Day Christmas Reading</div>
               </div>
 
-              <!-- STEP 2 OVERLAY: iOS Share Sheet sliding up -->
+              <!-- STEP 1 CALLOUT: Points directly to iOS 18 Bottom-Center Share icon -->
+              <div class="xmas-ios-step1-callout" aria-hidden="true">
+                <span>Tap Share (⬆) below</span>
+                <span class="xmas-ios-callout-arrow">↓</span>
+              </div>
+
+              <!-- STEP 2 OVERLAY: iOS 18 Share Sheet sliding up -->
               <div class="xmas-ios-sheet" aria-hidden="true">
                 <div class="xmas-ios-sheet-handle"></div>
-                <div class="xmas-ios-sheet-row muted"><span>Copy Link</span><span>⧉</span></div>
+                <div class="xmas-ios-sheet-row muted"><span>Copy</span><span>⧉</span></div>
                 <div class="xmas-ios-sheet-row highlight-row">
                   <span>Add to Home Screen</span>
                   <span class="xmas-ios-plus-box">＋</span>
@@ -341,12 +353,17 @@ export function openChristmasInstallModal({ defaultTab = null, showToast = null 
               </div>
             </div>
 
-            <!-- STEP 1 TOOLBAR: Safari Bottom Bar with Pulsing Share Icon -->
+            <!-- iOS 18 Safari Bottom Address Pill -->
+            <div class="xmas-ios18-url-bar" aria-hidden="true">
+              <span>🔒 ephphatha</span>
+            </div>
+
+            <!-- STEP 1 TOOLBAR: iOS 18 Safari Bottom Bar with Pulsing Share Icon -->
             <div class="xmas-ios-safari-bar" aria-hidden="true">
               <span>‹</span>
               <span>›</span>
               <span class="xmas-ios-share-target">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 3v12" />
                   <path d="M8 7l4-4 4 4" />
                   <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
@@ -361,7 +378,7 @@ export function openChristmasInstallModal({ defaultTab = null, showToast = null 
           <!-- Step Controls -->
           <div class="xmas-ios-controls">
             <div class="xmas-ios-step-pills" role="group" aria-label="Installation animation steps">
-              <button type="button" class="xmas-ios-step-pill active" data-apple-step-btn="1" aria-pressed="true">1. Share</button>
+              <button type="button" class="xmas-ios-step-pill active" data-apple-step-btn="1" aria-pressed="true">1. Share (⬆)</button>
               <button type="button" class="xmas-ios-step-pill" data-apple-step-btn="2" aria-pressed="false">2. Add to Home</button>
               <button type="button" class="xmas-ios-step-pill" data-apple-step-btn="3" aria-pressed="false">3. Tap Add</button>
             </div>
@@ -374,21 +391,21 @@ export function openChristmasInstallModal({ defaultTab = null, showToast = null 
           <li class="xmas-install-step-item active" data-apple-caption="1">
             <span class="xmas-step-num">1</span>
             <div>
-              <strong>Tap the Share icon (⬆) at the bottom of Safari</strong>
-              <p class="lang-ml" lang="ml">സഫാരിയുടെ താഴെ കാണുന്ന Share (⬆) ബട്ടൺ അമർത്തുക.</p>
+              <strong>Tap ••• (bottom-right) → Share (⬆) — or tap Share (⬆) at bottom-center</strong>
+              <p class="lang-ml" lang="ml">താഴെ വലതുവശത്തുള്ള ••• അമർത്തി Share (⬆) തിരഞ്ഞെടുക്കുക (അല്ലെങ്കിൽ താഴെ നടുവിലെ Share (⬆) അമർത്തുക).</p>
             </div>
           </li>
           <li class="xmas-install-step-item" data-apple-caption="2">
             <span class="xmas-step-num">2</span>
             <div>
-              <strong>Scroll down and tap “Add to Home Screen” (＋)</strong>
-              <p class="lang-ml" lang="ml">താഴേക്ക് സ്ക്രോൾ ചെയ്ത് “Add to Home Screen” (＋) തിരഞ്ഞെടുക്കുക.</p>
+              <strong>Scroll down the menu and tap “Add to Home Screen” (＋)</strong>
+              <p class="lang-ml" lang="ml">മെനു താഴേക്ക് സ്ക്രോൾ ചെയ്ത് “Add to Home Screen” (＋) തിരഞ്ഞെടുക്കുക.</p>
             </div>
           </li>
           <li class="xmas-install-step-item" data-apple-caption="3">
             <span class="xmas-step-num">3</span>
             <div>
-              <strong>Tap “Add” at the top-right — Ephphatha is ready!</strong>
+              <strong>Tap “Add” at the top-right — Ephphatha is on your Home Screen!</strong>
               <p class="lang-ml" lang="ml">മുകളിൽ വലതുവശത്തുള്ള “Add” അമർത്തുക — ഹോം സ്ക്രീനിൽ ആപ്പ് എത്തും!</p>
             </div>
           </li>

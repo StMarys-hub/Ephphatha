@@ -204,6 +204,10 @@ function handleRequest_(params, body) {
         result.data = handleSaveCohort_(ss, payload);
         break;
 
+      case 'deletecohort':
+        result.data = handleDeleteCohort_(ss, payload);
+        break;
+
       case 'syncchristmasbeacon':
         result.data = handleSyncChristmasBeacon_(ss, payload);
         break;
@@ -1174,6 +1178,20 @@ function saveCohortUnlocked_(ss, payload) {
         memIndexMap[mId] = membersSheet.getLastRow();
       }
     });
+
+    // Remove departed members recorded in removedMemberIds (bottom-up deletion)
+    if (cohort.removedMemberIds && typeof cohort.removedMemberIds === 'object') {
+      var activeIdSet = {};
+      cohort.members.forEach(function(member) { activeIdSet[String(member.id)] = true; });
+      var freshMemData = membersSheet.getDataRange().getValues();
+      for (var rm = freshMemData.length - 1; rm >= 1; rm--) {
+        var rmInvite = String(getColVal_(freshMemData[rm], mMap, ['invite_code', 'code'], '')).toUpperCase().trim();
+        var rmId = String(getColVal_(freshMemData[rm], mMap, ['member_id', 'id'], ''));
+        if (rmInvite === inviteCode && cohort.removedMemberIds[rmId] && !activeIdSet[rmId]) {
+          membersSheet.deleteRow(rm + 1);
+        }
+      }
+    }
   }
 
   // Upsert Reflections
@@ -1261,6 +1279,67 @@ function handleSaveCohort_(ss, payload) {
   lock.waitLock(10000);
   try {
     return saveCohortUnlocked_(ss, payload);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * 5a. DELETE AN EMPTY COHORT (Strict Empty-Cohort Guard under ScriptLock)
+ * Refuses deletion if any member other than requesterMemberId still exists.
+ */
+function handleDeleteCohort_(ss, payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var inviteCode = String(payload.inviteCode || payload.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
+    var requesterId = String(payload.requesterMemberId || '').trim();
+    if (!inviteCode) {
+      throw new Error('Missing cohort inviteCode');
+    }
+
+    var membersSheet = ss.getSheetByName(SHEET_NAMES.MEMBERS);
+    var mData = membersSheet.getDataRange().getValues();
+    var mMap = getColumnMap_(membersSheet);
+    var otherMemberCount = 0;
+
+    for (var m = 1; m < mData.length; m++) {
+      var mInvite = String(getColVal_(mData[m], mMap, ['invite_code', 'code'], '')).toUpperCase().trim();
+      if (mInvite === inviteCode) {
+        var mId = String(getColVal_(mData[m], mMap, ['member_id', 'id'], '')).trim();
+        if (mId && mId !== requesterId) {
+          otherMemberCount++;
+        }
+      }
+    }
+
+    if (otherMemberCount > 0) {
+      return {
+        deleted: false,
+        reason: 'not_empty',
+        remainingMembersCount: otherMemberCount
+      };
+    }
+
+    var deleteRowsByCode_ = function(sheetName) {
+      var sheet = ss.getSheetByName(sheetName);
+      if (!sheet) return;
+      var data = sheet.getDataRange().getValues();
+      var map = getColumnMap_(sheet);
+      for (var i = data.length - 1; i >= 1; i--) {
+        var code = String(getColVal_(data[i], map, ['invite_code', 'code'], '')).toUpperCase().trim();
+        if (code === inviteCode) {
+          sheet.deleteRow(i + 1);
+        }
+      }
+    };
+
+    deleteRowsByCode_(SHEET_NAMES.MEMBERS);
+    deleteRowsByCode_(SHEET_NAMES.REFLECTIONS);
+    deleteRowsByCode_(SHEET_NAMES.PRAYERS);
+    deleteRowsByCode_(SHEET_NAMES.COHORTS);
+
+    return { deleted: true, inviteCode: inviteCode };
   } finally {
     lock.releaseLock();
   }
