@@ -28,6 +28,7 @@ import {
   publishCohortPrayerRequest,
   publishCohortReflection,
   purgeLegacyPrototypeFellowships,
+  renameActiveCohort,
   setActiveCohortCode,
   supportCohortItem,
   syncMemberProgressToActiveCohort
@@ -398,11 +399,22 @@ async function initGoogleSheetsSyncOnBoot() {
         if (cloudRes.user?.activeCohortCode && !getActiveCohortCode()) {
           setActiveCohortCode(cloudRes.user.activeCohortCode);
         }
+        const restoredCode = getActiveCohortCode() || cloudRes.user?.activeCohortCode || '';
+        if (cloudRes.cohort && cloudRes.cohort.inviteCode) {
+          await putRecord('fellowships', {
+            id: `cohort_${cloudRes.cohort.inviteCode}`,
+            schemaVersion: 3,
+            ...cloudRes.cohort
+          });
+        } else if (restoredCode) {
+          await fetchCohortByInviteCode(restoredCode).catch(() => {});
+        }
         restoreUserSettingsFromCloudProfile(cloudRes.user);
         refreshGraceStreakHeader();
         renderCurriculumMapView();
         renderDayHeroCard(appState.scheduleByDay[appState.selectedDay]);
         renderHomeDashboardView();
+        renderFellowshipView();
         const note = document.getElementById('user-profile-status-note');
         if (note) {
           note.textContent = `✓ Cloud Sync Active: ${userName} (${cloudRes.completedCount} days synced)`;
@@ -2008,6 +2020,13 @@ function formatRelativeDateShort(isoStr) {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+function getInitialsMonogram(name = '', fallback = 'FG') {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return fallback;
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
 function renderFellowshipView() {
   const gatewayPanel = document.getElementById('fellowship-gateway-panel');
   const activeWorkspace = document.getElementById('fellowship-active-workspace');
@@ -2030,7 +2049,7 @@ function renderFellowshipView() {
     previewCodeEl.textContent = appState.previewCohortCode;
   }
 
-  // Render quick-switcher for any cohorts previously joined on this device
+  // Render quick-switcher for any groups previously joined on this device (Name-first!)
   const allSavedCohorts = getAllRecordsSync('fellowships').filter(c => c.schemaVersion >= 3 && c.inviteCode);
   const switcherWrap = document.getElementById('my-cohorts-switcher-wrap');
   const switcherPills = document.getElementById('my-cohorts-pills');
@@ -2041,14 +2060,27 @@ function renderFellowshipView() {
       allSavedCohorts.forEach(c => {
         const pill = document.createElement('button');
         pill.type = 'button';
-        pill.className = `verse-pill ${c.inviteCode === getActiveCohortCode() ? 'active' : ''}`;
-        pill.textContent = `${c.cohortName} (${c.inviteCode})`;
-        pill.addEventListener('click', async () => {
+        pill.className = `cohort-switcher-pill ${c.inviteCode === getActiveCohortCode() ? 'active' : ''}`;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'cohort-switcher-name';
+        nameSpan.textContent = decodeEntitiesForTextContent(c.cohortName || `Group ${c.inviteCode}`);
+
+        const codeSpan = document.createElement('span');
+        codeSpan.className = 'cohort-switcher-code';
+        codeSpan.textContent = c.inviteCode;
+
+        pill.appendChild(nameSpan);
+        pill.appendChild(codeSpan);
+        pill.addEventListener('click', () => {
           setActiveCohortCode(c.inviteCode);
           appState.forceShowCohortGateway = false;
           showCohortGatewayAlert('');
-          await fetchCohortByInviteCode(c.inviteCode);
-          renderFellowshipView();
+          renderFellowshipView(); // Instant 0ms switch from local cache
+          fetchCohortByInviteCode(c.inviteCode).then(() => renderFellowshipView()).catch(() => {});
+          if (appState.userProfile) {
+            syncUserDataToGoogleSheet({ ...appState.userProfile, activeCohortCode: c.inviteCode }, getAllRecordsMapSync('progress')).catch(() => {});
+          }
         });
         switcherPills.appendChild(pill);
       });
@@ -2069,16 +2101,20 @@ function renderFellowshipView() {
     return;
   }
 
-  // Show Active Isolated Cohort Workspace
+  // Show Active Social Group Workspace (Name-first hero!)
   gatewayPanel.classList.add('hidden');
   activeWorkspace.classList.remove('hidden');
 
-  setText('fellowship-cohort-title', decodeEntitiesForTextContent(activeCohort.cohortName));
+  const resolvedGroupName = decodeEntitiesForTextContent(activeCohort.cohortName || `Fellowship Group`);
+  setText('fellowship-cohort-title', resolvedGroupName);
+  setText('fellowship-cohort-avatar', getInitialsMonogram(resolvedGroupName, 'FG'));
   setText('fellowship-invite-code', activeCohort.inviteCode);
-  setText(
-    'cohort-sync-status-badge',
-    navigator.onLine ? `🔒 Isolated • Online Synced` : `🔒 Isolated • Offline Cache`
-  );
+
+  const syncBadgeEl = document.getElementById('cohort-sync-status-badge');
+  if (syncBadgeEl) {
+    syncBadgeEl.textContent = navigator.onLine ? '● Online' : '● Offline';
+    syncBadgeEl.classList.toggle('is-offline', !navigator.onLine);
+  }
 
   const daySchedule = appState.scheduleByDay[appState.selectedDay];
   const refTag = daySchedule?.readings?.narrative || `Day ${appState.selectedDay}`;
@@ -2088,52 +2124,103 @@ function renderFellowshipView() {
   const reflections = Array.isArray(activeCohort.reflections) ? activeCohort.reflections : [];
   const prayers = Array.isArray(activeCohort.prayers) ? activeCohort.prayers : [];
 
+  setText('cohort-member-summary', `${members.length} ${members.length === 1 ? 'member' : 'members'}`);
   setText('count-cohort-members', String(members.length));
   setText('count-cohort-reflections', String(reflections.length));
   setText('count-cohort-prayers', String(prayers.length));
 
-  // 1. Render Cohort Members & Progress Sync Grid
+  const avgDone = members.length > 0
+    ? Math.round(members.reduce((sum, m) => sum + Number(m.completedDaysCount || 0), 0) / members.length)
+    : 0;
+  setText('cohort-group-stats', members.length > 1
+    ? `Group avg: ${avgDone}/365 days • Auto-synced`
+    : `Your progress syncs automatically`);
+
+  // 1. Render Social Member Progress Cards
   const membersGrid = document.getElementById('fellowship-members-grid');
   if (membersGrid) {
     membersGrid.textContent = '';
     if (members.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-stream-state';
-      empty.textContent = 'No members in this cohort yet. Share your invitation code above to invite fellow pilgrims.';
+      empty.textContent = 'No members yet. Tap "Invite" above to share your group link or invite code.';
       membersGrid.appendChild(empty);
     } else {
       members.forEach(member => {
-        const card = document.createElement('div');
-        card.className = 'member-card';
-
-        const top = document.createElement('div');
-        const nameEl = document.createElement('h4');
         const isSelf = member.id === identity.memberId;
-        nameEl.textContent = `${decodeEntitiesForTextContent(member.name)}${isSelf ? ' (You)' : ''}`;
+        const memberName = decodeEntitiesForTextContent(member.name || 'Pilgrim Member');
+        const completedCount = Math.max(0, Math.min(365, Number(member.completedDaysCount || 0)));
+        const pct = Math.max(0, Math.min(100, Math.round((completedCount / 365) * 100)));
+        const streak = Number(member.streakDays || 0);
+        const curDay = Number(member.currentDay || 1);
+
+        const card = document.createElement('div');
+        card.className = `member-card ${isSelf ? 'is-self' : ''}`;
+
+        // Top row: Avatar + Name/Role + Day Pill
+        const topRow = document.createElement('div');
+        topRow.className = 'member-card-top';
+
+        const avatar = document.createElement('div');
+        avatar.className = `member-avatar ${isSelf ? 'is-self' : ''}`;
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.textContent = getInitialsMonogram(memberName, 'PM');
+
+        const info = document.createElement('div');
+        info.className = 'member-info';
+
+        const nameRow = document.createElement('div');
+        nameRow.className = 'member-name-row';
+        const nameEl = document.createElement('h4');
+        nameEl.textContent = memberName;
+        nameRow.appendChild(nameEl);
+        if (isSelf) {
+          const youTag = document.createElement('span');
+          youTag.className = 'member-you-pill';
+          youTag.textContent = 'You';
+          nameRow.appendChild(youTag);
+        }
 
         const roleEl = document.createElement('div');
-        roleEl.style.fontSize = '0.76rem';
-        roleEl.style.color = 'var(--text-secondary)';
-        roleEl.textContent = decodeEntitiesForTextContent(member.role || 'Pilgrim Member');
+        roleEl.className = 'member-role-line';
+        roleEl.textContent = decodeEntitiesForTextContent(member.role || 'Member');
 
-        const statusBadge = document.createElement('span');
-        statusBadge.className = 'crypto-badge';
-        statusBadge.style.display = 'inline-block';
-        statusBadge.style.marginTop = '6px';
-        statusBadge.textContent = `${decodeEntitiesForTextContent(member.activityStatus || 'Active')} • ${member.completedDaysCount || 0}/365 Done • 🔥 ${member.streakDays || 0}d`;
+        info.appendChild(nameRow);
+        info.appendChild(roleEl);
 
-        top.appendChild(nameEl);
-        top.appendChild(roleEl);
-        top.appendChild(statusBadge);
+        const dayPill = document.createElement('span');
+        dayPill.className = 'member-day-pill';
+        dayPill.textContent = `Day ${curDay}`;
 
+        topRow.appendChild(avatar);
+        topRow.appendChild(info);
+        topRow.appendChild(dayPill);
+
+        // Middle: Clean 365-day progress bar + crisp stats
+        const progWrap = document.createElement('div');
+        progWrap.className = 'member-progress-wrap';
+
+        const progTrack = document.createElement('div');
+        progTrack.className = 'member-progress-track';
+        const progFill = document.createElement('div');
+        progFill.className = 'member-progress-fill';
+        progFill.style.width = `${Math.max(pct, completedCount > 0 ? 3 : 0)}%`;
+        progTrack.appendChild(progFill);
+
+        const progMeta = document.createElement('div');
+        progMeta.className = 'member-progress-meta';
+        progMeta.textContent = `${completedCount}/365 days (${pct}%) • 🔥 ${streak}d streak`;
+
+        progWrap.appendChild(progTrack);
+        progWrap.appendChild(progMeta);
+
+        // Footer: Encourage button + status
         const bottom = document.createElement('div');
-        bottom.style.display = 'flex';
-        bottom.style.justifyContent = 'space-between';
-        bottom.style.alignItems = 'center';
+        bottom.className = 'member-card-footer';
 
         const encourageBtn = document.createElement('button');
         encourageBtn.type = 'button';
-        encourageBtn.className = 'verse-icon-btn';
+        encourageBtn.className = 'verse-icon-btn member-encourage-btn';
         encourageBtn.textContent = `🙏 Encourage (${member.encouragements || 0})`;
         encourageBtn.addEventListener('click', async () => {
           const res = await supportCohortItem('ENCOURAGE_MEMBER', member.id);
@@ -2141,13 +2228,15 @@ function renderFellowshipView() {
           renderFellowshipView();
         });
 
-        const updatedTag = document.createElement('span');
-        updatedTag.className = 'stream-meta-tag';
-        updatedTag.textContent = `Day ${member.currentDay || 1}`;
+        const statusTag = document.createElement('span');
+        statusTag.className = 'stream-meta-tag';
+        statusTag.textContent = decodeEntitiesForTextContent(member.activityStatus || 'Active');
 
         bottom.appendChild(encourageBtn);
-        bottom.appendChild(updatedTag);
-        card.appendChild(top);
+        bottom.appendChild(statusTag);
+
+        card.appendChild(topRow);
+        card.appendChild(progWrap);
         card.appendChild(bottom);
         membersGrid.appendChild(card);
       });
@@ -4532,6 +4621,13 @@ async function executeCloudLoginAndRestore(displayNameOrId, options = {}) {
 
       if (cloudRes.user?.activeCohortCode) {
         setActiveCohortCode(cloudRes.user.activeCohortCode);
+        if (cloudRes.cohort && cloudRes.cohort.inviteCode === cloudRes.user.activeCohortCode) {
+          await putRecord('fellowships', {
+            id: `cohort_${cloudRes.cohort.inviteCode}`,
+            schemaVersion: 3,
+            ...cloudRes.cohort
+          });
+        }
         await fetchCohortByInviteCode(cloudRes.user.activeCohortCode).catch(() => {});
       }
 
@@ -4539,6 +4635,7 @@ async function executeCloudLoginAndRestore(displayNameOrId, options = {}) {
       refreshGraceStreakHeader();
       renderCurriculumMapView();
       renderDayHeroCard(appState.scheduleByDay[appState.selectedDay]);
+      renderFellowshipView();
       pushTelemetryLog('CLOUD_LOGIN_RESTORED', `Restored ${cloudRes.completedCount} completed days & active cohort for ${cloudRes.user.displayName}`);
 
       const note = document.getElementById('user-profile-status-note');
@@ -4758,12 +4855,16 @@ function bindFellowshipModuleEvents() {
   // 1. Join Existing Cohort by Code
   document.getElementById('form-join-cohort')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn?.disabled) return;
     const codeVal = document.getElementById('input-join-cohort-code')?.value || '';
     const nameVal = document.getElementById('input-join-member-name')?.value || '';
     const roleVal = document.getElementById('input-join-member-role')?.value || '';
 
+    if (submitBtn) submitBtn.disabled = true;
     try {
-      showCohortGatewayAlert('Validating invitation code and syncing cohort...', false);
+      showCohortGatewayAlert('Finding your group and syncing...', false);
       const res = await joinExistingCohortByCode({
         inviteCode: codeVal,
         memberName: nameVal,
@@ -4777,9 +4878,14 @@ function bindFellowshipModuleEvents() {
       showCohortGatewayAlert('');
       if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
       renderFellowshipView();
+      if (appState.userProfile) {
+        syncUserDataToGoogleSheet({ ...appState.userProfile, activeCohortCode: res.cohort.inviteCode }, getAllRecordsMapSync('progress')).catch(() => {});
+      }
       pushTelemetryLog('COHORT_JOINED', `Joined isolated cohort ${res.cohort.inviteCode} (${res.cohort.cohortName})`);
     } catch (err) {
-      showCohortGatewayAlert(err.message || 'Could not join cohort.', true);
+      showCohortGatewayAlert(err.message || 'Could not join group.', true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
@@ -4790,17 +4896,22 @@ function bindFellowshipModuleEvents() {
     if (previewCodeEl) {
       previewCodeEl.textContent = appState.previewCohortCode;
     }
-    showCohortGatewayAlert(`Generated new invitation code: ${appState.previewCohortCode}. Tap "Create Cohort with This Code" to activate it.`, false);
+    showCohortGatewayAlert(`New invite code ready: ${appState.previewCohortCode}. Enter a Group Name and tap "Create Group".`, false);
   });
 
-  // 2. Create Brand-New Isolated Cohort
+  // 2. Create Brand-New Named Group
   document.getElementById('form-create-cohort')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn?.disabled) return;
     const cohortNameVal = document.getElementById('input-create-cohort-name')?.value || '';
     const nameVal = document.getElementById('input-create-member-name')?.value || '';
     const roleVal = document.getElementById('input-create-member-role')?.value || '';
 
+    if (submitBtn) submitBtn.disabled = true;
     try {
+      showCohortGatewayAlert('Creating and saving your group...', false);
       const res = await createNewCohortInstance({
         cohortName: cohortNameVal,
         memberName: nameVal,
@@ -4815,41 +4926,58 @@ function bindFellowshipModuleEvents() {
       if (nameField) nameField.value = '';
       if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
       renderFellowshipView();
+      if (appState.userProfile) {
+        syncUserDataToGoogleSheet({ ...appState.userProfile, activeCohortCode: res.cohort.inviteCode }, getAllRecordsMapSync('progress')).catch(() => {});
+      }
       pushTelemetryLog('COHORT_CREATED', `Created new isolated cohort ${res.cohort.inviteCode} (${res.cohort.cohortName})`);
     } catch (err) {
-      showCohortGatewayAlert(err.message || 'Could not create cohort.', true);
+      showCohortGatewayAlert(err.message || 'Could not create group.', true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
-  // 2b. 1-Tap Instant New Cohort Code Generator inside Active Cohort Header
-  document.getElementById('btn-instant-new-cohort-code')?.addEventListener('click', async () => {
-    const newCode = generateUniqueInviteCode(6);
-    const identity = getLocalMemberIdentity();
+  // 2b. Inline Group Rename Flow inside Active Workspace Header
+  const renameForm = document.getElementById('form-rename-cohort');
+  const renameInput = document.getElementById('input-rename-cohort');
+  document.getElementById('btn-edit-cohort-name')?.addEventListener('click', () => {
+    const code = getActiveCohortCode();
+    const cohort = code ? getRecordSync('fellowships', `cohort_${code}`) : null;
+    if (renameInput) {
+      const currentName = decodeEntitiesForTextContent(cohort?.cohortName || '');
+      renameInput.value = /^Fellowship Cohort [A-Z0-9]{6,10}$/i.test(currentName) ? '' : currentName;
+    }
+    renameForm?.classList.remove('hidden');
+    renameInput?.focus();
+  });
+  document.getElementById('btn-cancel-rename-cohort')?.addEventListener('click', () => {
+    renameForm?.classList.add('hidden');
+  });
+  renameInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') renameForm?.classList.add('hidden');
+  });
+  renameForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!renameInput) return;
+    const submitBtn = renameForm.querySelector('button[type="submit"]');
+    if (submitBtn?.disabled) return;
+    if (submitBtn) submitBtn.disabled = true;
     try {
-      const res = await createNewCohortInstance({
-        cohortName: `Fellowship Cohort ${newCode}`,
-        memberName: identity.name || 'Pilgrim Founder',
-        memberRole: identity.role || '',
-        preferredInviteCode: newCode,
-        progressMetrics: getCurrentProgressMetrics()
-      });
-      appState.forceShowCohortGateway = false;
-      appState.previewCohortCode = generateUniqueInviteCode(6);
+      const res = await renameActiveCohort(renameInput.value);
+      renameForm.classList.add('hidden');
       if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
       renderFellowshipView();
-      const btn = document.getElementById('btn-instant-new-cohort-code');
-      if (btn) {
-        btn.textContent = `✓ New: ${res.cohort.inviteCode}`;
-        setTimeout(() => { btn.textContent = '🎲 New Code'; }, 2200);
-      }
-      pushTelemetryLog('COHORT_CREATED', `Generated new isolated cohort code ${res.cohort.inviteCode}`);
+      pushTelemetryLog('COHORT_RENAMED', `Renamed group ${res.cohort.inviteCode} to "${res.cohort.cohortName}"`);
     } catch (err) {
-      alert(err.message || 'Could not generate new cohort code.');
+      alert(err.message || 'Could not rename group.');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
   // 3. Switch / Open Cohort Gateway & Cancel Gateway
   document.getElementById('btn-switch-cohort')?.addEventListener('click', () => {
+    renameForm?.classList.add('hidden');
     appState.forceShowCohortGateway = true;
     showCohortGatewayAlert('');
     renderFellowshipView();
@@ -4861,16 +4989,18 @@ function bindFellowshipModuleEvents() {
   });
 
   // 4. Copy Invitation Code & Share Invite Link
-  document.getElementById('btn-copy-cohort-code')?.addEventListener('click', async (e) => {
+  document.getElementById('btn-copy-cohort-code')?.addEventListener('click', async () => {
     const code = getActiveCohortCode();
     if (!code) return;
-    const btn = e.currentTarget;
+    const fb = document.getElementById('cohort-copy-feedback');
     try {
       await navigator.clipboard.writeText(code);
-      btn.textContent = `✓ Copied ${code}`;
-      setTimeout(() => { btn.textContent = '📋 Copy Code'; }, 2000);
+      if (fb) {
+        fb.textContent = '✓ Copied';
+        setTimeout(() => { fb.textContent = '📋'; }, 1800);
+      }
     } catch (_) {
-      btn.textContent = `Code: ${code}`;
+      if (fb) fb.textContent = code;
     }
   });
 
@@ -4878,9 +5008,9 @@ function bindFellowshipModuleEvents() {
     const code = getActiveCohortCode();
     if (!code) return;
     const cohort = getRecordSync('fellowships', `cohort_${code}`);
-    const cName = cohort?.cohortName || `Cohort ${code}`;
+    const cName = cohort?.cohortName || `Fellowship Group`;
     const shareUrl = `${window.location.origin}${window.location.pathname}?cohort=${encodeURIComponent(code)}&cohortName=${encodeURIComponent(cName)}`;
-    const shareText = `Join our "${cName}" Bible in a Year Fellowship on Ephphatha using Invitation Code: ${code}`;
+    const shareText = `Join our "${cName}" Bible in a Year group on Ephphatha using Invite Code: ${code}`;
 
     if (navigator.share) {
       try {
@@ -4892,8 +5022,8 @@ function bindFellowshipModuleEvents() {
       await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
       const btn = document.getElementById('btn-share-cohort-invite');
       if (btn) {
-        btn.textContent = '✓ Invite Copied';
-        setTimeout(() => { btn.textContent = '📤 Share'; }, 2000);
+        btn.textContent = '✓ Copied';
+        setTimeout(() => { btn.textContent = '📤 Invite'; }, 2000);
       }
     } catch (_) { /* ignore */ }
   });
@@ -4916,7 +5046,9 @@ function bindFellowshipModuleEvents() {
     btn.addEventListener('click', () => {
       const targetTab = btn.getAttribute('data-cohort-tab') || 'members';
       document.querySelectorAll('[data-cohort-tab]').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-cohort-tab') === targetTab);
+        const isActive = b.getAttribute('data-cohort-tab') === targetTab;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
       });
       ['members', 'reflections', 'prayers'].forEach(panelKey => {
         const panelEl = document.getElementById(`cohort-panel-${panelKey}`);

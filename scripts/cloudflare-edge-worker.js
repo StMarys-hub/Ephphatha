@@ -374,6 +374,7 @@ export default {
           schemaVersion: 3,
           inviteCode: rawCode,
           cohortName: sanitizeEdgeString(incoming.cohortName, 64) || `Cohort ${rawCode}`,
+          cohortNameUpdatedAt: sanitizeEdgeString(incoming.cohortNameUpdatedAt, 40) || new Date().toISOString(),
           createdAt: sanitizeEdgeString(incoming.createdAt, 40) || new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           members: Array.isArray(incoming.members)

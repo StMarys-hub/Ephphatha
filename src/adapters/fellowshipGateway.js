@@ -277,10 +277,29 @@ export function mergeCohortSnapshots(localCohort, remoteCohort) {
     }
   }
 
+  const isGenericName = (n, code) => {
+    const s = String(n || '').trim();
+    return !s || s.toLowerCase() === `fellowship cohort ${String(code || '').toLowerCase()}`;
+  };
+  const localName = localCohort.cohortName || '';
+  const remoteName = remoteCohort.cohortName || '';
+  const localNameTs = localCohort.cohortNameUpdatedAt || '';
+  const remoteNameTs = remoteCohort.cohortNameUpdatedAt || '';
+  let resolvedCohortName = remoteName || localName;
+  let resolvedNameTs = remoteNameTs || localNameTs;
+  if (localNameTs && (!remoteNameTs || localNameTs >= remoteNameTs) && !isGenericName(localName, localCohort.inviteCode)) {
+    resolvedCohortName = localName;
+    resolvedNameTs = localNameTs;
+  } else if (isGenericName(remoteName, localCohort.inviteCode) && !isGenericName(localName, localCohort.inviteCode)) {
+    resolvedCohortName = localName;
+    resolvedNameTs = localNameTs || new Date().toISOString();
+  }
+
   return {
     ...remoteCohort,
     ...localCohort,
-    cohortName: remoteCohort.cohortName || localCohort.cohortName,
+    cohortName: resolvedCohortName,
+    cohortNameUpdatedAt: resolvedNameTs,
     updatedAt: new Date().toISOString(),
     members: Array.from(membersMap.values()).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')),
     reflections: Array.from(reflectionsMap.values()).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
@@ -377,13 +396,27 @@ export async function persistAndSyncCohort(cohort, mutationType = 'COHORT_SYNC')
   notifyCohortListeners(cohort, 'LOCAL_WRITE');
 
   // Push updates directly to Google Sheets Master DB for persistent multi-user sync
-  syncCohortToGoogleSheet(cohort).then(updated => {
+  // Await critical lifecycle mutations (create / join / rename) so cloud state is guaranteed saved before returning
+  const sheetPromise = syncCohortToGoogleSheet(cohort).then(async (updated) => {
     if (updated) {
       const merged = mergeCohortSnapshots(cohort, updated);
-      putRecord('fellowships', merged);
+      await putRecord('fellowships', merged);
       notifyCohortListeners(merged, 'GOOGLE_SHEETS_SYNC');
+      return merged;
     }
-  }).catch(() => {});
+    return null;
+  }).catch(() => null);
+
+  const isCriticalMutation = mutationType === 'CREATE_COHORT' || mutationType === 'JOIN_COHORT' || mutationType === 'COHORT_RENAMED';
+  if (isCriticalMutation && navigator.onLine) {
+    const syncedFromSheet = await Promise.race([
+      sheetPromise,
+      new Promise(resolve => setTimeout(() => resolve(null), 6000))
+    ]);
+    if (syncedFromSheet) {
+      cohort = syncedFromSheet;
+    }
+  }
 
   const accessToken = await deriveCohortAccessToken(check.code);
   const signedEnvelope = await signSyncPayload({
@@ -501,6 +534,7 @@ export async function createNewCohortInstance({
     schemaVersion: 3,
     inviteCode,
     cohortName: cleanCohortName,
+    cohortNameUpdatedAt: nowIso,
     createdAt: nowIso,
     updatedAt: nowIso,
     createdByMemberId: identity.memberId,
@@ -577,6 +611,26 @@ export async function joinExistingCohortByCode({
 
   setActiveCohortCode(check.code);
   return persistAndSyncCohort(cohort, 'JOIN_COHORT');
+}
+
+/**
+ * 4b. RENAME ACTIVE COHORT (Syncs across local cache, BroadcastChannel, Edge Worker & Google Sheets)
+ */
+export async function renameActiveCohort(rawNewName) {
+  const code = getActiveCohortCode();
+  if (!code) throw new Error('No active group selected.');
+
+  const cohort = getRecordSync('fellowships', `cohort_${code}`);
+  if (!cohort) throw new Error('Active group not found.');
+
+  const cleanName = decodeEntitiesForTextContent(sanitizeUserString(String(rawNewName || '').trim(), 'cohort_name')).slice(0, 64);
+  if (!cleanName || cleanName.length < 2) {
+    throw new Error('Please enter a group name (at least 2 characters).');
+  }
+
+  cohort.cohortName = cleanName;
+  cohort.cohortNameUpdatedAt = new Date().toISOString();
+  return persistAndSyncCohort(cohort, 'COHORT_RENAMED');
 }
 
 /**
