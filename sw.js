@@ -1,11 +1,11 @@
 /**
- * EPHPHATHA SERVICE WORKER (v3.8.3)
+ * EPHPHATHA SERVICE WORKER (v3.8.4)
  * - HTML / JS / CSS: Network-First with Offline Cache Fallback (prevents HTML/JS/CSS version mismatch on deploys)
  * - Fonts / Images / JSON vaults: Stale-While-Revalidate with normalized cache keys
  *   (strips `?v=` query parameter so precached and versioned asset requests map identically)
  */
 
-const CACHE_NAME = 'ephphatha-sanctuary-v3.8.3';
+const CACHE_NAME = 'ephphatha-sanctuary-v3.8.4';
 const CORE_ASSETS = [
   './',
   './index.html',

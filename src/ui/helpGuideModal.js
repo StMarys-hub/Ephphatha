@@ -61,7 +61,7 @@ const HELP_COPY = {
       {
         num: '1',
         title: 'Start on Day 1 — Any Day of the Year',
-        body: 'You don’t have to wait for January 1. Tap <strong>Reading</strong> at the bottom and start with Day 1 (just 2–3 short passages a day).'
+        body: 'You don’t have to wait for January 1. Tap <strong>Reading</strong> at the bottom and start with Day 1 (just 2–3 short passages a day), or set your own <strong>Start Date</strong> in <strong>⚙️ Settings</strong>.'
       },
       {
         num: '2',
@@ -75,18 +75,18 @@ const HELP_COPY = {
       },
       {
         num: '4',
-        title: 'Make It a Family or Friend Habit',
-        body: 'Save favorite verses with the Bookmark or Note icon, write a short prayer note at the bottom of the page, or read together with family using <strong>Fellowship</strong>.'
+        title: 'Walk Together in a Fellowship Group',
+        body: 'Save favorite verses with the Bookmark or Note icon, or open <strong>Fellowship</strong> to start a named family or parish group, invite others with a code or link, encourage each other’s progress, and share prayers.'
       }
     ],
     optionsCards: [
-      { icon: '🏠', title: 'Home', body: 'Quick start for today’s reading, audio, Special Editions, your progress bar, Share, and Help.' },
+      { icon: '🏠', title: 'Home', body: 'Quick start for today’s reading, audio, Special Editions, your progress bar, Share (with A4 QR poster), and Help.' },
       { icon: '📖', title: 'Reading', body: 'Your daily 365-day passages, short historical notes, prayer journal, and audio player.' },
-      { icon: '🔍', title: 'Bible (73 Books)', body: 'Search and read any book or chapter in the Old & New Testaments.' },
-      { icon: '📅', title: '365 Plan', body: 'View all 12 Periods, your completed day checkmarks, and Era Milestone Cards.' },
-      { icon: '🤝', title: 'Fellowship', body: 'Join or start a small family or parish group with an invite code to share prayers.' },
+      { icon: '🔍', title: 'Bible (73 Books)', body: 'Search and read any book or chapter in the Old & New Testaments in English, Malayalam, or side-by-side.' },
+      { icon: '📅', title: '365 Plan', body: 'View all 12 Periods, your completed day checkmarks, Era Milestone Cards, and printable 365-day schedule.' },
+      { icon: '🤝', title: 'Fellowship Groups', body: 'Start a named family or parish group (or join by invite code) to track progress together, rename your group anytime (✏️), and share reflections &amp; prayers.' },
       { icon: '🔖', title: 'Saved', body: 'All your bookmarked verses and notes in one place—tap any item to jump straight back.' },
-      { icon: '⚙️', title: 'Top Bar (AA • ☀️ • ? • ⚙️)', body: 'Resize text (<code>AA</code>), switch Light/Dark theme (<code>☀️</code>), open this Guide (<code>?</code>), or change Bible version, fonts, daily reminders &amp; Share (<code>⚙️</code>).' }
+      { icon: '⚙️', title: 'Top Bar (👤 • AA • ☀️ • ? • ⚙️)', body: 'Sign in &amp; back up progress (<code>👤</code>), resize text (<code>AA</code>), switch Light/Dark theme (<code>☀️</code>), open this Guide (<code>?</code>), or customize Bible version, fonts, start date &amp; reminders (<code>⚙️</code>).' }
     ],
     tipsCards: [
       {
@@ -98,6 +98,11 @@ const HELP_COPY = {
         icon: '🔊',
         title: 'Listen Continuously, Verse by Verse',
         body: 'Tap the speaker icon on any verse to hear it read aloud in English or Malayalam—it automatically continues to the next verse so kids and seniors can listen comfortably.'
+      },
+      {
+        icon: '☁️',
+        title: 'Save &amp; Restore Progress on Any Device',
+        body: 'Tap the <strong>👤 Profile</strong> icon in the top bar to sign in once. Your completed days, streak, settings, and Fellowship group stay synced if you switch phones or reconnect later.'
       },
       {
         icon: '🔔',
@@ -178,7 +183,7 @@ const HELP_COPY = {
       {
         num: '1',
         title: 'ഇന്നുതന്നെ Day 1 മുതൽ തുടങ്ങാം',
-        body: 'ജനുവരി 1 വരെ കാത്തിരിക്കേണ്ട. താഴെയുള്ള <strong>Reading</strong> ബട്ടണിൽ തൊട്ട് Day 1 തുറക്കുക. ദിവസവും 2–3 ചെറിയ വായനകൾ മാത്രമേയുള്ളൂ.'
+        body: 'ജനുവരി 1 വരെ കാത്തിരിക്കേണ്ട. താഴെയുള്ള <strong>Reading</strong> ബട്ടണിൽ തൊട്ട് Day 1 തുറക്കുക (ദിവസവും 2–3 ചെറിയ വായനകൾ മാത്രം). വേണമെങ്കിൽ <strong>⚙️ Settings</strong>-ൽ നിങ്ങളുടെ തുടക്കത്തീയതി (Start Date) ക്രമീകരിക്കാം.'
       },
       {
         num: '2',
@@ -192,18 +197,18 @@ const HELP_COPY = {
       },
       {
         num: '4',
-        title: 'കുടുംബത്തോടൊപ്പം വായിക്കാം',
-        body: 'ഇഷ്ടപ്പെട്ട വചനങ്ങൾ ബുക്ക്‌മാർക്ക് ചെയ്ത് <strong>Saved</strong>-ൽ സൂക്ഷിക്കാം, ചെറിയ പ്രാർത്ഥനാ കുറിപ്പ് എഴുതാം, അല്ലെങ്കിൽ <strong>Fellowship</strong> വഴി കുടുംബാംഗങ്ങളോടൊപ്പം ഒരുമിച്ച് വായിക്കാം.'
+        title: 'കുടുംബത്തോടൊപ്പം ഗ്രൂപ്പായി വായിക്കാം',
+        body: 'ഇഷ്ടപ്പെട്ട വചനങ്ങൾ ബുക്ക്‌മാർക്ക് ചെയ്ത് <strong>Saved</strong>-ൽ സൂക്ഷിക്കാം; അല്ലെങ്കിൽ <strong>Fellowship</strong>-ൽ കുടുംബത്തിനോ ഇടവകയ്ക്കോ പേരുള്ള ഒരു ഗ്രൂപ്പ് തുടങ്ങി, കോഡ് വഴി എല്ലാവരെയും ചേർത്ത് വായനയും പ്രാർത്ഥനകളും പങ്കുവയ്ക്കാം.'
       }
     ],
     optionsCards: [
-      { icon: '🏠', title: 'Home', body: 'അന്നത്തെ വായന, ഓഡിയോ, ഇതുവരെയുള്ള പുരോഗതി, ആപ്പ് പങ്കുവയ്ക്കൽ എല്ലാം ഒറ്റനോട്ടത്തിൽ.' },
+      { icon: '🏠', title: 'Home', body: 'അന്നത്തെ വായന, ഓഡിയോ, Special Editions, ഇതുവരെയുള്ള പുരോഗതി, ആപ്പ് പങ്കുവയ്ക്കൽ (A4 QR പോസ്റ്റർ ഉൾപ്പെടെ) എല്ലാം ഒറ്റനോട്ടത്തിൽ.' },
       { icon: '📖', title: 'Reading', body: '365 ദിവസത്തെ വായനകൾ, ചരിത്ര കുറിപ്പ്, പ്രാർത്ഥനാ ഡയറി, ഓഡിയോ പ്ലെയർ.' },
-      { icon: '🔍', title: 'Bible (73 പുസ്തകങ്ങൾ)', body: 'പഴയനിയമത്തിലും പുതിയനിയമത്തിലുമുള്ള ഏത് പുസ്തകവും അധ്യായവും ഉടൻ തിരഞ്ഞു വായിക്കാം.' },
-      { icon: '📅', title: '365 Plan', body: '12 കാലഘട്ടങ്ങളും നിങ്ങൾ പൂർത്തിയാക്കിയ ദിവസങ്ങളും അഭിനന്ദന കാർഡുകളും ഇവിടെ കാണാം.' },
-      { icon: '🤝', title: 'Fellowship', body: 'കുടുംബാംഗങ്ങളോടോ സുഹൃത്തുക്കളോടോ ഒരുമിച്ച് വായിക്കാനും പ്രാർത്ഥനകൾ പങ്കുവയ്ക്കാനും.' },
+      { icon: '🔍', title: 'Bible (73 പുസ്തകങ്ങൾ)', body: 'പഴയനിയമത്തിലും പുതിയനിയമത്തിലുമുള്ള ഏത് പുസ്തകവും അധ്യായവും മലയാളത്തിലോ ഇംഗ്ലീഷിലോ ഒരുമിച്ചോ തിരഞ്ഞു വായിക്കാം.' },
+      { icon: '📅', title: '365 Plan', body: '12 കാലഘട്ടങ്ങളും പൂർത്തിയാക്കിയ ദിവസങ്ങളും അഭിനന്ദന കാർഡുകളും പ്രിന്റ് ചെയ്യാവുന്ന 365 ദിവസത്തെ ഷെഡ്യൂളും ഇവിടെ കാണാം.' },
+      { icon: '🤝', title: 'Fellowship Groups', body: 'കുടുംബത്തിനോ സുഹൃത്തുക്കൾക്കോ പേരുള്ള ഗ്രൂപ്പ് തുടങ്ങാം (അല്ലെങ്കിൽ കോഡ് വഴി ചേരാം). എപ്പോൾ വേണമെങ്കിലും ഗ്രൂപ്പിന്റെ പേര് മാറ്റാനും (✏️) പ്രാർത്ഥനകളും ധ്യാനങ്ങളും പങ്കുവയ്ക്കാനും കഴിയും.' },
       { icon: '🔖', title: 'Saved', body: 'നിങ്ങൾ സേവ് ചെയ്ത വചനങ്ങളും കുറിപ്പുകളും ഒരിടത്ത്; തൊട്ടാൽ നേരെ ആ വചനത്തിലേക്ക് പോകാം.' },
-      { icon: '⚙️', title: 'മുകളിലെ ബട്ടണുകൾ (AA • ☀️ • ? • ⚙️)', body: 'അക്ഷരവലിപ്പം കൂട്ടാൻ <code>AA</code>, പകൽ/രാത്രി തീം മാറ്റാൻ <code>☀️</code>, സഹായത്തിന് <code>?</code>, ഫോണ്ടും വിവർത്തനവും പ്രഭാത ഓർമ്മപ്പെടുത്തലും മാറ്റാൻ <code>⚙️</code>.' }
+      { icon: '⚙️', title: 'മുകളിലെ ബട്ടണുകൾ (👤 • AA • ☀️ • ? • ⚙️)', body: 'വായന സുരക്ഷിതമായി സേവ് ചെയ്യാൻ <code>👤</code>, അക്ഷരവലിപ്പം കൂട്ടാൻ <code>AA</code>, പകൽ/രാത്രി തീം മാറ്റാൻ <code>☀️</code>, സഹായത്തിന് <code>?</code>, ഫോണ്ടും വിവർത്തനവും പ്രഭാത ഓർമ്മപ്പെടുത്തലും മാറ്റാൻ <code>⚙️</code>.' }
     ],
     tipsCards: [
       {
@@ -215,6 +220,11 @@ const HELP_COPY = {
         icon: '🔊',
         title: 'വചനങ്ങൾ തുടർച്ചയായി വായിച്ചുകേൾക്കാൻ',
         body: 'ഏതെങ്കിലും വചനത്തിലെ സ്പീക്കർ ഐക്കണിൽ തൊട്ടാൽ ആ വചനം മുതൽ തുടർച്ചയായി അടുത്തടുത്ത വചനങ്ങൾ മലയാളത്തിലോ ഇംഗ്ലീഷിലോ കേൾക്കാം — കുട്ടികൾക്കും മുതിർന്നവർക്കും ഏറെ സൗകര്യപ്രദം.'
+      },
+      {
+        icon: '☁️',
+        title: 'ഫോൺ മാറിയാലും വായന നഷ്ടപ്പെടാതിരിക്കാൻ',
+        body: 'മുകളിലെ <strong>👤 Profile</strong> ഐക്കണിൽ തൊട്ട് ഒരിക്കൽ സൈൻ-ഇൻ ചെയ്തുവച്ചാൽ, നിങ്ങൾ പൂർത്തിയാക്കിയ ദിവസങ്ങളും Fellowship ഗ്രൂപ്പും ഏത് ഫോണിൽ കയറിയാലും തിരികെ ലഭിക്കും.'
       },
       {
         icon: '🔔',
