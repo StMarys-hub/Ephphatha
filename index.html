@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=4.0.0" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=4.0.2" />
 </head>
 <body>
   <!-- ========================================================================
@@ -32,11 +32,23 @@
   <header class="top-header" role="banner">
     <div class="header-inner">
       <div class="brand-cluster" id="btn-brand-home" role="button" tabindex="0" title="Return to Home Dashboard">
-        <div class="brand-emblem" aria-hidden="true" title="Alpha and Omega (Α &amp; Ω) — Revelation 22:13">
-          <svg viewBox="0 0 100 100" width="26" height="26" aria-hidden="true" style="display:block;">
-            <circle cx="50" cy="50" r="44" fill="none" stroke="#F59E0B" stroke-width="6" />
-            <text x="50" y="67" font-family="'Crimson Pro', Georgia, serif" font-size="56" font-weight="800" fill="#F59E0B" text-anchor="middle">Ω</text>
-            <text x="50" y="63" font-family="'Crimson Pro', Georgia, serif" font-size="33" font-weight="900" fill="#FFFFFF" text-anchor="middle">Α</text>
+        <div class="brand-emblem" aria-hidden="true" title="Ephphatha — Holy Spirit, Christ (Α &amp; Ω) &amp; Open Holy Bible">
+          <svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true" style="display:block;">
+            <circle cx="50" cy="50" r="46" fill="#192434" stroke="#C99A3B" stroke-width="5" />
+            <circle cx="50" cy="50" r="39" fill="none" stroke="#F6D68B" stroke-opacity="0.7" stroke-width="1.4" />
+            <!-- Holy Spirit Dove -->
+            <g transform="translate(50, 23) scale(0.55)" fill="#FFFDF8">
+              <path d="M -1,1 C -7,-3 -16,-12 -23,-10 C -19,-4 -14,1 -6,4 Z" />
+              <path d="M 1,1 C 7,-3 16,-12 23,-10 C 19,-4 14,1 6,4 Z" />
+              <path d="M -4.5,-6.5 Q 0,-10.5 4.5,-6.5 L 2.5,0 C 4.2,4.5 3.2,9.2 0,12.2 C -3.2,9.2 -4.2,4.5 -2.5,0 Z" />
+            </g>
+            <!-- Christ: Alpha & Omega -->
+            <text x="50" y="60" font-family="'Crimson Pro', Georgia, serif" font-size="37" font-weight="800" fill="#F5B942" text-anchor="middle">Ω</text>
+            <text x="50" y="55" font-family="'Crimson Pro', Georgia, serif" font-size="20" font-weight="900" fill="#FFFFFF" text-anchor="middle">Α</text>
+            <!-- Open Holy Bible -->
+            <path d="M 50,78.5 Q 36,76 23,77.5 L 25,74 Q 37,72 50,75.5 Q 63,72 75,74 L 77,77.5 Q 64,76 50,78.5 Z" fill="#C99A3B" />
+            <path d="M 49.2,76.2 Q 38,72.5 25.5,75 L 27.5,67.5 Q 39,65 49.2,70.2 Z" fill="#FFFDF7" />
+            <path d="M 50.8,76.2 Q 62,72.5 74.5,75 L 72.5,67.5 Q 61,65 50.8,70.2 Z" fill="#FFFDF7" />
           </svg>
         </div>
         <div class="brand-titles">
@@ -2217,6 +2229,6 @@
 
 
 
-  <script type="module" src="./src/ui/appBoot.js?v=4.0.0"></script>
+  <script type="module" src="./src/ui/appBoot.js?v=4.0.2"></script>
 </body>
 </html>

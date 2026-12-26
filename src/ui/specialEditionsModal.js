@@ -5,7 +5,7 @@
  */
 
 import { SPECIAL_EDITIONS } from '../domain/specialEditionsRegistry.js';
-import { setFullAppOverride } from '../domain/christmasSpecial.js';
+import { enterChristmasSpecialSession } from '../domain/christmasSpecial.js';
 
 let activeKeyDownHandler = null;
 let previousFocusEl = null;
@@ -109,7 +109,7 @@ export function openSpecialEditionsModal({ showToast = null } = {}) {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-se-launch');
       if (id === 'journey-to-bethlehem') {
-        setFullAppOverride(false);
+        enterChristmasSpecialSession();
         if (typeof showToast === 'function') {
           showToast('🌟 Opening Journey to Bethlehem (25-Day Christmas Special)…');
         }

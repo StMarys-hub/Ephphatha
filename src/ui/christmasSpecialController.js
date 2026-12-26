@@ -11,6 +11,7 @@
 import {
   CHRISTMAS_SECTIONS,
   CHRISTMAS_SPECIAL_CONFIG,
+  exitChristmasSpecialSession,
   getChristmasDayByNumber,
   getChristmasDayCardVisual,
   getChristmasSectionById,
@@ -669,6 +670,9 @@ function renderOverviewScreen({ focusSelector = null } = {}) {
           <div class="xmas-hero-kicker-row">
             <span class="xmas-special-badge">✦ CHRISTMAS SPECIAL • DECEMBER 1 – 25</span>
             <div class="xmas-hero-kicker-pills">
+              <button type="button" class="xmas-reminder-pill-btn" id="btn-xmas-return-main-app" title="Return to the 365-Day Bible in a Year Sanctuary">
+                ← 365-Day Bible
+              </button>
               <button type="button" class="xmas-reminder-pill-btn" id="btn-xmas-open-5am-reminder" title="Daily 5:00 AM Christmas reading reminder & phone alarm">
                 🔔 5:00 AM Reminder
               </button>
@@ -872,6 +876,13 @@ function bindOverviewEvents(container) {
       const dayNum = Number(btn.getAttribute('data-xmas-open'));
       openChristmasDayReader(dayNum);
     });
+  });
+
+  container.querySelector('#btn-xmas-return-main-app')?.addEventListener('click', () => {
+    exitChristmasSpecialSession();
+    clearHashCleanly();
+    showChristmasToast('📖 Returning to 365-Day Bible Sanctuary…');
+    setTimeout(() => window.location.reload(), 280);
   });
 
   container.querySelector('#btn-xmas-open-5am-reminder')?.addEventListener('click', () => {

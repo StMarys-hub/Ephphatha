@@ -1,83 +1,66 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1E293B" />
-      <stop offset="50%" stop-color="#0F172A" />
-      <stop offset="100%" stop-color="#020617" />
-    </linearGradient>
-    <radialGradient id="haloGrad" cx="50%" cy="45%" r="50%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.35" />
-      <stop offset="50%" stop-color="#818CF8" stop-opacity="0.15" />
-      <stop offset="100%" stop-color="#0F172A" stop-opacity="0" />
+    <radialGradient id="navyBg" cx="50%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#274260" />
+      <stop offset="65%" stop-color="#192434" />
+      <stop offset="100%" stop-color="#101824" />
     </radialGradient>
-    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FDE68A" />
-      <stop offset="50%" stop-color="#F59E0B" />
-      <stop offset="100%" stop-color="#D97706" />
-    </linearGradient>
-    <linearGradient id="pageGradLeft" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#F1F5F9" />
-      <stop offset="100%" stop-color="#CBD5E1" />
-    </linearGradient>
-    <linearGradient id="pageGradRight" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#CBD5E1" />
-      <stop offset="100%" stop-color="#F1F5F9" />
-    </linearGradient>
-    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="8" result="blur" />
-      <feComposite in="SourceGraphic" in2="blur" operator="over" />
-    </filter>
+    <radialGradient id="spiritGlow" cx="50%" cy="44%" r="44%">
+      <stop offset="0%" stop-color="#FCE091" stop-opacity="0.46" />
+      <stop offset="55%" stop-color="#F5B942" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#F5B942" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="doveHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF8DC" stop-opacity="0.72" />
+      <stop offset="55%" stop-color="#F8D273" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#F8D273" stop-opacity="0" />
+    </radialGradient>
   </defs>
 
-  <!-- Background Base -->
-  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
-  <rect width="504" height="504" x="4" y="4" rx="108" fill="none" stroke="url(#goldGrad)" stroke-width="3" stroke-opacity="0.4" />
+  <!-- Rounded Sanctuary App Icon Base -->
+  <rect width="512" height="512" rx="112" fill="url(#navyBg)" />
 
-  <!-- Center Halo Aura -->
-  <circle cx="256" cy="245" r="185" fill="url(#haloGrad)" />
+  <!-- Concentric Liturgical Gold Medallion Rings -->
+  <circle cx="256" cy="256" r="222" fill="url(#navyBg)" stroke="#C99A3B" stroke-width="18" />
+  <circle cx="256" cy="256" r="191" fill="none" stroke="#F6D68B" stroke-opacity="0.72" stroke-width="5.5" />
 
-  <!-- Radiance Rays from Heaven -->
-  <g stroke="url(#goldGrad)" stroke-width="2.5" stroke-linecap="round" opacity="0.6">
-    <line x1="256" y1="75" x2="256" y2="110" />
-    <line x1="210" y1="88" x2="222" y2="118" />
-    <line x1="302" y1="88" x2="290" y2="118" />
-    <line x1="172" y1="120" x2="194" y2="142" />
-    <line x1="340" y1="120" x2="318" y2="142" />
+  <!-- Radiant Illumination Glow -->
+  <circle cx="256" cy="256" r="185" fill="url(#spiritGlow)" />
+
+  <!-- 7 Golden Rays of the Holy Spirit -->
+  <g stroke="#F5C65C" stroke-opacity="0.38" stroke-width="4" stroke-linecap="round">
+    <line x1="256" y1="312" x2="104" y2="246" />
+    <line x1="256" y1="312" x2="144" y2="196" />
+    <line x1="256" y1="312" x2="195" y2="162" />
+    <line x1="256" y1="312" x2="256" y2="148" stroke="#FFECB2" stroke-opacity="0.52" stroke-width="5.5" />
+    <line x1="256" y1="312" x2="317" y2="162" />
+    <line x1="256" y1="312" x2="368" y2="196" />
+    <line x1="256" y1="312" x2="408" y2="246" />
   </g>
 
-  <!-- Golden Cross Above Word of God -->
-  <g filter="url(#softGlow)">
-    <!-- Vertical beam -->
-    <rect x="250" y="115" width="12" height="60" rx="3" fill="url(#goldGrad)" />
-    <!-- Horizontal beam -->
-    <rect x="236" y="130" width="40" height="10" rx="2" fill="url(#goldGrad)" />
+  <!-- Descending White Dove of the Holy Spirit -->
+  <g transform="translate(256, 132) scale(2.35)">
+    <circle cx="0" cy="0" r="26" fill="url(#doveHalo)" />
+    <g fill="#FFFDF8" stroke="#F5C65C" stroke-opacity="0.65" stroke-width="0.9" stroke-linejoin="round">
+      <path d="M -1,1 C -7,-3 -16,-12 -23,-10 C -19,-4 -14,1 -6,4 Z" />
+      <path d="M 1,1 C 7,-3 16,-12 23,-10 C 19,-4 14,1 6,4 Z" />
+      <path d="M -4.5,-6.5 Q 0,-10.5 4.5,-6.5 L 2.5,0 C 4.2,4.5 3.2,9.2 0,12.2 C -3.2,9.2 -4.2,4.5 -2.5,0 Z" />
+    </g>
   </g>
 
-  <!-- Open Bible (Sacred Scripture) -->
-  <g transform="translate(0, 10)">
-    <!-- Bible Cover Backing -->
-    <path d="M 100,345 C 170,360 240,340 256,335 C 272,340 342,360 412,345 L 412,365 C 342,380 272,360 256,355 C 240,360 170,380 100,365 Z" fill="#92400E" />
+  <!-- Christ: Alpha & Omega -->
+  <text x="256" y="308" font-family="'Crimson Pro', Georgia, serif" font-size="168" font-weight="800" fill="#F5B942" text-anchor="middle">Ω</text>
+  <text x="256" y="284" font-family="'Crimson Pro', Georgia, serif" font-size="92" font-weight="900" fill="#FFFFFF" text-anchor="middle">Α</text>
 
-    <!-- Left Open Page (Genesis / Beginning) with Golden Alpha [Α] -->
-    <path d="M 105,210 C 170,195 235,210 252,228 L 252,345 C 235,328 170,315 105,330 Z" fill="url(#pageGradLeft)" />
-    <text x="178" y="292" font-family="'Crimson Pro', 'Times New Roman', serif" font-size="76" font-weight="800" fill="url(#goldGrad)" text-anchor="middle" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.25))">Α</text>
-    <line x1="125" y1="314" x2="230" y2="312" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" opacity="0.7" />
-
-    <!-- Right Open Page (Revelation / End) with Golden Omega [Ω] -->
-    <path d="M 407,210 C 342,195 277,210 260,228 L 260,345 C 277,328 342,315 407,330 Z" fill="url(#pageGradRight)" />
-    <text x="334" y="292" font-family="'Crimson Pro', 'Times New Roman', serif" font-size="76" font-weight="800" fill="url(#goldGrad)" text-anchor="middle" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.25))">Ω</text>
-    <line x1="282" y1="312" x2="387" y2="314" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" opacity="0.7" />
-
-    <!-- Central Spine Bookmark Ribbon (Scarlet / Gold) -->
-    <path d="M 252,226 Q 256,224 260,226 L 260,380 L 256,370 L 252,380 Z" fill="#DC2626" />
-
-    <!-- Center Cross Seal Floating Above Ribbon -->
-    <circle cx="256" cy="275" r="22" fill="#0F172A" stroke="url(#goldGrad)" stroke-width="2.5" />
-    <rect x="254" y="261" width="4" height="28" rx="1" fill="url(#goldGrad)" />
-    <rect x="246" y="268" width="20" height="4" rx="1" fill="url(#goldGrad)" />
+  <!-- Open Holy Bible -->
+  <g transform="translate(256, 365)">
+    <path d="M 0,23.5 Q -62,11.7 -124.5,18.6 L -115,2.4 Q -57.5,-5.9 0,8.8 Q 57.5,-5.9 115,2.4 L 124.5,18.6 Q 62,11.7 0,23.5 Z" fill="#C99A3B" />
+    <path d="M -3.1,12.7 Q -53.9,-3.9 -112.5,6.8 L -103,-26.4 Q -50.3,-37.2 -3.1,-14.7 Z" fill="#FFFDF7" />
+    <path d="M 3.1,12.7 Q 53.9,-3.9 112.5,6.8 L 103,-26.4 Q 50.3,-37.2 3.1,-14.7 Z" fill="#FFFDF7" />
+    <line x1="0" y1="-15.6" x2="0" y2="14.7" stroke="#C99A3B" stroke-width="5" />
+    <path d="M -86.2,-7.8 Q -50.3,-15.6 -19.2,-8.8" fill="none" stroke="#1B364D" stroke-opacity="0.28" stroke-width="3.5" stroke-linecap="round" />
+    <path d="M -86.2,3 Q -50.3,-4.8 -19.2,2" fill="none" stroke="#1B364D" stroke-opacity="0.28" stroke-width="3.5" stroke-linecap="round" />
+    <path d="M 19.2,-8.8 Q 50.3,-15.6 86.2,-7.8" fill="none" stroke="#1B364D" stroke-opacity="0.28" stroke-width="3.5" stroke-linecap="round" />
+    <path d="M 19.2,2 Q 50.3,-4.8 86.2,3" fill="none" stroke="#1B364D" stroke-opacity="0.28" stroke-width="3.5" stroke-linecap="round" />
   </g>
-
-  <!-- App Name Banner Below -->
-  <text x="256" y="440" font-family="system-ui, -apple-system, sans-serif" font-size="34" font-weight="800" letter-spacing="4" fill="#F8FAFC" text-anchor="middle">EPHPHATHA</text>
-  <text x="256" y="470" font-family="'Manjari', sans-serif" font-size="18" font-weight="700" letter-spacing="2" fill="#38BDF8" text-anchor="middle">എഫ്ഫാത്താ • BE OPENED</text>
 </svg>

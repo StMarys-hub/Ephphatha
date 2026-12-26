@@ -12,7 +12,7 @@
  */
 
 export const CHRISTMAS_SPECIAL_CONFIG = Object.freeze({
-  enabled: true,
+  enabled: false, // Default auto-takeover OFF: Full 365-Day Bible App opens by default; Christmas Special opens on demand via Special Editions
   planId: 'journey-to-bethlehem-25',
   title: 'Journey to Bethlehem',
   titleMl: 'ബേത്‌ലെഹെമിലേക്കുള്ള യാത്ര',
@@ -27,6 +27,34 @@ export const CHRISTMAS_SPECIAL_CONFIG = Object.freeze({
 });
 
 export const CHRISTMAS_OVERRIDE_KEY = 'ephphatha_xmas_override_full';
+export const CHRISTMAS_SESSION_KEY = 'ephphatha_xmas_session_active';
+
+export function enterChristmasSpecialSession() {
+  try {
+    sessionStorage.setItem(CHRISTMAS_SESSION_KEY, '1');
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+export function exitChristmasSpecialSession() {
+  try {
+    sessionStorage.removeItem(CHRISTMAS_SESSION_KEY);
+    localStorage.removeItem(CHRISTMAS_OVERRIDE_KEY);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+export function isChristmasSessionRequested() {
+  try {
+    return sessionStorage.getItem(CHRISTMAS_SESSION_KEY) === '1';
+  } catch (_) {
+    return false;
+  }
+}
 
 export function isFullAppOverrideActive() {
   try {
@@ -39,8 +67,10 @@ export function isFullAppOverrideActive() {
 export function setFullAppOverride(unlockFullApp) {
   try {
     if (unlockFullApp) {
+      exitChristmasSpecialSession();
       localStorage.setItem(CHRISTMAS_OVERRIDE_KEY, '1');
     } else {
+      enterChristmasSpecialSession();
       localStorage.removeItem(CHRISTMAS_OVERRIDE_KEY);
     }
     return true;
@@ -50,43 +80,48 @@ export function setFullAppOverride(unlockFullApp) {
 }
 
 /**
- * Checks secret URL parameter (`?mode=full` or `?mode=christmas`) on boot
- * and cleans the query parameter from the address bar.
+ * Checks URL parameters (`?mode=christmas` / `?mode=full` or `#christmas-day-N`) on boot
+ * and cleans query parameters from the address bar.
  */
 export function syncChristmasModeFromUrl() {
-  if (typeof window === 'undefined' || !CHRISTMAS_SPECIAL_CONFIG.enabled) return;
+  if (typeof window === 'undefined') return;
   try {
     const params = new URLSearchParams(window.location.search);
     const mode = (params.get('mode') || '').trim().toLowerCase();
+    const hash = String(window.location.hash || '');
+
     if (mode === 'full' || mode === '365') {
-      setFullAppOverride(true);
+      exitChristmasSpecialSession();
+      if (CHRISTMAS_SPECIAL_CONFIG.enabled) setFullAppOverride(true);
       params.delete('mode');
       const nextSearch = params.toString();
-      const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + window.location.hash;
+      const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + (hash.startsWith('#christmas-day-') ? '' : hash);
       window.history.replaceState({}, '', cleanUrl);
     } else if (mode === 'christmas' || mode === '25') {
-      setFullAppOverride(false);
+      enterChristmasSpecialSession();
       params.delete('mode');
       const nextSearch = params.toString();
-      const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + window.location.hash;
+      const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + hash;
       window.history.replaceState({}, '', cleanUrl);
+    } else if (/^#christmas-day-\d+$/i.test(hash)) {
+      enterChristmasSpecialSession();
     }
   } catch (_) { /* ignore */ }
 }
 
 export function isChristmasSpecialActive() {
+  if (isChristmasSessionRequested()) return true;
   if (!CHRISTMAS_SPECIAL_CONFIG.enabled) return false;
   return !isFullAppOverrideActive();
 }
 
 /**
- * Invisible secret gesture to toggle between Christmas 25-Day Mode and Full 365-Day + Bible Mode:
- *  - Tap the Ephphatha ΑΩ emblem (`.brand-emblem`) 7 times within 4 seconds, OR
+ * Hidden shortcut to toggle between Christmas 25-Day Mode and Full 365-Day + Bible Mode:
+ *  - Tap the Ephphatha emblem (`.brand-emblem`) 7 times within 5 seconds, OR
  *  - Press Ctrl+Shift+E (Windows/Linux) / Cmd+Shift+E (Mac)
- * Zero visible UI footprint for regular users.
  */
 export function bindHiddenModeUnlockGesture({ onToggle = null } = {}) {
-  if (typeof window === 'undefined' || !CHRISTMAS_SPECIAL_CONFIG.enabled) return;
+  if (typeof window === 'undefined') return;
   if (window.__ephphathaHiddenUnlockBound) return;
   window.__ephphathaHiddenUnlockBound = true;
 
@@ -95,9 +130,14 @@ export function bindHiddenModeUnlockGesture({ onToggle = null } = {}) {
   let tapTimestamps = [];
 
   const triggerToggle = () => {
-    const currentlyFull = isFullAppOverrideActive();
-    const nextFull = !currentlyFull;
-    setFullAppOverride(nextFull);
+    const currentlyChristmas = isChristmasSpecialActive();
+    const nextFull = currentlyChristmas;
+    if (nextFull) {
+      exitChristmasSpecialSession();
+      if (CHRISTMAS_SPECIAL_CONFIG.enabled) setFullAppOverride(true);
+    } else {
+      enterChristmasSpecialSession();
+    }
     if (typeof onToggle === 'function') {
       onToggle(nextFull);
     } else {
