@@ -106,6 +106,7 @@ import {
   renderBibleView,
   returnToCatalog,
   openCanonicalChapter,
+  openCanonicalPassageByRef,
   applyLanguageModeToReader,
   syncCanonicalCardBookmarkState
 } from './canonicalBibleController.js';
@@ -376,6 +377,20 @@ export async function bootstrapEphphathaApp() {
 
   initGoogleSheetsSyncOnBoot();
   await initialDayPromise.catch(() => {});
+
+  // 9. Handle direct Scripture deep-link from St. Mary's Parish website (?ref=Luke+2:21-38)
+  if (typeof window !== 'undefined') {
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const refParam = (urlParams.get('ref') || '').trim();
+      if (refParam) {
+        const labelParam = (urlParams.get('label') || '').trim();
+        const fromParam = (urlParams.get('from') || '').trim();
+        switchMainTab('bible');
+        await openCanonicalPassageByRef(refParam, { label: labelParam, from: fromParam });
+      }
+    } catch (_) { /* ignore malformed URL params */ }
+  }
 }
 
 async function initGoogleSheetsSyncOnBoot() {

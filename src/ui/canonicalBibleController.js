@@ -1413,3 +1413,100 @@ function initCatalogQuickSearchTrigger() {
     { passive: true }
   );
 }
+
+/**
+ * Safely parses a Scripture citation (e.g. "Luke 2:21-38", "Acts 6:8-7:2, 54-60", "Sirach 2:7-11")
+ * against the 73-book Catholic canonical allowlist, opens the chapter in the Canonical Bible
+ * reader, highlights the requested verse range, and displays a dismissible liturgical banner.
+ */
+export async function openCanonicalPassageByRef(rawRef, { label = '', from = '' } = {}) {
+  if (typeof rawRef !== 'string' || !rawRef.trim()) return false;
+  const cleaned = rawRef.replace(/[–—]/g, '-').trim().slice(0, 100);
+  const match = cleaned.match(
+    /^([1-3]?\s*[A-Za-z][A-Za-z\s.'-]{1,30}?)\s+(\d{1,3})(?::(\d{1,3})(?:\s*-\s*(\d{1,3}))?)?/
+  );
+  if (!match) return false;
+
+  const bookName = match[1].trim();
+  const chapterNum = Number(match[2]);
+  const startVerse = match[3] ? Number(match[3]) : null;
+  const endVerse = match[4] ? Number(match[4]) : startVerse;
+
+  const book = getCanonicalBookByName(bookName);
+  if (!book || !Number.isFinite(chapterNum)) return false;
+
+  await openCanonicalChapter(book.pocId, chapterNum);
+
+  const versesStream = document.getElementById('bible-verses-stream');
+  if (!versesStream) return true;
+
+  // Render an XSS-safe dismissible Liturgical Reading Banner using textContent only
+  const existingBanner = document.getElementById('ephphatha-liturgy-deeplink-banner');
+  if (existingBanner) existingBanner.remove();
+
+  const banner = document.createElement('div');
+  banner.id = 'ephphatha-liturgy-deeplink-banner';
+  banner.setAttribute('role', 'status');
+  banner.style.cssText =
+    'margin: 0 0 14px 0; padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(196, 154, 69, 0.55); background: rgba(196, 154, 69, 0.12); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.9rem;';
+
+  const infoWrap = document.createElement('div');
+  const heading = document.createElement('strong');
+  heading.textContent = label
+    ? `${label.slice(0, 60)}: ${cleaned}`
+    : `Holy Qurbana Reading: ${cleaned}`;
+  infoWrap.appendChild(heading);
+
+  const sub = document.createElement('div');
+  sub.style.cssText = 'font-size: 0.8rem; opacity: 0.85; margin-top: 2px;';
+  sub.textContent = startVerse
+    ? `Highlighted vv. ${startVerse}${endVerse && endVerse > startVerse ? `–${endVerse}` : ''} • English & Malayalam POC Catholic Bible`
+    : 'Opened in English & Malayalam POC Catholic Bible';
+  infoWrap.appendChild(sub);
+  banner.appendChild(infoWrap);
+
+  const actionsWrap = document.createElement('div');
+  actionsWrap.style.cssText = 'display: flex; align-items: center; gap: 10px;';
+
+  if (from === 'parish-web') {
+    const backLink = document.createElement('a');
+    backLink.href = 'https://stmarysyroclt.org/liturgy';
+    backLink.rel = 'noopener noreferrer';
+    backLink.textContent = "← St. Mary's Liturgy";
+    backLink.style.cssText = 'font-weight: 700; text-decoration: underline; font-size: 0.82rem; color: inherit;';
+    actionsWrap.appendChild(backLink);
+  }
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', 'Dismiss reading banner');
+  closeBtn.textContent = '×';
+  closeBtn.style.cssText =
+    'border: none; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 2px 6px;';
+  closeBtn.addEventListener('click', () => banner.remove());
+  actionsWrap.appendChild(closeBtn);
+  banner.appendChild(actionsWrap);
+
+  versesStream.insertAdjacentElement('beforebegin', banner);
+
+  // Highlight requested liturgical verse range & scroll first verse into view
+  if (startVerse) {
+    const endV = Math.max(startVerse, endVerse || startVerse);
+    let firstEl = null;
+    for (let v = startVerse; v <= endV; v++) {
+      const card = document.getElementById(`canonical-verse-${chapterNum}-${v}`);
+      if (card) {
+        card.style.borderLeft = '4px solid #C49A45';
+        card.style.background = 'rgba(196, 154, 69, 0.10)';
+        if (!firstEl) firstEl = card;
+      }
+    }
+    if (firstEl) {
+      setTimeout(() => {
+        firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 150);
+    }
+  }
+
+  return true;
+}

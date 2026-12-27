@@ -90,13 +90,15 @@ export function syncChristmasModeFromUrl() {
     const mode = (params.get('mode') || '').trim().toLowerCase();
     const hash = String(window.location.hash || '');
 
-    if (mode === 'full' || mode === '365') {
+    if (mode === 'full' || mode === '365' || params.has('ref')) {
       exitChristmasSpecialSession();
       if (CHRISTMAS_SPECIAL_CONFIG.enabled) setFullAppOverride(true);
-      params.delete('mode');
-      const nextSearch = params.toString();
-      const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + (hash.startsWith('#christmas-day-') ? '' : hash);
-      window.history.replaceState({}, '', cleanUrl);
+      if (params.has('mode')) {
+        params.delete('mode');
+        const nextSearch = params.toString();
+        const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + (hash.startsWith('#christmas-day-') ? '' : hash);
+        window.history.replaceState({}, '', cleanUrl);
+      }
     } else if (mode === 'christmas' || mode === '25') {
       enterChristmasSpecialSession();
       params.delete('mode');
