@@ -1414,12 +1414,35 @@ function initCatalogQuickSearchTrigger() {
   );
 }
 
+const ALLOWED_PARISH_RETURN_ORIGINS = new Set([
+  'https://stmarys-hub.github.io',
+  'https://stmarysyroclt.org',
+  'https://www.stmarysyroclt.org',
+  'https://parish-7tg.pages.dev',
+  'http://127.0.0.1:4321',
+  'http://localhost:4321',
+]);
+
+const DEFAULT_PARISH_LITURGY_URL = 'https://stmarys-hub.github.io/syro-malabar-clt/liturgy';
+
+function resolveSafeParishReturnUrl(rawReturnTo) {
+  if (typeof rawReturnTo === 'string' && rawReturnTo.trim()) {
+    try {
+      const parsed = new URL(rawReturnTo.trim());
+      if (ALLOWED_PARISH_RETURN_ORIGINS.has(parsed.origin)) {
+        return parsed.toString();
+      }
+    } catch (_) { /* fall back to default */ }
+  }
+  return DEFAULT_PARISH_LITURGY_URL;
+}
+
 /**
  * Safely parses a Scripture citation (e.g. "Luke 2:21-38", "Acts 6:8-7:2, 54-60", "Sirach 2:7-11")
  * against the 73-book Catholic canonical allowlist, opens the chapter in the Canonical Bible
  * reader, highlights the requested verse range, and displays a dismissible liturgical banner.
  */
-export async function openCanonicalPassageByRef(rawRef, { label = '', from = '' } = {}) {
+export async function openCanonicalPassageByRef(rawRef, { label = '', from = '', returnTo = '' } = {}) {
   if (typeof rawRef !== 'string' || !rawRef.trim()) return false;
   const cleaned = rawRef.replace(/[–—]/g, '-').trim().slice(0, 100);
   const match = cleaned.match(
@@ -1470,7 +1493,7 @@ export async function openCanonicalPassageByRef(rawRef, { label = '', from = '' 
 
   if (from === 'parish-web') {
     const backLink = document.createElement('a');
-    backLink.href = 'https://stmarysyroclt.org/liturgy';
+    backLink.href = resolveSafeParishReturnUrl(returnTo);
     backLink.rel = 'noopener noreferrer';
     backLink.textContent = "← St. Mary's Liturgy";
     backLink.style.cssText = 'font-weight: 700; text-decoration: underline; font-size: 0.82rem; color: inherit;';

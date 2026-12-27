@@ -386,8 +386,13 @@ export async function bootstrapEphphathaApp() {
       if (refParam) {
         const labelParam = (urlParams.get('label') || '').trim();
         const fromParam = (urlParams.get('from') || '').trim();
+        const returnToParam = (urlParams.get('returnTo') || '').trim();
         switchMainTab('bible');
-        await openCanonicalPassageByRef(refParam, { label: labelParam, from: fromParam });
+        await openCanonicalPassageByRef(refParam, {
+          label: labelParam,
+          from: fromParam,
+          returnTo: returnToParam,
+        });
       }
     } catch (_) { /* ignore malformed URL params */ }
   }
