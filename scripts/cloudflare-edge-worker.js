@@ -23,6 +23,20 @@ function sanitizeEdgeString(str, maxLen = 800) {
     .slice(0, maxLen);
 }
 
+function sanitizeEdgeVoterIdList(list, maxItems = 120) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    const clean = String(raw || '').trim().replace(/[^a-zA-Z0-9_@-]/g, '').slice(0, 56);
+    if (!clean || clean === 'anon' || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
 async function computeEdgeCohortToken(inviteCode) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -377,46 +391,63 @@ export default {
           inviteCode: rawCode,
           cohortName: sanitizeEdgeString(incoming.cohortName, 64) || `Cohort ${rawCode}`,
           cohortNameUpdatedAt: sanitizeEdgeString(incoming.cohortNameUpdatedAt, 40) || new Date().toISOString(),
+          createdByMemberId: sanitizeEdgeString(incoming.createdByMemberId, 40),
           createdAt: sanitizeEdgeString(incoming.createdAt, 40) || new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           members: Array.isArray(incoming.members)
-            ? incoming.members.slice(0, 100).map(m => ({
-                id: sanitizeEdgeString(m.id, 40),
-                name: sanitizeEdgeString(m.name, 48),
-                role: sanitizeEdgeString(m.role, 60),
-                currentDay: Math.max(1, Math.min(365, Number(m.currentDay) || 1)),
-                completedDaysCount: Math.max(0, Math.min(365, Number(m.completedDaysCount) || 0)),
-                streakDays: Math.max(0, Math.min(365, Number(m.streakDays) || 0)),
-                activityStatus: sanitizeEdgeString(m.activityStatus, 40),
-                encouragements: Math.max(0, Number(m.encouragements) || 0),
-                joinedAt: sanitizeEdgeString(m.joinedAt, 40),
-                updatedAt: sanitizeEdgeString(m.updatedAt, 40)
-              }))
+            ? incoming.members.slice(0, 100).map(m => {
+                const supporterIds = sanitizeEdgeVoterIdList(m.supporterIds, 120);
+                return {
+                  id: sanitizeEdgeString(m.id, 40),
+                  name: sanitizeEdgeString(m.name, 48),
+                  role: sanitizeEdgeString(m.role, 60),
+                  currentDay: Math.max(1, Math.min(365, Number(m.currentDay) || 1)),
+                  completedDaysCount: Math.max(0, Math.min(365, Number(m.completedDaysCount) || 0)),
+                  streakDays: Math.max(0, Math.min(365, Number(m.streakDays) || 0)),
+                  activityStatus: sanitizeEdgeString(m.activityStatus, 40),
+                  supporterIds,
+                  encouragements: Math.max(0, Math.min(9999, Number(m.encouragements) || 0)),
+                  reactionUpdatedAt: sanitizeEdgeString(m.reactionUpdatedAt, 40) || undefined,
+                  joinedAt: sanitizeEdgeString(m.joinedAt, 40),
+                  updatedAt: sanitizeEdgeString(m.updatedAt, 40)
+                };
+              })
             : [],
           reflections: Array.isArray(incoming.reflections)
-            ? incoming.reflections.slice(0, 150).map(r => ({
-                id: sanitizeEdgeString(r.id, 48),
-                authorId: sanitizeEdgeString(r.authorId, 40),
-                authorName: sanitizeEdgeString(r.authorName, 48),
-                dayNumber: Math.max(1, Math.min(365, Number(r.dayNumber) || 1)),
-                passageRef: sanitizeEdgeString(r.passageRef, 60),
-                content: sanitizeEdgeString(r.content, 1000),
-                amenCount: Math.max(0, Number(r.amenCount) || 0),
-                createdAt: sanitizeEdgeString(r.createdAt, 40)
-              }))
+            ? incoming.reflections.slice(0, 150).map(r => {
+                const amenBy = sanitizeEdgeVoterIdList(r.amenBy, 120);
+                return {
+                  id: sanitizeEdgeString(r.id, 48),
+                  authorId: sanitizeEdgeString(r.authorId, 40),
+                  authorName: sanitizeEdgeString(r.authorName, 48),
+                  dayNumber: Math.max(1, Math.min(365, Number(r.dayNumber) || 1)),
+                  passageRef: sanitizeEdgeString(r.passageRef, 60),
+                  content: sanitizeEdgeString(r.content, 1000),
+                  amenBy,
+                  amenCount: Math.max(amenBy.length, Math.min(500, Number(r.amenCount) || 0)),
+                  reactionUpdatedAt: sanitizeEdgeString(r.reactionUpdatedAt, 40) || undefined,
+                  createdAt: sanitizeEdgeString(r.createdAt, 40)
+                };
+              })
             : [],
           prayers: Array.isArray(incoming.prayers)
-            ? incoming.prayers.slice(0, 150).map(p => ({
-                id: sanitizeEdgeString(p.id, 48),
-                authorId: p.isAnonymous ? 'anon' : sanitizeEdgeString(p.authorId, 40),
-                authorName: p.isAnonymous ? 'Anonymous Pilgrim' : sanitizeEdgeString(p.authorName, 48),
-                isAnonymous: Boolean(p.isAnonymous),
-                category: sanitizeEdgeString(p.category, 36),
-                content: sanitizeEdgeString(p.content, 800),
-                prayingCount: Math.max(0, Number(p.prayingCount) || 0),
-                isAnswered: Boolean(p.isAnswered),
-                createdAt: sanitizeEdgeString(p.createdAt, 40)
-              }))
+            ? incoming.prayers.slice(0, 150).map(p => {
+                const prayingBy = sanitizeEdgeVoterIdList(p.prayingBy, 120);
+                return {
+                  id: sanitizeEdgeString(p.id, 48),
+                  authorId: p.isAnonymous ? 'anon' : sanitizeEdgeString(p.authorId, 40),
+                  authorName: p.isAnonymous ? 'Anonymous Pilgrim' : sanitizeEdgeString(p.authorName, 48),
+                  isAnonymous: Boolean(p.isAnonymous),
+                  category: sanitizeEdgeString(p.category, 36),
+                  content: sanitizeEdgeString(p.content, 800),
+                  prayingBy,
+                  prayingCount: Math.max(1 + prayingBy.length, Math.min(500, Number(p.prayingCount) || 1)),
+                  reactionUpdatedAt: sanitizeEdgeString(p.reactionUpdatedAt, 40) || undefined,
+                  answeredUpdatedAt: sanitizeEdgeString(p.answeredUpdatedAt, 40) || undefined,
+                  isAnswered: Boolean(p.isAnswered),
+                  createdAt: sanitizeEdgeString(p.createdAt, 40)
+                };
+              })
             : [],
           removedMemberIds: (incoming.removedMemberIds && typeof incoming.removedMemberIds === 'object')
             ? Object.fromEntries(

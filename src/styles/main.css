@@ -52,6 +52,7 @@
 
 :root,
 [data-theme="light"] {
+  color-scheme: light;
   --bg-primary: #FAF7F2;          /* Warm Alabaster Parchment */
   --bg-elevated-card: #FFFFFF;    /* Pure Ivory Card */
   --bg-card: #FFFFFF;             /* Card Alias for Dialog Surfaces */
@@ -92,6 +93,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg-primary: #181B20;          /* Soft Matte Slate-and-Charcoal Base — Gentle on Eyes */
   --bg-elevated-card: #21252C;    /* Subdued Charcoal Card Surface */
   --bg-card: #21252C;             /* Card Alias for Dialog Surfaces */
@@ -8107,4 +8109,706 @@ button[aria-busy="true"] {
 
 @keyframes ephphathaSpin {
   to { transform: rotate(360deg); }
+}
+
+/* ============================================================================
+ * MODERN FELLOWSHIP / GROUP REDESIGN, 8-HUE USER AVATARS & INVITE CONFIRM MODAL
+ * ============================================================================ */
+
+/* 1. Standard 8-Hue Deterministic User Icon Color Palette (WCAG AA Dark & Light) */
+.member-avatar,
+.cohort-avatar-badge[data-avatar-hue] {
+  --av-bg: #1E3A5F;
+  --av-fg: #BAE6FD;
+  --av-ring: rgba(96, 165, 250, 0.48);
+  background: var(--av-bg);
+  color: var(--av-fg);
+  border: 1.5px solid var(--av-ring);
+  font-family: var(--font-sans, Inter, system-ui, sans-serif);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  user-select: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+/* Dark Theme Palette (Warm Dusk Harmonious Jewel Tones, >= 5.2:1 Contrast) */
+[data-avatar-hue="0"] { --av-bg: #1B3B66; --av-fg: #BFDBFE; --av-ring: rgba(96, 165, 250, 0.52); }  /* Sapphire */
+[data-avatar-hue="1"] { --av-bg: #134E4A; --av-fg: #A7F3D0; --av-ring: rgba(52, 211, 153, 0.50); }  /* Emerald */
+[data-avatar-hue="2"] { --av-bg: #5B3C11; --av-fg: #FDE68A; --av-ring: rgba(251, 191, 36, 0.52); }  /* Amber Gold */
+[data-avatar-hue="3"] { --av-bg: #3D2463; --av-fg: #E9D5FF; --av-ring: rgba(192, 132, 252, 0.50); } /* Royal Violet */
+[data-avatar-hue="4"] { --av-bg: #5D1F38; --av-fg: #FECDD3; --av-ring: rgba(251, 113, 133, 0.50); } /* Rose Coral */
+[data-avatar-hue="5"] { --av-bg: #164E63; --av-fg: #A5F3FC; --av-ring: rgba(34, 211, 238, 0.50); }  /* Ocean Cyan */
+[data-avatar-hue="6"] { --av-bg: #2A2E68; --av-fg: #C7D2FE; --av-ring: rgba(129, 140, 248, 0.52); } /* Indigo */
+[data-avatar-hue="7"] { --av-bg: #24472B; --av-fg: #BBF7D0; --av-ring: rgba(74, 222, 128, 0.48); }  /* Forest Sage */
+
+/* Light Theme Palette (Warm Parchment Soft Pastels + Deep Ink, >= 5.5:1 Contrast) */
+[data-theme="light"] [data-avatar-hue="0"] { --av-bg: #DBEAFE; --av-fg: #1E3A8A; --av-ring: #93C5FD; }
+[data-theme="light"] [data-avatar-hue="1"] { --av-bg: #D1FAE5; --av-fg: #065F46; --av-ring: #6EE7B7; }
+[data-theme="light"] [data-avatar-hue="2"] { --av-bg: #FEF3C7; --av-fg: #92400E; --av-ring: #FCD34D; }
+[data-theme="light"] [data-avatar-hue="3"] { --av-bg: #F3E8FF; --av-fg: #6B21A8; --av-ring: #D8B4FE; }
+[data-theme="light"] [data-avatar-hue="4"] { --av-bg: #FFE4E6; --av-fg: #9F1239; --av-ring: #FDA4AF; }
+[data-theme="light"] [data-avatar-hue="5"] { --av-bg: #CFFAFE; --av-fg: #155E75; --av-ring: #67E8F9; }
+[data-theme="light"] [data-avatar-hue="6"] { --av-bg: #E0E7FF; --av-fg: #3730A3; --av-ring: #A5B4FC; }
+[data-theme="light"] [data-avatar-hue="7"] { --av-bg: #DCFCE7; --av-fg: #166534; --av-ring: #86EFAC; }
+
+[data-theme="light"] .member-avatar,
+[data-theme="light"] .cohort-avatar-badge[data-avatar-hue] {
+  box-shadow: 0 2px 5px rgba(28, 25, 23, 0.06);
+}
+
+/* Privacy-Safe Neutral Anonymous Prayer Avatar (Zero Hue Correlation) */
+.member-avatar[data-avatar-anon="true"] {
+  background: var(--bg-elevated-card);
+  color: var(--text-secondary);
+  border: 1.5px dashed var(--border-subtle);
+  font-size: 0.95rem;
+  box-shadow: none;
+}
+
+.member-avatar-lg {
+  width: 44px;
+  height: 44px;
+  font-size: 0.92rem;
+}
+
+.member-avatar.is-self-ring {
+  box-shadow: 0 0 0 2px var(--bg-elevated-card), 0 0 0 4px var(--period-color);
+}
+
+.stream-avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 0.78rem;
+}
+
+/* 2. Modern Gateway Hero, Saved Groups Switcher & Mobile Segmented Mode */
+#view-fellowship {
+  padding-bottom: 28px;
+}
+
+.fellowship-gateway-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.fellowship-eyebrow {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--period-text, var(--period-color));
+  margin-bottom: 3px;
+}
+
+.fellowship-gateway-hero h2 {
+  margin: 0;
+  font-size: 1.24rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.my-cohorts-switcher {
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.my-cohorts-switcher-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.my-cohorts-switcher-hint {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.cohort-switcher-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px 8px 9px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cohort-switcher-pill:hover {
+  border-color: var(--period-color);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.cohort-switcher-avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 0.76rem;
+}
+
+.cohort-switcher-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.gateway-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 12px;
+}
+
+.gateway-mode-tab {
+  min-height: 38px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.gateway-mode-tab.active {
+  background: var(--bg-elevated-card);
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--period-color) 55%, var(--border-subtle));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+@media (max-width: 679px) {
+  .cohort-gateway-grid[data-active-gateway-mode="join"] [data-gateway-panel="create"] {
+    display: none;
+  }
+  .cohort-gateway-grid[data-active-gateway-mode="create"] [data-gateway-panel="join"] {
+    display: none;
+  }
+}
+
+@media (min-width: 680px) {
+  .gateway-mode-tabs {
+    display: none;
+  }
+}
+
+.cohort-gateway-box {
+  border-radius: 16px;
+  padding: 16px;
+  gap: 8px;
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.gateway-box-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--period-color) 15%, var(--bg-elevated-card));
+  border: 1px solid color-mix(in srgb, var(--period-color) 35%, var(--border-subtle));
+}
+
+.field-required-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  margin-left: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--period-color) 16%, transparent);
+  color: var(--period-text, var(--period-color));
+}
+
+.gateway-submit-btn {
+  width: 100%;
+  justify-content: center;
+  margin-top: 6px;
+  min-height: 44px;
+  font-weight: 800;
+}
+
+/* Live Invite Code Group-Name Preview Card */
+.join-code-group-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated-card);
+}
+
+.join-code-group-preview.hidden {
+  display: none;
+}
+
+.join-code-group-preview.is-loading {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.join-code-group-preview.is-missing {
+  color: #FCA5A5;
+  border-color: rgba(220, 76, 76, 0.45);
+  background: rgba(185, 48, 48, 0.12);
+  font-weight: 600;
+}
+
+[data-theme="light"] .join-code-group-preview.is-missing {
+  color: #991B1B;
+  background: #FEF2F2;
+}
+
+.join-code-group-preview.is-found {
+  border-color: color-mix(in srgb, var(--period-color) 55%, var(--border-subtle));
+  background: color-mix(in srgb, var(--period-color) 10%, var(--bg-elevated-card));
+}
+
+.join-preview-avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 0.78rem;
+}
+
+.join-preview-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.join-preview-name {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.join-preview-meta {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #34D399;
+}
+
+[data-theme="light"] .join-preview-meta {
+  color: #047857;
+}
+
+/* 3. Active Group Hero, Overlapping Avatar Stack & 3-Tile Group Pulse KPIs */
+.cohort-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cohort-avatar-badge {
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  font-size: 1.08rem;
+}
+
+.cohort-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 8px;
+}
+
+.stack-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 800;
+  margin-left: -8px;
+  box-shadow: 0 0 0 2px var(--bg-elevated-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stack-avatar-more {
+  background: var(--bg-subtle-surface);
+  color: var(--text-secondary);
+  border: 1.5px solid var(--border-subtle);
+}
+
+.cohort-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cohort-kpi-tile {
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 2px;
+}
+
+.cohort-kpi-val {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.cohort-kpi-lbl {
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+/* 4. Scannable Member Cards & Stream Author Clusters */
+.member-card {
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 14px;
+  gap: 11px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.member-card:hover {
+  border-color: color-mix(in srgb, var(--period-color) 42%, var(--border-subtle));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.member-host-pill {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(217, 165, 58, 0.16);
+  color: #FCD34D;
+  border: 1px solid rgba(217, 165, 58, 0.38);
+}
+
+[data-theme="light"] .member-host-pill {
+  background: #FEF3C7;
+  color: #92400E;
+  border-color: #FCD34D;
+}
+
+.member-progress-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.member-stat-primary {
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.member-streak-chip {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.member-streak-chip.has-streak {
+  color: #F59E0B;
+}
+
+[data-theme="light"] .member-streak-chip.has-streak {
+  color: #B45309;
+}
+
+.member-activity-pill {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-encourage-btn {
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.member-encourage-btn.has-count,
+.stream-reaction-btn.has-count {
+  border-color: color-mix(in srgb, var(--period-color) 42%, var(--border-subtle));
+  background: color-mix(in srgb, var(--period-color) 9%, var(--bg-elevated-card));
+  color: var(--text-primary);
+}
+
+.member-encourage-btn.is-reacted,
+.stream-reaction-btn.is-reacted {
+  border-color: var(--period-color);
+  background: color-mix(in srgb, var(--period-color) 22%, var(--bg-elevated-card));
+  color: var(--text-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--period-color) 35%, transparent);
+}
+
+.member-received-prayers-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--bg-elevated-card);
+  border: 1px dashed var(--border-subtle);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.member-received-prayers-pill.has-count {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--period-color) 38%, var(--border-subtle));
+  color: var(--text-primary);
+}
+
+.stream-item-card {
+  border-radius: 14px;
+  padding: 13px 14px;
+  gap: 9px;
+}
+
+.stream-author-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stream-author-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stream-badges-wrap,
+.stream-actions-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.stream-item-footer-end {
+  justify-content: flex-end;
+}
+
+.prayer-answered-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+[data-theme="light"] .prayer-answered-pill {
+  background: #D1FAE5;
+  color: #065F46;
+}
+
+.cohort-prayer-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.cohort-prayer-filters.hidden {
+  display: none;
+}
+
+.cohort-filter-chip {
+  min-height: 30px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle-surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cohort-filter-chip.active {
+  background: color-mix(in srgb, var(--period-color) 16%, var(--bg-elevated-card));
+  border-color: var(--period-color);
+  color: var(--text-primary);
+}
+
+/* 5. Group Join Yes / No Confirmation Popup Modal */
+.cohort-join-modal-card {
+  width: min(92vw, 440px);
+  background: var(--bg-elevated-card);
+  border: 1.5px solid color-mix(in srgb, var(--period-color) 48%, var(--border-subtle));
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cohort-join-modal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cohort-join-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--period-text, var(--period-color));
+}
+
+.cohort-join-question {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.cohort-join-target-box {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--period-color) 9%, var(--bg-subtle-surface));
+  border: 1.5px solid color-mix(in srgb, var(--period-color) 42%, var(--border-subtle));
+}
+
+.cohort-join-group-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  font-size: 1.05rem;
+}
+
+.cohort-join-target-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cohort-join-group-name {
+  font-size: 1.18rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.cohort-join-group-meta {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.cohort-join-name-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cohort-join-name-wrap.hidden {
+  display: none;
+}
+
+.sanctuary-input.input-needs-attention {
+  border-color: #EF4444 !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
+}
+
+.cohort-join-reassurance {
+  margin: 0;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.cohort-join-reassurance.hidden {
+  display: none;
+}
+
+.cohort-join-modal-actions {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.cohort-join-yes-btn,
+.cohort-join-no-btn {
+  min-height: 44px;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 800;
+  border-radius: 12px;
+}
+
+.cohort-join-no-btn {
+  background: var(--bg-subtle-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.cohort-join-no-btn:hover {
+  border-color: var(--text-secondary);
 }

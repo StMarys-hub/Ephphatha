@@ -17,15 +17,19 @@ import {
   resolveVerseLocation
 } from '../adapters/bibleFailoverGateway.js';
 import {
+  canMemberTogglePrayerAnswered,
   createNewCohortInstance,
   fetchCohortByInviteCode,
   generateUniqueInviteCode,
   getActiveCohortCode,
   getLocalMemberIdentity,
+  hasMemberReactedToCohortItem,
+  isLocalAnonymousPrayerAuthor,
   joinExistingCohortByCode,
   leaveActiveCohort,
   normalizeAndValidateInviteCode,
   onCohortStateChange,
+  previewCohortByInviteCode,
   publishCohortPrayerRequest,
   publishCohortReflection,
   purgeLegacyPrototypeFellowships,
@@ -341,12 +345,13 @@ export async function bootstrapEphphathaApp() {
   switchMainTab(appState.activeTab);
   initSanctuaryToolbarAutoHideOnScroll();
 
-  // Refresh "Today" indicators automatically across midnight (foreground, focus, or tab return)
+  // Refresh "Today" indicators & daily Fellowship prayer states automatically across midnight
   const checkMidnightRollover = () => {
     const nowIso = formatLocalDateIso();
     if (nowIso !== appState.lastScheduleCheckIso) {
       appState.lastScheduleCheckIso = nowIso;
       refreshAllReadingScheduleViews();
+      renderFellowshipView();
     }
   };
   const scheduleNextMidnightTick = () => {
@@ -573,20 +578,24 @@ async function loadDynamicCurriculumManifest() {
 }
 
 async function initializeFellowshipOnBoot() {
-  // Check if user opened a shared Cohort Invitation Deep-Link (`?cohort=XXXXXX&cohortName=...`)
+  // Check if user opened a shared Group Invitation Deep-Link (`?cohort=XXXXXX&cohortName=...`)
   try {
     const params = new URLSearchParams(window.location.search);
     const urlCohort = params.get('cohort');
     if (urlCohort) {
       const check = normalizeAndValidateInviteCode(urlCohort);
+      const rawUrlCohortName = params.get('cohortName') || '';
+      // Blue Team URL Hygiene: Strip invite params immediately so reload/bookmark never re-triggers popup loop
+      cleanCohortInviteParamsFromUrl();
       if (check.valid) {
         const joinInput = document.getElementById('input-join-cohort-code');
         if (joinInput) joinInput.value = check.code;
-        appState.forceShowCohortGateway = true;
-        appState.pendingInviteCohortName = params.get('cohortName') || '';
-        switchMainTab('fellowship');
-        showCohortGatewayAlert(`Invitation Code "${check.code}" detected from share link. Enter your name below to join!`, false);
-        return;
+        // Pop up explicit Yes/No Group Join Confirmation Modal with authoritative Group Name lookup
+        openCohortJoinConfirmModal({
+          inviteCode: check.code,
+          urlFallbackName: rawUrlCohortName,
+          source: 'INVITE_LINK'
+        });
       }
     }
   } catch (_) { /* ignore */ }
@@ -2070,11 +2079,255 @@ function formatRelativeDateShort(isoStr) {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+const AVATAR_HUE_COUNT = 8;
+const HONORIFIC_PREFIX_RE = /^(fr|rev|sr|br|dr|pr|pastor|deacon|dcn)\.?$/i;
+const sharedGraphemeSegmenter = (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function')
+  ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  : null;
+
+function extractGraphemes(str = '', maxCount = 2) {
+  const clean = String(str || '').trim();
+  if (!clean) return [];
+  if (sharedGraphemeSegmenter) {
+    const out = [];
+    for (const seg of sharedGraphemeSegmenter.segment(clean)) {
+      if (seg.segment.trim()) out.push(seg.segment);
+      if (out.length >= maxCount) break;
+    }
+    return out;
+  }
+  return Array.from(clean).slice(0, maxCount);
+}
+
+/**
+ * Unicode & Malayalam-safe 2-letter monogram extractor.
+ * Never tears Malayalam vowel signs/conjuncts mid-codepoint and handles pastoral titles gracefully.
+ */
 function getInitialsMonogram(name = '', fallback = 'FG') {
-  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  const cleaned = String(name || '')
+    .replace(/[()[\]{}"'“”‘’•·—–-]+/g, ' ')
+    .trim();
+  let words = cleaned.split(/\s+/).filter(Boolean);
   if (words.length === 0) return fallback;
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (words[0][0] + words[1][0]).toUpperCase();
+
+  // Skip leading honorific (e.g., "Fr. Joseph Alex" -> "JA") only when 2+ name words remain
+  if (words.length >= 3 && HONORIFIC_PREFIX_RE.test(words[0])) {
+    words = words.slice(1);
+  }
+
+  if (words.length === 1) {
+    const g = extractGraphemes(words[0], 2);
+    return (g.join('') || fallback).toUpperCase();
+  }
+  const first = extractGraphemes(words[0], 1)[0] || '';
+  const second = extractGraphemes(words[1], 1)[0] || '';
+  return ((first + second) || fallback).toUpperCase();
+}
+
+function getGroupBadgeMonogram(groupName = '', inviteCode = '') {
+  const cleanName = String(groupName || '').trim();
+  if (/^(fellowship (cohort|group)|group)\s+[a-z0-9]{6,10}$/i.test(cleanName) && inviteCode) {
+    return String(inviteCode).slice(0, 2).toUpperCase();
+  }
+  return getInitialsMonogram(cleanName, inviteCode ? String(inviteCode).slice(0, 2).toUpperCase() : 'FG');
+}
+
+/**
+ * Deterministic FNV-1a hash mapping any memberId / name / groupCode to 1 of 8 WCAG-AA standard avatar colors.
+ */
+function getAvatarHueIndex(seed = '') {
+  const s = String(seed || 'ephphatha').trim().toLowerCase();
+  let hash = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    hash ^= s.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % AVATAR_HUE_COUNT;
+}
+
+function cleanCohortInviteParamsFromUrl() {
+  if (typeof window === 'undefined' || !window.history?.replaceState) return;
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('cohort') || url.searchParams.has('cohortName')) {
+      url.searchParams.delete('cohort');
+      url.searchParams.delete('cohortName');
+      const nextSearch = url.searchParams.toString();
+      const cleanRel = url.pathname + (nextSearch ? `?${nextSearch}` : '') + url.hash;
+      window.history.replaceState({}, '', cleanRel);
+    }
+  } catch (_) { /* ignore */ }
+}
+
+const pendingInviteModalState = {
+  requestId: 0,
+  inviteCode: '',
+  resolvedCohortName: '',
+  urlFallbackName: '',
+  memberRole: '',
+  allowCreateIfMissing: false,
+  canJoin: false,
+  previousFocus: null
+};
+
+function closeCohortJoinConfirmModal() {
+  const modal = document.getElementById('cohort-join-confirm-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  pendingInviteModalState.requestId++;
+  pendingInviteModalState.inviteCode = '';
+  pendingInviteModalState.canJoin = false;
+  cleanCohortInviteParamsFromUrl();
+  if (pendingInviteModalState.previousFocus && typeof pendingInviteModalState.previousFocus.focus === 'function') {
+    try { pendingInviteModalState.previousFocus.focus({ preventScroll: true }); } catch (_) {}
+  }
+  pendingInviteModalState.previousFocus = null;
+}
+
+/**
+ * Opens the explicit Yes / No Group Invitation Confirmation Popup:
+ *   "Do you want to join the Ephphatha group: <Group Name>?"
+ * Used both when opening an invite link (`?cohort=...`) and when joining by invite code.
+ */
+async function openCohortJoinConfirmModal({
+  inviteCode,
+  urlFallbackName = '',
+  prefilledMemberName = '',
+  prefilledMemberRole = '',
+  preloadedLookup = null,
+  source = 'INVITE_LINK'
+} = {}) {
+  const check = normalizeAndValidateInviteCode(inviteCode);
+  if (!check.valid) return;
+
+  const modal = document.getElementById('cohort-join-confirm-modal');
+  const groupAvatarEl = document.getElementById('cohort-join-group-avatar');
+  const groupNameEl = document.getElementById('cohort-join-group-name');
+  const groupMetaEl = document.getElementById('cohort-join-group-meta');
+  const errorEl = document.getElementById('cohort-join-modal-error');
+  const nameWrapEl = document.getElementById('cohort-join-name-wrap');
+  const nameInputEl = document.getElementById('input-confirm-join-name');
+  const reassuranceEl = document.getElementById('cohort-join-reassurance');
+  const yesBtn = document.getElementById('btn-confirm-join-yes');
+  if (!modal || !groupNameEl || !groupMetaEl || !yesBtn) return;
+
+  const reqId = ++pendingInviteModalState.requestId;
+  pendingInviteModalState.previousFocus = document.activeElement;
+  pendingInviteModalState.inviteCode = check.code;
+  pendingInviteModalState.memberRole = String(prefilledMemberRole || '').trim();
+
+  const safeUrlName = decodeEntitiesForTextContent(
+    sanitizeUserString(String(urlFallbackName || '').trim(), 'cohort_name')
+  ).slice(0, 64);
+  pendingInviteModalState.urlFallbackName = safeUrlName;
+
+  const identity = getLocalMemberIdentity();
+  const initialMemberName = String(prefilledMemberName || identity.name || appState.userProfile?.displayName || '').trim();
+  if (nameInputEl) {
+    nameInputEl.value = initialMemberName;
+    nameInputEl.classList.remove('input-needs-attention');
+  }
+
+  // Initial immediate render while resolving authoritative group name from server
+  const provisionalName = safeUrlName || `Group ${check.code}`;
+  groupNameEl.textContent = provisionalName;
+  groupMetaEl.textContent = preloadedLookup ? '' : `Checking group invitation • Code: ${check.code}…`;
+  if (groupAvatarEl) {
+    groupAvatarEl.textContent = getGroupBadgeMonogram(provisionalName, check.code);
+    groupAvatarEl.setAttribute('data-avatar-hue', String(getAvatarHueIndex(check.code)));
+  }
+  errorEl?.classList.add('hidden');
+  if (errorEl) errorEl.textContent = '';
+  nameWrapEl?.classList.remove('hidden');
+  reassuranceEl?.classList.add('hidden');
+  yesBtn.disabled = !preloadedLookup;
+  yesBtn.textContent = preloadedLookup ? '✓ Yes, Join Group' : '⏳ Verifying Group…';
+
+  modal.classList.remove('hidden');
+
+  const lookup = preloadedLookup || await previewCohortByInviteCode(check.code);
+  if (reqId !== pendingInviteModalState.requestId) return;
+
+  const cohort = lookup?.cohort || null;
+  if (!cohort && !lookup?.isOffline && !safeUrlName) {
+    // Typo or deleted group code while online -> clearly block phantom group creation
+    pendingInviteModalState.canJoin = false;
+    groupNameEl.textContent = `Unknown Code (${check.code})`;
+    groupMetaEl.textContent = 'Group not found';
+    if (errorEl) {
+      errorEl.textContent = `No Ephphatha group was found with invite code "${check.code}". Please double-check the code or ask your group leader for a fresh invite link.`;
+      errorEl.classList.remove('hidden');
+    }
+    nameWrapEl?.classList.add('hidden');
+    yesBtn.disabled = true;
+    yesBtn.textContent = 'Group Not Found';
+    document.getElementById('btn-confirm-join-no')?.focus({ preventScroll: true });
+    return;
+  }
+
+  // Server cohortName always takes precedence over URL query string unless server name is a generic placeholder
+  const rawServerName = String(cohort?.cohortName || '').trim();
+  const isGenericServerName = !rawServerName || /^(fellowship (cohort|group)|group)\s+[a-z0-9]{6,10}$/i.test(rawServerName);
+  const authoritativeName = decodeEntitiesForTextContent(
+    (!isGenericServerName ? rawServerName : '') || safeUrlName || rawServerName || `Fellowship Group ${check.code}`
+  );
+  const members = Array.isArray(cohort?.members) ? cohort.members : [];
+  const isAlreadyMember = members.some(m => m && m.id === identity.memberId);
+
+  pendingInviteModalState.resolvedCohortName = authoritativeName;
+  pendingInviteModalState.allowCreateIfMissing = Boolean(!cohort && (lookup?.isOffline || safeUrlName));
+  pendingInviteModalState.canJoin = true;
+
+  groupNameEl.textContent = authoritativeName;
+  if (groupAvatarEl) {
+    groupAvatarEl.textContent = getGroupBadgeMonogram(authoritativeName, check.code);
+    groupAvatarEl.setAttribute('data-avatar-hue', String(getAvatarHueIndex(check.code)));
+  }
+
+  const metaParts = [];
+  if (cohort) {
+    metaParts.push(`👥 ${members.length} ${members.length === 1 ? 'member' : 'members'}`);
+  } else if (lookup?.isOffline) {
+    metaParts.push('📴 Offline — will sync when online');
+  }
+  metaParts.push(`🔑 Code: ${check.code}`);
+  groupMetaEl.textContent = metaParts.join('  •  ');
+
+  // Reassurance message if user is already in this group or another group
+  const currentActiveCode = getActiveCohortCode();
+  const currentActiveCohort = currentActiveCode ? getRecordSync('fellowships', `cohort_${currentActiveCode}`) : null;
+  if (reassuranceEl) {
+    if (isAlreadyMember) {
+      reassuranceEl.textContent = '✓ You are already a member of this group. Tap Yes to open and sync it.';
+      reassuranceEl.classList.remove('hidden');
+    } else if (currentActiveCohort && currentActiveCode !== check.code) {
+      const curName = decodeEntitiesForTextContent(currentActiveCohort.cohortName || `Group ${currentActiveCode}`);
+      reassuranceEl.textContent = `Your existing group "${curName}" stays saved — you can switch between groups anytime.`;
+      reassuranceEl.classList.remove('hidden');
+    } else {
+      reassuranceEl.classList.add('hidden');
+    }
+  }
+
+  yesBtn.disabled = false;
+  yesBtn.textContent = isAlreadyMember ? '✓ Yes, Open Group' : '✓ Yes, Join Group';
+
+  if (nameInputEl && !nameInputEl.value.trim()) {
+    nameInputEl.focus({ preventScroll: true });
+  } else {
+    yesBtn.focus({ preventScroll: true });
+  }
+}
+
+function setGatewayMode(mode = 'join') {
+  const cleanMode = mode === 'create' ? 'create' : 'join';
+  const grid = document.querySelector('.cohort-gateway-grid');
+  if (grid) grid.setAttribute('data-active-gateway-mode', cleanMode);
+  document.querySelectorAll('[data-gateway-mode]').forEach(btn => {
+    const active = btn.getAttribute('data-gateway-mode') === cleanMode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
 }
 
 function renderFellowshipView() {
@@ -2099,8 +2352,14 @@ function renderFellowshipView() {
     previewCodeEl.textContent = appState.previewCohortCode;
   }
 
-  // Render quick-switcher for any groups previously joined on this device (Name-first!)
-  const allSavedCohorts = getAllRecordsSync('fellowships').filter(c => c.schemaVersion >= 3 && c.inviteCode);
+  const activeCode = getActiveCohortCode();
+
+  // Render quick-switcher for groups the user actually belongs to on this device (Name-first + Colored Badge!)
+  const allSavedCohorts = getAllRecordsSync('fellowships').filter(c => {
+    if (!c || c.schemaVersion < 3 || !c.inviteCode) return false;
+    if (c.inviteCode === activeCode) return true;
+    return Array.isArray(c.members) && c.members.some(m => m && m.id === identity.memberId);
+  });
   const switcherWrap = document.getElementById('my-cohorts-switcher-wrap');
   const switcherPills = document.getElementById('my-cohorts-pills');
   if (switcherWrap && switcherPills) {
@@ -2108,20 +2367,35 @@ function renderFellowshipView() {
     if (allSavedCohorts.length > 0) {
       switcherWrap.classList.remove('hidden');
       allSavedCohorts.forEach(c => {
+        const gName = decodeEntitiesForTextContent(c.cohortName || `Group ${c.inviteCode}`);
+        const mCount = Array.isArray(c.members) ? c.members.length : 1;
+
         const pill = document.createElement('button');
         pill.type = 'button';
-        pill.className = `cohort-switcher-pill ${c.inviteCode === getActiveCohortCode() ? 'active' : ''}`;
+        pill.className = `cohort-switcher-pill ${c.inviteCode === activeCode ? 'active' : ''}`;
+
+        const badge = document.createElement('span');
+        badge.className = 'member-avatar cohort-switcher-avatar';
+        badge.setAttribute('data-avatar-hue', String(getAvatarHueIndex(c.inviteCode)));
+        badge.setAttribute('aria-hidden', 'true');
+        badge.textContent = getGroupBadgeMonogram(gName, c.inviteCode);
+
+        const textCol = document.createElement('span');
+        textCol.className = 'cohort-switcher-text';
 
         const nameSpan = document.createElement('span');
         nameSpan.className = 'cohort-switcher-name';
-        nameSpan.textContent = decodeEntitiesForTextContent(c.cohortName || `Group ${c.inviteCode}`);
+        nameSpan.textContent = gName;
 
         const codeSpan = document.createElement('span');
         codeSpan.className = 'cohort-switcher-code';
-        codeSpan.textContent = c.inviteCode;
+        codeSpan.textContent = `${mCount} ${mCount === 1 ? 'member' : 'members'} • ${c.inviteCode}`;
 
-        pill.appendChild(nameSpan);
-        pill.appendChild(codeSpan);
+        textCol.appendChild(nameSpan);
+        textCol.appendChild(codeSpan);
+        pill.appendChild(badge);
+        pill.appendChild(textCol);
+
         pill.addEventListener('click', () => {
           setActiveCohortCode(c.inviteCode);
           appState.forceShowCohortGateway = false;
@@ -2139,7 +2413,6 @@ function renderFellowshipView() {
     }
   }
 
-  const activeCode = getActiveCohortCode();
   const activeCohort = activeCode ? getRecordSync('fellowships', `cohort_${activeCode}`) : null;
 
   if (!activeCohort || appState.forceShowCohortGateway) {
@@ -2157,12 +2430,16 @@ function renderFellowshipView() {
 
   const resolvedGroupName = decodeEntitiesForTextContent(activeCohort.cohortName || `Fellowship Group`);
   setText('fellowship-cohort-title', resolvedGroupName);
-  setText('fellowship-cohort-avatar', getInitialsMonogram(resolvedGroupName, 'FG'));
+  const cohortAvatarEl = document.getElementById('fellowship-cohort-avatar');
+  if (cohortAvatarEl) {
+    cohortAvatarEl.textContent = getGroupBadgeMonogram(resolvedGroupName, activeCohort.inviteCode);
+    cohortAvatarEl.setAttribute('data-avatar-hue', String(getAvatarHueIndex(activeCohort.inviteCode)));
+  }
   setText('fellowship-invite-code', activeCohort.inviteCode);
 
   const syncBadgeEl = document.getElementById('cohort-sync-status-badge');
   if (syncBadgeEl) {
-    syncBadgeEl.textContent = navigator.onLine ? '● Online' : '● Offline';
+    syncBadgeEl.textContent = navigator.onLine ? '● Synced' : '● Offline';
     syncBadgeEl.classList.toggle('is-offline', !navigator.onLine);
   }
 
@@ -2170,7 +2447,14 @@ function renderFellowshipView() {
   const refTag = daySchedule?.readings?.narrative || `Day ${appState.selectedDay}`;
   setText('reflection-day-tag', `Sharing insight on Day ${appState.selectedDay} • ${refTag}`);
 
-  const members = Array.isArray(activeCohort.members) ? activeCohort.members : [];
+  const rawMembers = Array.isArray(activeCohort.members) ? activeCohort.members : [];
+  // Scannable order: Pin current user ("You") first, then sort gracefully by activity/progress without rank numbers
+  const members = [...rawMembers].sort((a, b) => {
+    const aSelf = a?.id === identity.memberId ? 1 : 0;
+    const bSelf = b?.id === identity.memberId ? 1 : 0;
+    if (aSelf !== bSelf) return bSelf - aSelf;
+    return String(b?.updatedAt || '').localeCompare(String(a?.updatedAt || ''));
+  });
   const reflections = Array.isArray(activeCohort.reflections) ? activeCohort.reflections : [];
   const prayers = Array.isArray(activeCohort.prayers) ? activeCohort.prayers : [];
 
@@ -2182,9 +2466,39 @@ function renderFellowshipView() {
   const avgDone = members.length > 0
     ? Math.round(members.reduce((sum, m) => sum + Number(m.completedDaysCount || 0), 0) / members.length)
     : 0;
+  const avgPct = Math.max(0, Math.min(100, Math.round((avgDone / 365) * 100)));
+
+  // Populate 3-Tile Group Pulse KPI Strip
+  setText('cohort-kpi-members', String(members.length));
+  setText('cohort-kpi-avg', `${avgDone} / 365 (${avgPct}%)`);
+  setText('cohort-kpi-community', String(reflections.length + prayers.length));
+
   setText('cohort-group-stats', members.length > 1
-    ? `Group avg: ${avgDone}/365 days • Auto-synced`
-    : `Your progress syncs automatically`);
+    ? `Walking together • Avg ${avgDone} of 365 days completed`
+    : `Invite family or parish friends with your code or link above`);
+
+  // Render Overlapping Colored Member Avatar Stack in Group Hero
+  const avatarStackEl = document.getElementById('cohort-avatar-stack');
+  if (avatarStackEl) {
+    avatarStackEl.textContent = '';
+    const maxVisible = 5;
+    members.slice(0, maxVisible).forEach(m => {
+      const mName = decodeEntitiesForTextContent(m?.name || 'Pilgrim');
+      const hue = getAvatarHueIndex(m?.id || mName);
+      const dot = document.createElement('span');
+      dot.className = 'member-avatar stack-avatar';
+      dot.setAttribute('data-avatar-hue', String(hue));
+      dot.title = mName;
+      dot.textContent = getInitialsMonogram(mName, 'PM');
+      avatarStackEl.appendChild(dot);
+    });
+    if (members.length > maxVisible) {
+      const more = document.createElement('span');
+      more.className = 'stack-avatar stack-avatar-more';
+      more.textContent = `+${members.length - maxVisible}`;
+      avatarStackEl.appendChild(more);
+    }
+  }
 
   // Show "Delete Empty Group" only when zero other members remain (only you or 0 members)
   const otherMembersCount = members.filter(m => m && m.id && m.id !== identity.memberId).length;
@@ -2197,33 +2511,42 @@ function renderFellowshipView() {
     exitConfirmBox.classList.add('hidden');
   }
 
-  // 1. Render Social Member Progress Cards
+  // Build quick memberId -> hue & name lookup so Reflections & Named Prayers match Member Cards 100%
+  const memberHueById = new Map();
+  members.forEach(m => {
+    if (m?.id) memberHueById.set(m.id, getAvatarHueIndex(m.id));
+  });
+
+  // 1. Render Scannable Social Member Progress Cards
   const membersGrid = document.getElementById('fellowship-members-grid');
   if (membersGrid) {
     membersGrid.textContent = '';
     if (members.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-stream-state';
-      empty.textContent = 'No members yet. Tap "Invite" above to share your group link or invite code.';
+      empty.textContent = 'No members yet. Tap "Invite Link" above to invite family or friends to this group.';
       membersGrid.appendChild(empty);
     } else {
       members.forEach(member => {
         const isSelf = member.id === identity.memberId;
+        const isFounder = Boolean(activeCohort.createdByMemberId && member.id === activeCohort.createdByMemberId);
         const memberName = decodeEntitiesForTextContent(member.name || 'Pilgrim Member');
         const completedCount = Math.max(0, Math.min(365, Number(member.completedDaysCount || 0)));
         const pct = Math.max(0, Math.min(100, Math.round((completedCount / 365) * 100)));
         const streak = Number(member.streakDays || 0);
         const curDay = Number(member.currentDay || 1);
+        const hueIdx = getAvatarHueIndex(member.id || memberName);
 
         const card = document.createElement('div');
         card.className = `member-card ${isSelf ? 'is-self' : ''}`;
 
-        // Top row: Avatar + Name/Role + Day Pill
+        // Top row: Deterministic Colored 2-Letter Circle Avatar + Name/Badges + Day Pill
         const topRow = document.createElement('div');
         topRow.className = 'member-card-top';
 
         const avatar = document.createElement('div');
-        avatar.className = `member-avatar ${isSelf ? 'is-self' : ''}`;
+        avatar.className = `member-avatar member-avatar-lg ${isSelf ? 'is-self-ring' : ''}`;
+        avatar.setAttribute('data-avatar-hue', String(hueIdx));
         avatar.setAttribute('aria-hidden', 'true');
         avatar.textContent = getInitialsMonogram(memberName, 'PM');
 
@@ -2241,10 +2564,20 @@ function renderFellowshipView() {
           youTag.textContent = 'You';
           nameRow.appendChild(youTag);
         }
+        if (isFounder) {
+          const hostTag = document.createElement('span');
+          hostTag.className = 'member-host-pill';
+          hostTag.textContent = 'Host';
+          nameRow.appendChild(hostTag);
+        }
 
+        const roleText = decodeEntitiesForTextContent(member.role || '');
+        const cleanRole = (roleText && roleText !== 'Pilgrim Member' && roleText !== 'Cohort Founder')
+          ? roleText
+          : (isFounder ? 'Group Founder' : 'Group Member');
         const roleEl = document.createElement('div');
         roleEl.className = 'member-role-line';
-        roleEl.textContent = decodeEntitiesForTextContent(member.role || 'Member');
+        roleEl.textContent = cleanRole;
 
         info.appendChild(nameRow);
         info.appendChild(roleEl);
@@ -2257,7 +2590,7 @@ function renderFellowshipView() {
         topRow.appendChild(info);
         topRow.appendChild(dayPill);
 
-        // Middle: Clean 365-day progress bar + crisp stats
+        // Middle: Sleek 365-day progress bar + crisp scannable stat chips
         const progWrap = document.createElement('div');
         progWrap.className = 'member-progress-wrap';
 
@@ -2269,32 +2602,79 @@ function renderFellowshipView() {
         progTrack.appendChild(progFill);
 
         const progMeta = document.createElement('div');
-        progMeta.className = 'member-progress-meta';
-        progMeta.textContent = `${completedCount}/365 days (${pct}%) • 🔥 ${streak}d streak`;
+        progMeta.className = 'member-progress-meta-row';
+
+        const daysStat = document.createElement('span');
+        daysStat.className = 'member-stat-primary';
+        daysStat.textContent = `${completedCount} / 365 days (${pct}%)`;
+
+        const streakStat = document.createElement('span');
+        streakStat.className = `member-streak-chip ${streak > 0 ? 'has-streak' : ''}`;
+        streakStat.textContent = streak > 0 ? `🔥 ${streak}d streak` : '🌱 Day 1 Ready';
+
+        progMeta.appendChild(daysStat);
+        progMeta.appendChild(streakStat);
 
         progWrap.appendChild(progTrack);
         progWrap.appendChild(progMeta);
 
-        // Footer: Encourage button + status
+        // Footer: Live activity status on left + Compact tactile Encourage pill on right
         const bottom = document.createElement('div');
         bottom.className = 'member-card-footer';
 
-        const encourageBtn = document.createElement('button');
-        encourageBtn.type = 'button';
-        encourageBtn.className = 'verse-icon-btn member-encourage-btn';
-        encourageBtn.textContent = `🙏 Encourage (${member.encouragements || 0})`;
-        encourageBtn.addEventListener('click', async () => {
-          const res = await supportCohortItem('ENCOURAGE_MEMBER', member.id);
-          if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
-          renderFellowshipView();
-        });
-
+        const rawStatus = decodeEntitiesForTextContent(member.activityStatus || 'Active');
         const statusTag = document.createElement('span');
-        statusTag.className = 'stream-meta-tag';
-        statusTag.textContent = decodeEntitiesForTextContent(member.activityStatus || 'Active');
+        statusTag.className = 'member-activity-pill';
+        statusTag.textContent = rawStatus.startsWith('Listening')
+          ? `🎧 ${rawStatus}`
+          : rawStatus.startsWith('Completed')
+            ? `✓ ${rawStatus}`
+            : `📖 ${rawStatus}`;
 
-        bottom.appendChild(encourageBtn);
+        const encCount = Number(member.encouragements || 0);
         bottom.appendChild(statusTag);
+
+        if (isSelf) {
+          // Red Team Anti-Self-Farming + Pastoral UX: Show quiet read-only prayer count on your own card
+          const selfBadge = document.createElement('span');
+          selfBadge.className = `member-received-prayers-pill ${encCount > 0 ? 'has-count' : ''}`;
+          selfBadge.title = encCount > 0
+            ? 'Fellow group members praying for your Bible journey'
+            : 'Your daily reading progress syncs automatically with your group';
+          selfBadge.textContent = encCount > 0
+            ? `🙏 ${encCount} ${encCount === 1 ? 'prayer' : 'prayers'}`
+            : '🕊️ Your Journey';
+          bottom.appendChild(selfBadge);
+        } else {
+          const isPrayedByMe = hasMemberReactedToCohortItem(
+            activeCohort.inviteCode,
+            'ENCOURAGE_MEMBER',
+            member.id,
+            member.supporterIds
+          );
+          const prayMemberBtn = document.createElement('button');
+          prayMemberBtn.type = 'button';
+
+          const syncMemberPrayBtnUi = (reacted, count) => {
+            prayMemberBtn.className = `verse-icon-btn member-encourage-btn ${count > 0 ? 'has-count' : ''} ${reacted ? 'is-reacted' : ''}`.trim();
+            prayMemberBtn.setAttribute('aria-pressed', String(Boolean(reacted)));
+            prayMemberBtn.title = reacted
+              ? `You prayed for ${memberName} today (tap to undo, or pray again tomorrow)`
+              : `Pray for ${memberName}'s daily Bible journey (once per day)`;
+            prayMemberBtn.textContent = reacted
+              ? `✓ Prayed Today · ${count}`
+              : (count > 0 ? `🙏 Pray · ${count}` : '🙏 Pray');
+          };
+          syncMemberPrayBtnUi(isPrayedByMe, encCount);
+
+          prayMemberBtn.addEventListener('click', async () => {
+            const res = await supportCohortItem('ENCOURAGE_MEMBER', member.id);
+            if (!res?.ok) return;
+            if (res.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
+            syncMemberPrayBtnUi(res.active, res.count);
+          });
+          bottom.appendChild(prayMemberBtn);
+        }
 
         card.appendChild(topRow);
         card.appendChild(progWrap);
@@ -2304,14 +2684,14 @@ function renderFellowshipView() {
     }
   }
 
-  // 2. Render Spiritual Reflection Stream
+  // 2. Render Spiritual Reflection Stream (with Matching Colored 2-Letter Author Avatars)
   const reflectionsList = document.getElementById('cohort-reflections-list');
   if (reflectionsList) {
     reflectionsList.textContent = '';
     if (reflections.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-stream-state';
-      empty.textContent = 'No reflections shared in this cohort yet. Be the first to share an insight from today’s Scripture reading!';
+      empty.textContent = 'No reflections shared yet. Share an insight from today’s Scripture reading or audio reflection!';
       reflectionsList.appendChild(empty);
     } else {
       reflections.forEach(refl => {
@@ -2321,15 +2701,41 @@ function renderFellowshipView() {
         const header = document.createElement('div');
         header.className = 'stream-item-header';
 
+        const authorCluster = document.createElement('div');
+        authorCluster.className = 'stream-author-cluster';
+
+        const authorName = decodeEntitiesForTextContent(refl.authorName || 'Pilgrim Member');
+        const hue = memberHueById.has(refl.authorId)
+          ? memberHueById.get(refl.authorId)
+          : getAvatarHueIndex(refl.authorId || authorName);
+
+        const avatar = document.createElement('span');
+        avatar.className = 'member-avatar stream-avatar';
+        avatar.setAttribute('data-avatar-hue', String(hue));
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.textContent = getInitialsMonogram(authorName, 'PM');
+
+        const authorMeta = document.createElement('div');
+        authorMeta.className = 'stream-author-meta';
+
         const authorSpan = document.createElement('span');
         authorSpan.className = 'stream-author-name';
-        authorSpan.textContent = decodeEntitiesForTextContent(refl.authorName || 'Pilgrim Member');
+        authorSpan.textContent = authorName;
+
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'stream-meta-tag';
+        timeSpan.textContent = formatRelativeDateShort(refl.createdAt);
+
+        authorMeta.appendChild(authorSpan);
+        authorMeta.appendChild(timeSpan);
+        authorCluster.appendChild(avatar);
+        authorCluster.appendChild(authorMeta);
 
         const metaSpan = document.createElement('span');
-        metaSpan.className = 'verse-num-badge';
+        metaSpan.className = 'verse-num-badge stream-ref-pill';
         metaSpan.textContent = decodeEntitiesForTextContent(refl.passageRef || `Day ${refl.dayNumber || 1}`);
 
-        header.appendChild(authorSpan);
+        header.appendChild(authorCluster);
         header.appendChild(metaSpan);
 
         const body = document.createElement('p');
@@ -2337,23 +2743,40 @@ function renderFellowshipView() {
         body.textContent = decodeEntitiesForTextContent(refl.content);
 
         const footer = document.createElement('div');
-        footer.className = 'stream-item-footer';
+        footer.className = 'stream-item-footer stream-item-footer-end';
 
-        const timeSpan = document.createElement('span');
-        timeSpan.className = 'stream-meta-tag';
-        timeSpan.textContent = formatRelativeDateShort(refl.createdAt);
-
-        const amenBtn = document.createElement('button');
-        amenBtn.type = 'button';
-        amenBtn.className = 'verse-icon-btn';
-        amenBtn.textContent = `🙏 Amen (${refl.amenCount || 0})`;
-        amenBtn.addEventListener('click', async () => {
-          await supportCohortItem('AMEN_REFLECTION', refl.id);
-          renderFellowshipView();
-        });
-
-        footer.appendChild(timeSpan);
-        footer.appendChild(amenBtn);
+        const amenCount = Number(refl.amenCount || 0);
+        const isMyReflection = Boolean(refl.authorId && refl.authorId === identity.memberId);
+        if (isMyReflection) {
+          const ownAmenBadge = document.createElement('span');
+          ownAmenBadge.className = `member-received-prayers-pill ${amenCount > 0 ? 'has-count' : ''}`;
+          ownAmenBadge.textContent = `🙏 ${amenCount} ${amenCount === 1 ? 'Amen' : 'Amens'}`;
+          footer.appendChild(ownAmenBadge);
+        } else {
+          const isAmenByMe = hasMemberReactedToCohortItem(
+            activeCohort.inviteCode,
+            'AMEN_REFLECTION',
+            refl.id,
+            refl.amenBy
+          );
+          const amenBtn = document.createElement('button');
+          amenBtn.type = 'button';
+          const syncAmenBtnUi = (reacted, count) => {
+            amenBtn.className = `verse-icon-btn stream-reaction-btn ${count > 0 ? 'has-count' : ''} ${reacted ? 'is-reacted' : ''}`.trim();
+            amenBtn.setAttribute('aria-pressed', String(Boolean(reacted)));
+            amenBtn.textContent = reacted
+              ? `✓ Amen · ${count}`
+              : (count > 0 ? `🙏 Amen · ${count}` : '🙏 Amen');
+          };
+          syncAmenBtnUi(isAmenByMe, amenCount);
+          amenBtn.addEventListener('click', async () => {
+            const res = await supportCohortItem('AMEN_REFLECTION', refl.id);
+            if (!res?.ok) return;
+            if (res.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
+            syncAmenBtnUi(res.active, res.count);
+          });
+          footer.appendChild(amenBtn);
+        }
 
         item.appendChild(header);
         item.appendChild(body);
@@ -2363,47 +2786,97 @@ function renderFellowshipView() {
     }
   }
 
-  // 3. Render Cohort Prayer Requests Wall (Supporting Anonymous Requests)
+  // 3. Render Cohort Prayer Requests Wall (Supporting Zero-Correlation Anonymous Avatar & Quick Filters)
   const prayersList = document.getElementById('cohort-prayers-list');
+  const filterWrap = document.getElementById('cohort-prayer-filters');
+  if (filterWrap) {
+    filterWrap.classList.toggle('hidden', prayers.length === 0);
+  }
   if (prayersList) {
     prayersList.textContent = '';
+    const activeFilter = appState.cohortPrayerFilter || 'all';
+    const filteredPrayers = prayers.filter(p => {
+      if (activeFilter === 'active') return !p.isAnswered;
+      if (activeFilter === 'answered') return Boolean(p.isAnswered);
+      return true;
+    });
+
     if (prayers.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-stream-state';
-      empty.textContent = 'No prayer requests posted in this cohort yet. Share a prayer intention (publicly or anonymously) so your community can intercede with you.';
+      empty.textContent = 'No prayer requests shared yet. Post an intention (with your name or anonymously) so your group can pray with you.';
+      prayersList.appendChild(empty);
+    } else if (filteredPrayers.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-stream-state';
+      empty.textContent = activeFilter === 'answered'
+        ? 'No answered praise reports yet — keep praying together!'
+        : 'All posted prayer requests have been marked answered. Praise God!';
       prayersList.appendChild(empty);
     } else {
-      prayers.forEach(prayer => {
+      filteredPrayers.forEach(prayer => {
         const item = document.createElement('article');
         item.className = `stream-item-card ${prayer.isAnswered ? 'answered' : ''}`;
 
         const header = document.createElement('div');
         header.className = 'stream-item-header';
 
-        const authorSpan = document.createElement('span');
-        authorSpan.className = 'stream-author-name';
-        authorSpan.textContent = prayer.isAnonymous
-          ? '🕶️ Anonymous Pilgrim'
+        const authorCluster = document.createElement('div');
+        authorCluster.className = 'stream-author-cluster';
+
+        const avatar = document.createElement('span');
+        avatar.className = 'member-avatar stream-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+
+        const isAnon = Boolean(prayer.isAnonymous);
+        const authorName = isAnon
+          ? 'Anonymous Member'
           : decodeEntitiesForTextContent(prayer.authorName || 'Pilgrim Member');
 
+        if (isAnon) {
+          // Red Team Privacy Guard: Neutral sanctuary emblem with zero color correlation to any member
+          avatar.setAttribute('data-avatar-anon', 'true');
+          avatar.textContent = '🙏';
+        } else {
+          const hue = memberHueById.has(prayer.authorId)
+            ? memberHueById.get(prayer.authorId)
+            : getAvatarHueIndex(prayer.authorId || authorName);
+          avatar.setAttribute('data-avatar-hue', String(hue));
+          avatar.textContent = getInitialsMonogram(authorName, 'PM');
+        }
+
+        const authorMeta = document.createElement('div');
+        authorMeta.className = 'stream-author-meta';
+
+        const authorSpan = document.createElement('span');
+        authorSpan.className = 'stream-author-name';
+        authorSpan.textContent = authorName;
+
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'stream-meta-tag';
+        timeSpan.textContent = formatRelativeDateShort(prayer.createdAt);
+
+        authorMeta.appendChild(authorSpan);
+        authorMeta.appendChild(timeSpan);
+        authorCluster.appendChild(avatar);
+        authorCluster.appendChild(authorMeta);
+
         const badgesWrap = document.createElement('div');
-        badgesWrap.style.display = 'flex';
-        badgesWrap.style.gap = '6px';
-        badgesWrap.style.alignItems = 'center';
+        badgesWrap.className = 'stream-badges-wrap';
 
         const catBadge = document.createElement('span');
-        catBadge.className = 'verse-num-badge';
+        catBadge.className = 'verse-num-badge stream-ref-pill';
         catBadge.textContent = decodeEntitiesForTextContent(prayer.category || 'General Petition');
         badgesWrap.appendChild(catBadge);
 
         if (prayer.isAnswered) {
           const ansBadge = document.createElement('span');
-          ansBadge.className = 'crypto-badge';
+          ansBadge.className = 'prayer-answered-pill';
           ansBadge.textContent = '✓ Answered';
           badgesWrap.appendChild(ansBadge);
         }
 
-        header.appendChild(authorSpan);
+        header.appendChild(authorCluster);
         header.appendChild(badgesWrap);
 
         const body = document.createElement('p');
@@ -2411,38 +2884,59 @@ function renderFellowshipView() {
         body.textContent = decodeEntitiesForTextContent(prayer.content);
 
         const footer = document.createElement('div');
-        footer.className = 'stream-item-footer';
-
-        const timeSpan = document.createElement('span');
-        timeSpan.className = 'stream-meta-tag';
-        timeSpan.textContent = formatRelativeDateShort(prayer.createdAt);
+        footer.className = 'stream-item-footer stream-item-footer-end';
 
         const actionsWrap = document.createElement('div');
-        actionsWrap.style.display = 'flex';
-        actionsWrap.style.gap = '6px';
+        actionsWrap.className = 'stream-actions-wrap';
 
-        const prayBtn = document.createElement('button');
-        prayBtn.type = 'button';
-        prayBtn.className = 'verse-icon-btn';
-        prayBtn.textContent = `🙏 Praying (${prayer.prayingCount || 0})`;
-        prayBtn.addEventListener('click', async () => {
-          await supportCohortItem('PRAY_FOR_REQUEST', prayer.id);
-          renderFellowshipView();
-        });
+        const prayCount = Number(prayer.prayingCount || 1);
+        const isMyPrayer = (!prayer.isAnonymous && prayer.authorId === identity.memberId) ||
+          (prayer.isAnonymous && isLocalAnonymousPrayerAuthor(activeCohort.inviteCode, prayer.id));
 
-        const answeredBtn = document.createElement('button');
-        answeredBtn.type = 'button';
-        answeredBtn.className = 'verse-icon-btn';
-        answeredBtn.textContent = prayer.isAnswered ? '↺ Reopen' : '✓ Answered';
-        answeredBtn.title = 'Toggle Answered Praise Report';
-        answeredBtn.addEventListener('click', async () => {
-          await supportCohortItem('TOGGLE_PRAYER_ANSWERED', prayer.id);
-          renderFellowshipView();
-        });
+        if (isMyPrayer) {
+          const ownPrayBadge = document.createElement('span');
+          ownPrayBadge.className = 'member-received-prayers-pill has-count';
+          ownPrayBadge.textContent = `🙏 ${prayCount} praying`;
+          actionsWrap.appendChild(ownPrayBadge);
+        } else {
+          const isPrayingByMe = hasMemberReactedToCohortItem(
+            activeCohort.inviteCode,
+            'PRAY_FOR_REQUEST',
+            prayer.id,
+            prayer.prayingBy
+          );
+          const prayBtn = document.createElement('button');
+          prayBtn.type = 'button';
+          const syncPrayerBtnUi = (reacted, count) => {
+            prayBtn.className = `verse-icon-btn stream-reaction-btn ${count > 0 ? 'has-count' : ''} ${reacted ? 'is-reacted' : ''}`.trim();
+            prayBtn.setAttribute('aria-pressed', String(Boolean(reacted)));
+            prayBtn.textContent = reacted
+              ? `✓ Praying · ${count}`
+              : `🙏 Pray · ${count}`;
+          };
+          syncPrayerBtnUi(isPrayingByMe, prayCount);
+          prayBtn.addEventListener('click', async () => {
+            const res = await supportCohortItem('PRAY_FOR_REQUEST', prayer.id);
+            if (!res?.ok) return;
+            if (res.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
+            syncPrayerBtnUi(res.active, res.count);
+          });
+          actionsWrap.appendChild(prayBtn);
+        }
 
-        actionsWrap.appendChild(prayBtn);
-        actionsWrap.appendChild(answeredBtn);
-        footer.appendChild(timeSpan);
+        if (canMemberTogglePrayerAnswered(activeCohort, prayer)) {
+          const answeredBtn = document.createElement('button');
+          answeredBtn.type = 'button';
+          answeredBtn.className = 'verse-icon-btn stream-secondary-btn';
+          answeredBtn.textContent = prayer.isAnswered ? '↺ Reopen' : '✓ Answered';
+          answeredBtn.title = 'Toggle Answered Praise Report';
+          answeredBtn.addEventListener('click', async () => {
+            const res = await supportCohortItem('TOGGLE_PRAYER_ANSWERED', prayer.id);
+            if (!res?.ok) return;
+            renderFellowshipView();
+          });
+          actionsWrap.appendChild(answeredBtn);
+        }
         footer.appendChild(actionsWrap);
 
         item.appendChild(header);
@@ -5492,13 +5986,108 @@ function renderUserProfileBadge() {
 }
 
 function bindFellowshipModuleEvents() {
-  // Auto-uppercase Invitation Code input
-  const joinCodeInput = document.getElementById('input-join-cohort-code');
-  joinCodeInput?.addEventListener('input', (e) => {
-    e.target.value = String(e.target.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  // Mobile Gateway Mode Tabs (`join` | `create`)
+  document.querySelectorAll('[data-gateway-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setGatewayMode(btn.getAttribute('data-gateway-mode') || 'join');
+    });
   });
 
-  // 1. Join Existing Cohort by Code
+  // Prayer Wall Quick Filter Chips (`all` | `active` | `answered`)
+  document.querySelectorAll('[data-prayer-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextFilter = btn.getAttribute('data-prayer-filter') || 'all';
+      appState.cohortPrayerFilter = nextFilter;
+      document.querySelectorAll('[data-prayer-filter]').forEach(b => {
+        const active = b.getAttribute('data-prayer-filter') === nextFilter;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      renderFellowshipView();
+    });
+  });
+
+  // Auto-uppercase Invitation Code input + Live Debounced Group Name Preview
+  const joinCodeInput = document.getElementById('input-join-cohort-code');
+  const joinPreviewBox = document.getElementById('join-code-group-preview');
+  let joinPreviewTimer = null;
+  let joinPreviewToken = 0;
+
+  const renderJoinCodePreviewState = (state, details = {}) => {
+    if (!joinPreviewBox) return;
+    joinPreviewBox.textContent = '';
+    joinPreviewBox.className = 'join-code-group-preview';
+    if (state === 'hidden') {
+      joinPreviewBox.classList.add('hidden');
+      return;
+    }
+    if (state === 'loading') {
+      joinPreviewBox.classList.add('is-loading');
+      joinPreviewBox.textContent = `🔍 Looking up group for code ${details.code}…`;
+      return;
+    }
+    if (state === 'not_found') {
+      joinPreviewBox.classList.add('is-missing');
+      joinPreviewBox.textContent = `⚠️ No group found for "${details.code}". Check the code with your group host.`;
+      return;
+    }
+    if (state === 'found') {
+      joinPreviewBox.classList.add('is-found');
+      const avatar = document.createElement('span');
+      avatar.className = 'member-avatar join-preview-avatar';
+      avatar.setAttribute('data-avatar-hue', String(getAvatarHueIndex(details.code)));
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = getInitialsMonogram(details.name, 'FG');
+
+      const info = document.createElement('div');
+      info.className = 'join-preview-info';
+
+      const title = document.createElement('div');
+      title.className = 'join-preview-name';
+      title.textContent = details.name;
+
+      const sub = document.createElement('div');
+      sub.className = 'join-preview-meta';
+      sub.textContent = `✓ Group found • ${details.memberCount} ${details.memberCount === 1 ? 'member' : 'members'}`;
+
+      info.appendChild(title);
+      info.appendChild(sub);
+      joinPreviewBox.appendChild(avatar);
+      joinPreviewBox.appendChild(info);
+    }
+  };
+
+  joinCodeInput?.addEventListener('input', (e) => {
+    const cleaned = String(e.target.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    e.target.value = cleaned;
+    clearTimeout(joinPreviewTimer);
+    const token = ++joinPreviewToken;
+    const check = normalizeAndValidateInviteCode(cleaned);
+    if (!check.valid) {
+      renderJoinCodePreviewState('hidden');
+      return;
+    }
+    renderJoinCodePreviewState('loading', { code: check.code });
+    joinPreviewTimer = setTimeout(async () => {
+      try {
+        const lookup = await previewCohortByInviteCode(check.code);
+        if (token !== joinPreviewToken) return;
+        if (lookup.found && lookup.cohort) {
+          const gName = decodeEntitiesForTextContent(lookup.cohort.cohortName || `Group ${check.code}`);
+          const mCount = Array.isArray(lookup.cohort.members) ? lookup.cohort.members.length : 1;
+          renderJoinCodePreviewState('found', { code: check.code, name: gName, memberCount: mCount });
+        } else if (!lookup.isOffline) {
+          renderJoinCodePreviewState('not_found', { code: check.code });
+        } else {
+          renderJoinCodePreviewState('hidden');
+        }
+      } catch (_) {
+        if (token === joinPreviewToken) renderJoinCodePreviewState('hidden');
+      }
+    }, 320);
+  });
+
+  // 1. Join Existing Cohort by Code -> Resolves Group Name & Opens Yes/No Confirmation Popup!
   document.getElementById('form-join-cohort')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -5508,30 +6097,123 @@ function bindFellowshipModuleEvents() {
     const nameVal = document.getElementById('input-join-member-name')?.value || '';
     const roleVal = document.getElementById('input-join-member-role')?.value || '';
 
+    const check = normalizeAndValidateInviteCode(codeVal);
+    if (!check.valid) {
+      showCohortGatewayAlert(check.error, true);
+      return;
+    }
+
+    await runWithBusyState('Finding group…', async () => {
+      try {
+        showCohortGatewayAlert('');
+        const lookup = await previewCohortByInviteCode(check.code);
+        if (!lookup.found && !lookup.isOffline && !appState.pendingInviteCohortName) {
+          renderJoinCodePreviewState('not_found', { code: check.code });
+          showCohortGatewayAlert(`No Ephphatha group found with invite code "${check.code}". Please verify the code with your group host.`, true);
+          return;
+        }
+        await openCohortJoinConfirmModal({
+          inviteCode: check.code,
+          urlFallbackName: appState.pendingInviteCohortName || '',
+          prefilledMemberName: nameVal,
+          prefilledMemberRole: roleVal,
+          preloadedLookup: lookup,
+          source: 'JOIN_FORM'
+        });
+      } catch (err) {
+        showCohortGatewayAlert(err.message || 'Could not look up group.', true);
+      }
+    }, submitBtn);
+  });
+
+  // 1a. Bind Group Join Confirmation Popup Modal (Yes / No / Close / Escape)
+  const joinModalEl = document.getElementById('cohort-join-confirm-modal');
+  const confirmJoinYesBtn = document.getElementById('btn-confirm-join-yes');
+  const confirmJoinNoBtn = document.getElementById('btn-confirm-join-no');
+  const closeJoinModalBtn = document.getElementById('btn-close-cohort-join-modal');
+  const confirmJoinNameInput = document.getElementById('input-confirm-join-name');
+
+  confirmJoinNameInput?.addEventListener('input', () => {
+    confirmJoinNameInput.classList.remove('input-needs-attention');
+  });
+  confirmJoinNameInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      confirmJoinYesBtn?.click();
+    }
+  });
+
+  const handleDeclineInvite = () => {
+    appState.pendingInviteCohortName = '';
+    closeCohortJoinConfirmModal();
+  };
+
+  confirmJoinNoBtn?.addEventListener('click', handleDeclineInvite);
+  closeJoinModalBtn?.addEventListener('click', handleDeclineInvite);
+  joinModalEl?.addEventListener('click', (e) => {
+    if (e.target === joinModalEl) handleDeclineInvite();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && joinModalEl && !joinModalEl.classList.contains('hidden')) {
+      handleDeclineInvite();
+    }
+  });
+
+  confirmJoinYesBtn?.addEventListener('click', async () => {
+    if (!pendingInviteModalState.canJoin || !pendingInviteModalState.inviteCode) return;
+    const identity = getLocalMemberIdentity();
+    const enteredName = (confirmJoinNameInput?.value || '').trim();
+    const finalName = enteredName || identity.name || appState.userProfile?.displayName || '';
+
+    if (!finalName && confirmJoinNameInput) {
+      confirmJoinNameInput.classList.add('input-needs-attention');
+      confirmJoinNameInput.focus();
+      return;
+    }
+
+    const codeToJoin = pendingInviteModalState.inviteCode;
+    const roleToJoin = pendingInviteModalState.memberRole;
+    const fallbackName = pendingInviteModalState.resolvedCohortName || pendingInviteModalState.urlFallbackName;
+    const allowCreate = pendingInviteModalState.allowCreateIfMissing;
+
     await runWithBusyState('Joining group…', async () => {
       try {
-        showCohortGatewayAlert('Finding your group and syncing...', false);
         const res = await joinExistingCohortByCode({
-          inviteCode: codeVal,
-          memberName: nameVal,
-          memberRole: roleVal,
+          inviteCode: codeToJoin,
+          memberName: finalName,
+          memberRole: roleToJoin,
           progressMetrics: getCurrentProgressMetrics(),
-          allowCreateIfMissing: Boolean(appState.pendingInviteCohortName),
-          fallbackCohortName: appState.pendingInviteCohortName || ''
+          allowCreateIfMissing: allowCreate,
+          fallbackCohortName: fallbackName
         });
         appState.forceShowCohortGateway = false;
         appState.pendingInviteCohortName = '';
+        if (joinCodeInput) joinCodeInput.value = '';
+        renderJoinCodePreviewState('hidden');
         showCohortGatewayAlert('');
+        closeCohortJoinConfirmModal();
+
         if (res?.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
+        switchMainTab('fellowship');
         renderFellowshipView();
+
         if (appState.userProfile) {
-          syncUserDataToGoogleSheet({ ...appState.userProfile, activeCohortCode: res.cohort.inviteCode }, getAllRecordsMapSync('progress')).catch(() => {});
+          syncUserDataToGoogleSheet(
+            { ...appState.userProfile, activeCohortCode: res.cohort.inviteCode },
+            getAllRecordsMapSync('progress')
+          ).catch(() => {});
         }
-        pushTelemetryLog('COHORT_JOINED', `Joined isolated cohort ${res.cohort.inviteCode} (${res.cohort.cohortName})`);
+        const joinedName = decodeEntitiesForTextContent(res.cohort.cohortName || fallbackName || `Group ${codeToJoin}`);
+        showCloudSyncToast(`🤝 Joined "${joinedName}"`);
+        pushTelemetryLog('COHORT_JOINED', `Confirmed & joined cohort ${res.cohort.inviteCode} (${joinedName})`);
       } catch (err) {
-        showCohortGatewayAlert(err.message || 'Could not join group.', true);
+        const errBox = document.getElementById('cohort-join-modal-error');
+        if (errBox) {
+          errBox.textContent = err.message || 'Could not join group right now.';
+          errBox.classList.remove('hidden');
+        }
       }
-    }, submitBtn);
+    }, confirmJoinYesBtn);
   });
 
   // 1b. Roll / Generate New Preview Code inside Gateway
@@ -5664,6 +6346,9 @@ function bindFellowshipModuleEvents() {
       if (confirmExitBtn) confirmExitBtn.textContent = '🚪 Yes, Leave Group';
     }
     exitConfirmBox.classList.remove('hidden');
+    setTimeout(() => {
+      try { exitConfirmBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+    }, 40);
   };
 
   document.getElementById('btn-leave-cohort')?.addEventListener('click', () => openCohortExitConfirm('leave'));
@@ -5724,13 +6409,13 @@ function bindFellowshipModuleEvents() {
     const code = getActiveCohortCode();
     if (!code) return;
     const cohort = getRecordSync('fellowships', `cohort_${code}`);
-    const cName = cohort?.cohortName || `Fellowship Group`;
+    const cName = decodeEntitiesForTextContent(cohort?.cohortName || `Fellowship Group`);
     const shareUrl = `${window.location.origin}${window.location.pathname}?cohort=${encodeURIComponent(code)}&cohortName=${encodeURIComponent(cName)}`;
-    const shareText = `Join our "${cName}" Bible in a Year group on Ephphatha using Invite Code: ${code}`;
+    const shareText = `🤝 You're invited to join our Ephphatha Bible in a Year group: "${cName}"\n🔑 Invite Code: ${code}\nTap the link below to join:`;
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: cName, text: shareText, url: shareUrl });
+        await navigator.share({ title: `Join "${cName}" on Ephphatha`, text: shareText, url: shareUrl });
         return;
       } catch (_) { /* fallback to clipboard */ }
     }
@@ -5738,8 +6423,8 @@ function bindFellowshipModuleEvents() {
       await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
       const btn = document.getElementById('btn-share-cohort-invite');
       if (btn) {
-        btn.textContent = '✓ Copied';
-        setTimeout(() => { btn.textContent = '📤 Invite'; }, 2000);
+        btn.textContent = '✓ Invite Copied';
+        setTimeout(() => { btn.textContent = '📤 Invite Link'; }, 2000);
       }
     } catch (_) { /* ignore */ }
   });

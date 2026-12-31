@@ -1,5 +1,5 @@
 # EPHPHATHA GITHUB REPOSITORY & GITHUB PAGES PUBLISH SCRIPT
-# Usage: Run in PowerShell from c:\Antygravity\Ephphatha
+# Usage: Run in PowerShell from c:\AI\Antygravity\Ephphatha
 
 param(
   [string]$RepoUrl = "https://github.com/YOUR_USERNAME/Ephphatha.git"

@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=4.0.2" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=4.0.9" />
 </head>
 <body>
   <!-- ========================================================================
@@ -702,34 +702,48 @@
 
         <!-- A. COHORT GATEWAY: Join by Code or Start a Named Fellowship Group -->
         <div class="fellowship-card fellowship-gateway-card" id="fellowship-gateway-panel">
-          <div class="section-header-row">
-            <div>
-              <h2>🤝 Fellowship Groups</h2>
+          <div class="fellowship-gateway-hero">
+            <div class="fellowship-gateway-hero-text">
+              <span class="fellowship-eyebrow">FELLOWSHIP &amp; COMMUNITY</span>
+              <h2>Walk Through Scripture Together</h2>
               <p class="fellowship-subtitle">
-                Read, pray, and stay encouraged together with your family, parish, or friends.
+                Read, listen, pray, and encourage one another in a private family, ward, or parish group.
               </p>
             </div>
             <button type="button" class="verse-icon-btn hidden" id="btn-cancel-cohort-gateway">
-              ✕ Back
+              ← Back to Group
             </button>
           </div>
 
-          <!-- Previously Joined Groups on this Device (Identified by Name first) -->
+          <!-- Previously Joined Groups on this Device (Identified by Name & Colored Badge first) -->
           <div id="my-cohorts-switcher-wrap" class="my-cohorts-switcher hidden">
-            <span class="context-item-label">Your Groups</span>
+            <div class="my-cohorts-switcher-head">
+              <span class="context-item-label">Your Fellowship Groups</span>
+              <span class="my-cohorts-switcher-hint">Tap a group to open</span>
+            </div>
             <div class="my-cohorts-pills" id="my-cohorts-pills"></div>
           </div>
 
           <div class="cohort-gateway-status hidden" id="cohort-gateway-alert" role="alert"></div>
 
-          <div class="cohort-gateway-grid">
+          <!-- Mobile Segmented Switcher (Focuses 1 Card at a Time on Phones; Side-by-Side on Desktop) -->
+          <div class="gateway-mode-tabs" role="tablist" aria-label="Join or Create a Group">
+            <button type="button" class="gateway-mode-tab active" role="tab" aria-selected="true" data-gateway-mode="join">
+              🔑 Join a Group
+            </button>
+            <button type="button" class="gateway-mode-tab" role="tab" aria-selected="false" data-gateway-mode="create">
+              <svg class="inline-ui-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg> Start a New Group
+            </button>
+          </div>
+
+          <div class="cohort-gateway-grid" data-active-gateway-mode="join">
             <!-- Workflow 1: Join Existing Group by Code -->
-            <form id="form-join-cohort" class="cohort-gateway-box">
+            <form id="form-join-cohort" class="cohort-gateway-box" data-gateway-panel="join">
               <div class="gateway-box-head">
-                <span class="gateway-box-icon" aria-hidden="true">🔑</span>
+                <span class="gateway-box-icon join-icon" aria-hidden="true">🔑</span>
                 <div>
-                  <div class="gateway-box-title">Join a Group</div>
-                  <p class="gateway-box-desc">Enter the invite code shared by your group.</p>
+                  <div class="gateway-box-title">Join an Existing Group</div>
+                  <p class="gateway-box-desc">Enter the 6-character invite code to preview the group name and join.</p>
                 </div>
               </div>
               <label class="gateway-field-label" for="input-join-cohort-code">Invite Code</label>
@@ -741,37 +755,41 @@
                 maxlength="10"
                 autocomplete="off"
                 required />
+
+              <!-- Live Group Name Lookup Preview -->
+              <div id="join-code-group-preview" class="join-code-group-preview hidden" aria-live="polite"></div>
+
               <label class="gateway-field-label" for="input-join-member-name">Your Name</label>
               <input
                 type="text"
                 id="input-join-member-name"
                 class="sanctuary-input"
-                placeholder="How your group sees you (e.g. Thomas)"
+                placeholder="How your group sees you (e.g. Thomas Mathew)"
                 maxlength="48" />
-              <label class="gateway-field-label" for="input-join-member-role">Short Role or Note <span class="field-optional">(Optional)</span></label>
+              <label class="gateway-field-label" for="input-join-member-role">Role or Note <span class="field-optional">(Optional)</span></label>
               <input
                 type="text"
                 id="input-join-member-role"
                 class="sanctuary-input"
-                placeholder="e.g. Parish Member, Parent"
+                placeholder="e.g. Parish Member, Parent, Youth"
                 maxlength="60" />
-              <button type="submit" class="ergonomic-btn primary-period" style="width: 100%; justify-content: center; margin-top: 2px;">
-                🔑 Join Group
+              <button type="submit" class="ergonomic-btn primary-period gateway-submit-btn">
+                🔑 Find &amp; Join Group
               </button>
             </form>
 
             <!-- Workflow 2: Start a Named Group -->
-            <form id="form-create-cohort" class="cohort-gateway-box">
+            <form id="form-create-cohort" class="cohort-gateway-box" data-gateway-panel="create">
               <div class="gateway-box-head">
-                <span class="gateway-box-icon" aria-hidden="true">
-                  <svg class="inline-ui-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span class="gateway-box-icon create-icon" aria-hidden="true">
+                  <svg class="inline-ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 </span>
                 <div>
                   <div class="gateway-box-title">Start a New Group</div>
-                  <p class="gateway-box-desc">Give your group a name and invite others with a code.</p>
+                  <p class="gateway-box-desc">Create a named group and share an invite link with family or friends.</p>
                 </div>
               </div>
-              <label class="gateway-field-label" for="input-create-cohort-name">Group Name</label>
+              <label class="gateway-field-label" for="input-create-cohort-name">Group Name <span class="field-required-tag">Shown on Invites</span></label>
               <input
                 type="text"
                 id="input-create-cohort-name"
@@ -784,14 +802,14 @@
                 type="text"
                 id="input-create-member-name"
                 class="sanctuary-input"
-                placeholder="e.g. Thomas"
+                placeholder="e.g. Thomas Mathew"
                 maxlength="48" />
-              <label class="gateway-field-label" for="input-create-member-role">Short Role or Note <span class="field-optional">(Optional)</span></label>
+              <label class="gateway-field-label" for="input-create-member-role">Role or Note <span class="field-optional">(Optional)</span></label>
               <input
                 type="text"
                 id="input-create-member-role"
                 class="sanctuary-input"
-                placeholder="e.g. Group Host"
+                placeholder="e.g. Group Coordinator"
                 maxlength="60" />
               <div class="gateway-code-preview">
                 <span class="gateway-code-preview-label">Invite Code: <strong id="preview-generated-code" class="code-uppercase-input">—</strong></span>
@@ -799,34 +817,39 @@
                   ↻ New
                 </button>
               </div>
-              <button type="submit" class="ergonomic-btn primary-period" style="width: 100%; justify-content: center; margin-top: 2px;">
+              <button type="submit" class="ergonomic-btn primary-period gateway-submit-btn">
                 <svg class="inline-ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Create Group
               </button>
             </form>
           </div>
         </div>
 
-        <!-- B. ACTIVE COHORT WORKSPACE (Name-First Social Group Design) -->
+        <!-- B. ACTIVE COHORT WORKSPACE (Modern Scannable Group Design) -->
         <div class="fellowship-card fellowship-active-card hidden" id="fellowship-active-workspace">
           <!-- Group Identity Hero Header -->
           <div class="cohort-hero-header">
-            <div class="cohort-identity-row">
-              <div class="cohort-avatar-badge" id="fellowship-cohort-avatar" aria-hidden="true">FC</div>
-              <div class="cohort-identity-text">
-                <div class="cohort-name-line">
-                  <h2 id="fellowship-cohort-title">Fellowship Group</h2>
-                  <button type="button" class="cohort-rename-trigger" id="btn-edit-cohort-name" title="Rename Group" aria-label="Rename Group">
-                    ✏️
-                  </button>
-                </div>
-                <div class="cohort-meta-line">
-                  <span class="cohort-live-status" id="cohort-sync-status-badge">● Online</span>
-                  <span class="cohort-meta-dot" aria-hidden="true">•</span>
-                  <span id="cohort-member-summary">1 member</span>
-                  <span class="cohort-meta-dot" aria-hidden="true">•</span>
-                  <span>Private Group</span>
+            <div class="cohort-hero-top">
+              <div class="cohort-identity-row">
+                <div class="cohort-avatar-badge" id="fellowship-cohort-avatar" aria-hidden="true">FG</div>
+                <div class="cohort-identity-text">
+                  <div class="cohort-name-line">
+                    <h2 id="fellowship-cohort-title">Fellowship Group</h2>
+                    <button type="button" class="cohort-rename-trigger" id="btn-edit-cohort-name" title="Rename Group" aria-label="Rename Group">
+                      ✏️
+                    </button>
+                  </div>
+                  <div class="cohort-meta-line">
+                    <span class="cohort-live-status" id="cohort-sync-status-badge">● Online</span>
+                    <span class="cohort-meta-dot" aria-hidden="true">•</span>
+                    <span id="cohort-member-summary">1 member</span>
+                    <span class="cohort-meta-dot" aria-hidden="true">•</span>
+                    <span class="cohort-privacy-pill">🔒 Private Group</span>
+                  </div>
                 </div>
               </div>
+
+              <!-- Overlapping Colored Member Avatar Stack -->
+              <div class="cohort-avatar-stack" id="cohort-avatar-stack" aria-hidden="true"></div>
             </div>
 
             <!-- Inline Rename Bar (hidden by default) -->
@@ -839,21 +862,37 @@
                 maxlength="64"
                 required />
               <div class="cohort-rename-actions">
-                <button type="submit" class="ergonomic-btn primary-period">Save</button>
+                <button type="submit" class="ergonomic-btn primary-period">Save Name</button>
                 <button type="button" class="verse-icon-btn" id="btn-cancel-rename-cohort">Cancel</button>
               </div>
             </form>
 
-            <!-- Quiet Invite Code Pill + Clean Action Row -->
+            <!-- Glanceable 3-Tile Group Pulse KPI Strip -->
+            <div class="cohort-kpi-strip" id="cohort-kpi-strip" aria-label="Group Reading Summary">
+              <div class="cohort-kpi-tile">
+                <span class="cohort-kpi-val" id="cohort-kpi-members">1</span>
+                <span class="cohort-kpi-lbl">Members</span>
+              </div>
+              <div class="cohort-kpi-tile">
+                <span class="cohort-kpi-val" id="cohort-kpi-avg">0 / 365</span>
+                <span class="cohort-kpi-lbl">Group Avg</span>
+              </div>
+              <div class="cohort-kpi-tile">
+                <span class="cohort-kpi-val" id="cohort-kpi-community">0</span>
+                <span class="cohort-kpi-lbl">Posts &amp; Prayers</span>
+              </div>
+            </div>
+
+            <!-- Invite Code Pill + Clean Action Row -->
             <div class="cohort-toolbar-row">
               <button type="button" class="cohort-code-chip" id="btn-copy-cohort-code" title="Tap to copy invite code">
-                <span class="cohort-code-chip-label">Invite Code</span>
+                <span class="cohort-code-chip-label">Code</span>
                 <strong id="fellowship-invite-code">—</strong>
                 <span class="cohort-code-chip-copy" id="cohort-copy-feedback">📋</span>
               </button>
               <div class="cohort-toolbar-actions">
                 <button type="button" class="ergonomic-btn primary-period cohort-action-pill" id="btn-share-cohort-invite" title="Share Group Invite Link">
-                  📤 Invite
+                  📤 Invite Link
                 </button>
                 <button type="button" class="verse-icon-btn cohort-icon-only" id="btn-sync-cohort-now" title="Sync Group Now" aria-label="Sync Group">
                   🔄
@@ -886,7 +925,7 @@
             <div class="cohort-progress-strip">
               <span class="cohort-progress-strip-text" id="cohort-group-stats">Auto-synced with your reading</span>
               <button type="button" class="cohort-mini-sync-btn" id="btn-push-my-progress">
-                ✓ Sync Mine
+                ✓ Sync My Progress
               </button>
             </div>
             <div class="fellowship-grid" id="fellowship-members-grid"></div>
@@ -927,10 +966,10 @@
                 class="journal-textarea"
                 style="min-height: 76px;"
                 maxlength="1000"
-                placeholder="Share a spiritual insight from today's Scripture reading or audio listening with your cohort..."
+                placeholder="Share a spiritual insight from today's Scripture reading or audio listening with your group..."
                 required></textarea>
               <div class="composer-footer">
-                <span class="crypto-badge">🔒 Visible only to Cohort members</span>
+                <span class="crypto-badge">🔒 Visible only to group members</span>
                 <button type="submit" class="ergonomic-btn primary-period">
                   💬 Post Reflection
                 </button>
@@ -961,16 +1000,24 @@
                 class="journal-textarea"
                 style="min-height: 76px;"
                 maxlength="800"
-                placeholder="Share a prayer request so your cohort can intercede and support you..."
+                placeholder="Share a prayer intention so your group can intercede and pray with you..."
                 required></textarea>
 
               <div class="composer-footer">
-                <span class="crypto-badge">🔒 Cohort-Isolated Prayer Wall</span>
+                <span class="crypto-badge">🔒 Group-Isolated Prayer Wall</span>
                 <button type="submit" class="ergonomic-btn primary-period">
-                  🙏 Publish Prayer Request
+                  🙏 Share Prayer Request
                 </button>
               </div>
             </form>
+
+            <!-- Quick Scannable Prayer Filter Pills -->
+            <div class="cohort-prayer-filters" id="cohort-prayer-filters" role="tablist" aria-label="Filter Prayer Requests">
+              <button type="button" class="cohort-filter-chip active" data-prayer-filter="all" role="tab" aria-selected="true">All</button>
+              <button type="button" class="cohort-filter-chip" data-prayer-filter="active" role="tab" aria-selected="false">🙏 Active</button>
+              <button type="button" class="cohort-filter-chip" data-prayer-filter="answered" role="tab" aria-selected="false">✓ Answered</button>
+            </div>
+
             <div class="cohort-stream-list" id="cohort-prayers-list"></div>
           </div>
         </div>
@@ -1911,6 +1958,57 @@
   </div>
 
   <!-- ========================================================================
+       FELLOWSHIP GROUP INVITATION CONFIRMATION POPUP MODAL (YES / NO)
+       ======================================================================== -->
+  <div class="modal-backdrop centered-modal-wrap hidden" id="cohort-join-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="cohort-join-confirm-question">
+    <div class="cohort-join-modal-card">
+      <div class="cohort-join-modal-top">
+        <span class="cohort-join-eyebrow">🤝 FELLOWSHIP INVITATION</span>
+        <button type="button" class="verse-icon-btn" id="btn-close-cohort-join-modal" aria-label="Decline and close">✕</button>
+      </div>
+
+      <h3 id="cohort-join-confirm-question" class="cohort-join-question">
+        Do you want to join the Ephphatha group:
+      </h3>
+
+      <!-- Prominent Group Identity Card -->
+      <div class="cohort-join-target-box" id="cohort-join-target-box">
+        <div class="member-avatar cohort-join-group-avatar" id="cohort-join-group-avatar" data-avatar-hue="0" aria-hidden="true">FG</div>
+        <div class="cohort-join-target-info">
+          <div class="cohort-join-group-name" id="cohort-join-group-name">Loading group…</div>
+          <div class="cohort-join-group-meta" id="cohort-join-group-meta">Checking invitation…</div>
+        </div>
+      </div>
+
+      <!-- Error / Expired State inside Modal (if invite code doesn't exist) -->
+      <div class="cohort-gateway-status error hidden" id="cohort-join-modal-error" role="alert"></div>
+
+      <!-- Member Display Name Input (Pre-filled if known, editable before tapping Yes) -->
+      <div class="cohort-join-name-wrap" id="cohort-join-name-wrap">
+        <label class="gateway-field-label" for="input-confirm-join-name">Your Name in This Group</label>
+        <input
+          type="text"
+          id="input-confirm-join-name"
+          class="sanctuary-input"
+          placeholder="Enter your name (e.g. Thomas Mathew)"
+          maxlength="48"
+          autocomplete="name" />
+      </div>
+
+      <p class="cohort-join-reassurance hidden" id="cohort-join-reassurance"></p>
+
+      <div class="cohort-join-modal-actions">
+        <button type="button" class="ergonomic-btn primary-period cohort-join-yes-btn" id="btn-confirm-join-yes">
+          ✓ Yes, Join Group
+        </button>
+        <button type="button" class="ergonomic-btn cohort-join-no-btn" id="btn-confirm-join-no">
+          No
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
        SMART DEVICE INSTALL GUIDE MODAL (iPhone / iPad Safari & In-App Browsers)
        ======================================================================== -->
   <div class="modal-backdrop centered-modal-wrap hidden" id="pwa-install-guide-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-install-guide-title">
@@ -2229,6 +2327,6 @@
 
 
 
-  <script type="module" src="./src/ui/appBoot.js?v=4.0.2"></script>
+  <script type="module" src="./src/ui/appBoot.js?v=4.0.9"></script>
 </body>
 </html>
