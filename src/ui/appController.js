@@ -63,6 +63,11 @@ import {
   SIX_COVENANTS
 } from '../domain/periods.js';
 import {
+  getMemberIntercessoryPrayer,
+  MEMBER_PRAYER_VARIANT_COUNT,
+  selectInitialMemberPrayerVariant
+} from '../domain/catholicMemberPrayers.js';
+import {
   clearReadingStartDateDirty,
   formatIsoDateHuman,
   formatLocalDateIso,
@@ -201,6 +206,75 @@ if (typeof window !== 'undefined') {
   window.audioEngine = audioEngine;
 }
 
+// Preserves open inline Catholic member prayer cards across background fellowship sync re-renders
+const openMemberPrayerPanels = new Map();
+// Tracks prayer templates already shown per member today so praying for multiple members
+// reading the exact same Day never repeats the same prayer for the same praying user.
+const sessionMemberPrayerHistory = new Map();
+// Per-section render signatures + rAF coalescing eliminate redundant DOM teardown & Group screen flicker
+const fellowshipRenderState = {
+  rafId: 0,
+  switcherSig: '',
+  avatarStackSig: '',
+  membersSig: '',
+  reflectionsSig: '',
+  prayersSig: ''
+};
+
+function scheduleFellowshipRender() {
+  if (fellowshipRenderState.rafId) return;
+  if (typeof requestAnimationFrame === 'function') {
+    fellowshipRenderState.rafId = requestAnimationFrame(() => {
+      fellowshipRenderState.rafId = 0;
+      renderFellowshipView();
+    });
+  } else {
+    renderFellowshipView();
+  }
+}
+
+function buildFellowshipMembersSignature(cohort, members, identity) {
+  return [
+    cohort.inviteCode,
+    cohort.createdByMemberId || '',
+    identity.memberId || '',
+    appState.langMode || 'bilingual',
+    ...members.map(m => {
+      const reacted = m?.id && m.id !== identity.memberId
+        ? (hasMemberReactedToCohortItem(cohort.inviteCode, 'ENCOURAGE_MEMBER', m.id, m.supporterIds) ? 1 : 0)
+        : 0;
+      return `${m?.id || ''}|${m?.name || ''}|${m?.role || ''}|${Number(m?.currentDay || 1)}|${Number(m?.completedDaysCount || 0)}|${Number(m?.streakDays || 0)}|${m?.activityStatus || ''}|${Number(m?.encouragements || 0)}|${reacted}`;
+    })
+  ].join('§');
+}
+
+function buildFellowshipReflectionsSignature(cohort, reflections, identity) {
+  return [
+    cohort.inviteCode,
+    identity.memberId || '',
+    ...reflections.map(r => {
+      const reacted = r?.id && r.authorId !== identity.memberId
+        ? (hasMemberReactedToCohortItem(cohort.inviteCode, 'AMEN_REFLECTION', r.id, r.amenBy) ? 1 : 0)
+        : 0;
+      return `${r?.id || ''}|${r?.authorId || ''}|${r?.authorName || ''}|${Number(r?.dayNumber || 1)}|${r?.passageRef || ''}|${r?.content || ''}|${Number(r?.amenCount || 0)}|${reacted}`;
+    })
+  ].join('§');
+}
+
+function buildFellowshipPrayersSignature(cohort, prayers, identity, activeFilter) {
+  return [
+    cohort.inviteCode,
+    identity.memberId || '',
+    activeFilter || 'all',
+    ...prayers.map(p => {
+      const reacted = p?.id
+        ? (hasMemberReactedToCohortItem(cohort.inviteCode, 'PRAY_FOR_REQUEST', p.id, p.prayingBy) ? 1 : 0)
+        : 0;
+      return `${p?.id || ''}|${p?.authorId || ''}|${p?.authorName || ''}|${p?.isAnonymous ? 1 : 0}|${p?.category || ''}|${p?.content || ''}|${Number(p?.prayingCount || 1)}|${p?.isAnswered ? 1 : 0}|${reacted}`;
+    })
+  ].join('§');
+}
+
 export async function bootstrapEphphathaApp() {
   // 1. Apply eye-soothing theme (#FAF7F2 Parchment or #1E2430 Warm Dusk — Never #000000) & Font Scale
   applyTheme(appState.theme);
@@ -332,7 +406,7 @@ export async function bootstrapEphphathaApp() {
   if (inspector) inspector.classList.toggle('hidden', !appState.inspectorOpen);
 
   onCohortStateChange(() => {
-    renderFellowshipView();
+    scheduleFellowshipRender();
   });
 
   // 7. Paint initial tab & cached local views cleanly before async network tasks
@@ -457,14 +531,21 @@ async function initGoogleSheetsSyncOnBoot() {
     } catch (_) { /* offline / graceful degradation */ }
   }
 
-  // Multi-user Fellowship periodic polling (every 25 seconds when on Fellowship tab)
+  // Multi-user Fellowship periodic polling (every 25 seconds when on Fellowship tab & visible)
   setInterval(async () => {
-    if (appState.activeTab === 'fellowship' && navigator.onLine && !appState.forceShowCohortGateway) {
+    if (
+      appState.activeTab === 'fellowship' &&
+      document.visibilityState === 'visible' &&
+      navigator.onLine &&
+      !appState.forceShowCohortGateway
+    ) {
       const code = getActiveCohortCode();
       if (code) {
         try {
-          await fetchCohortByInviteCode(code);
-          renderFellowshipView();
+          const pollRes = await fetchCohortByInviteCode(code);
+          if (pollRes?.changed) {
+            scheduleFellowshipRender();
+          }
         } catch (_) { /* ignore background poll errors */ }
       }
     }
@@ -2363,53 +2444,64 @@ function renderFellowshipView() {
   const switcherWrap = document.getElementById('my-cohorts-switcher-wrap');
   const switcherPills = document.getElementById('my-cohorts-pills');
   if (switcherWrap && switcherPills) {
-    switcherPills.textContent = '';
-    if (allSavedCohorts.length > 0) {
-      switcherWrap.classList.remove('hidden');
-      allSavedCohorts.forEach(c => {
-        const gName = decodeEntitiesForTextContent(c.cohortName || `Group ${c.inviteCode}`);
-        const mCount = Array.isArray(c.members) ? c.members.length : 1;
+    const nextSwitcherSig = [
+      activeCode || '',
+      ...allSavedCohorts.map(c => `${c.inviteCode}|${c.cohortName || ''}|${Array.isArray(c.members) ? c.members.length : 1}`)
+    ].join('§');
+    if (nextSwitcherSig !== fellowshipRenderState.switcherSig) {
+      fellowshipRenderState.switcherSig = nextSwitcherSig;
+      if (allSavedCohorts.length > 0) {
+        switcherWrap.classList.remove('hidden');
+        const switcherFrag = document.createDocumentFragment();
+        allSavedCohorts.forEach(c => {
+          const gName = decodeEntitiesForTextContent(c.cohortName || `Group ${c.inviteCode}`);
+          const mCount = Array.isArray(c.members) ? c.members.length : 1;
 
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.className = `cohort-switcher-pill ${c.inviteCode === activeCode ? 'active' : ''}`;
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = `cohort-switcher-pill ${c.inviteCode === activeCode ? 'active' : ''}`;
 
-        const badge = document.createElement('span');
-        badge.className = 'member-avatar cohort-switcher-avatar';
-        badge.setAttribute('data-avatar-hue', String(getAvatarHueIndex(c.inviteCode)));
-        badge.setAttribute('aria-hidden', 'true');
-        badge.textContent = getGroupBadgeMonogram(gName, c.inviteCode);
+          const badge = document.createElement('span');
+          badge.className = 'member-avatar cohort-switcher-avatar';
+          badge.setAttribute('data-avatar-hue', String(getAvatarHueIndex(c.inviteCode)));
+          badge.setAttribute('aria-hidden', 'true');
+          badge.textContent = getGroupBadgeMonogram(gName, c.inviteCode);
 
-        const textCol = document.createElement('span');
-        textCol.className = 'cohort-switcher-text';
+          const textCol = document.createElement('span');
+          textCol.className = 'cohort-switcher-text';
 
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'cohort-switcher-name';
-        nameSpan.textContent = gName;
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'cohort-switcher-name';
+          nameSpan.textContent = gName;
 
-        const codeSpan = document.createElement('span');
-        codeSpan.className = 'cohort-switcher-code';
-        codeSpan.textContent = `${mCount} ${mCount === 1 ? 'member' : 'members'} • ${c.inviteCode}`;
+          const codeSpan = document.createElement('span');
+          codeSpan.className = 'cohort-switcher-code';
+          codeSpan.textContent = `${mCount} ${mCount === 1 ? 'member' : 'members'} • ${c.inviteCode}`;
 
-        textCol.appendChild(nameSpan);
-        textCol.appendChild(codeSpan);
-        pill.appendChild(badge);
-        pill.appendChild(textCol);
+          textCol.appendChild(nameSpan);
+          textCol.appendChild(codeSpan);
+          pill.appendChild(badge);
+          pill.appendChild(textCol);
 
-        pill.addEventListener('click', () => {
-          setActiveCohortCode(c.inviteCode);
-          appState.forceShowCohortGateway = false;
-          showCohortGatewayAlert('');
-          renderFellowshipView(); // Instant 0ms switch from local cache
-          fetchCohortByInviteCode(c.inviteCode).then(() => renderFellowshipView()).catch(() => {});
-          if (appState.userProfile) {
-            syncUserDataToGoogleSheet({ ...appState.userProfile, activeCohortCode: c.inviteCode }, getAllRecordsMapSync('progress')).catch(() => {});
-          }
+          pill.addEventListener('click', () => {
+            setActiveCohortCode(c.inviteCode);
+            appState.forceShowCohortGateway = false;
+            showCohortGatewayAlert('');
+            renderFellowshipView(); // Instant 0ms switch from local cache
+            fetchCohortByInviteCode(c.inviteCode)
+              .then(res => { if (res?.changed) scheduleFellowshipRender(); })
+              .catch(() => {});
+            if (appState.userProfile) {
+              syncUserDataToGoogleSheet({ ...appState.userProfile, activeCohortCode: c.inviteCode }, getAllRecordsMapSync('progress')).catch(() => {});
+            }
+          });
+          switcherFrag.appendChild(pill);
         });
-        switcherPills.appendChild(pill);
-      });
-    } else {
-      switcherWrap.classList.add('hidden');
+        switcherPills.replaceChildren(switcherFrag);
+      } else {
+        switcherPills.replaceChildren();
+        switcherWrap.classList.add('hidden');
+      }
     }
   }
 
@@ -2421,6 +2513,10 @@ function renderFellowshipView() {
     if (cancelGatewayBtn) {
       cancelGatewayBtn.classList.toggle('hidden', !activeCohort);
     }
+    fellowshipRenderState.avatarStackSig = '';
+    fellowshipRenderState.membersSig = '';
+    fellowshipRenderState.reflectionsSig = '';
+    fellowshipRenderState.prayersSig = '';
     return;
   }
 
@@ -2477,26 +2573,31 @@ function renderFellowshipView() {
     ? `Walking together • Avg ${avgDone} of 365 days completed`
     : `Invite family or parish friends with your code or link above`);
 
-  // Render Overlapping Colored Member Avatar Stack in Group Hero
+  // Render Overlapping Colored Member Avatar Stack in Group Hero (signature-guarded)
   const avatarStackEl = document.getElementById('cohort-avatar-stack');
   if (avatarStackEl) {
-    avatarStackEl.textContent = '';
     const maxVisible = 5;
-    members.slice(0, maxVisible).forEach(m => {
-      const mName = decodeEntitiesForTextContent(m?.name || 'Pilgrim');
-      const hue = getAvatarHueIndex(m?.id || mName);
-      const dot = document.createElement('span');
-      dot.className = 'member-avatar stack-avatar';
-      dot.setAttribute('data-avatar-hue', String(hue));
-      dot.title = mName;
-      dot.textContent = getInitialsMonogram(mName, 'PM');
-      avatarStackEl.appendChild(dot);
-    });
-    if (members.length > maxVisible) {
-      const more = document.createElement('span');
-      more.className = 'stack-avatar stack-avatar-more';
-      more.textContent = `+${members.length - maxVisible}`;
-      avatarStackEl.appendChild(more);
+    const nextAvatarStackSig = `${activeCohort.inviteCode}|${members.length}|${members.slice(0, maxVisible).map(m => `${m?.id || ''}:${m?.name || ''}`).join(',')}`;
+    if (nextAvatarStackSig !== fellowshipRenderState.avatarStackSig) {
+      fellowshipRenderState.avatarStackSig = nextAvatarStackSig;
+      const stackFrag = document.createDocumentFragment();
+      members.slice(0, maxVisible).forEach(m => {
+        const mName = decodeEntitiesForTextContent(m?.name || 'Pilgrim');
+        const hue = getAvatarHueIndex(m?.id || mName);
+        const dot = document.createElement('span');
+        dot.className = 'member-avatar stack-avatar';
+        dot.setAttribute('data-avatar-hue', String(hue));
+        dot.title = mName;
+        dot.textContent = getInitialsMonogram(mName, 'PM');
+        stackFrag.appendChild(dot);
+      });
+      if (members.length > maxVisible) {
+        const more = document.createElement('span');
+        more.className = 'stack-avatar stack-avatar-more';
+        more.textContent = `+${members.length - maxVisible}`;
+        stackFrag.appendChild(more);
+      }
+      avatarStackEl.replaceChildren(stackFrag);
     }
   }
 
@@ -2517,15 +2618,17 @@ function renderFellowshipView() {
     if (m?.id) memberHueById.set(m.id, getAvatarHueIndex(m.id));
   });
 
-  // 1. Render Scannable Social Member Progress Cards
+  // 1. Render Scannable Social Member Progress Cards (signature-guarded + atomic DocumentFragment swap)
   const membersGrid = document.getElementById('fellowship-members-grid');
-  if (membersGrid) {
-    membersGrid.textContent = '';
+  const nextMembersSig = buildFellowshipMembersSignature(activeCohort, members, identity);
+  if (membersGrid && nextMembersSig !== fellowshipRenderState.membersSig) {
+    fellowshipRenderState.membersSig = nextMembersSig;
+    const membersFrag = document.createDocumentFragment();
     if (members.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-stream-state';
       empty.textContent = 'No members yet. Tap "Invite Link" above to invite family or friends to this group.';
-      membersGrid.appendChild(empty);
+      membersFrag.appendChild(empty);
     } else {
       members.forEach(member => {
         const isSelf = member.id === identity.memberId;
@@ -2652,10 +2755,174 @@ function renderFellowshipView() {
             member.id,
             member.supporterIds
           );
+          const footerActions = document.createElement('div');
+          footerActions.className = 'member-footer-actions';
+
+          const readPrayerBtn = document.createElement('button');
+          readPrayerBtn.type = 'button';
+          readPrayerBtn.className = 'verse-icon-btn member-read-prayer-btn';
+          readPrayerBtn.textContent = '✝';
+          readPrayerBtn.title = `Read Catholic prayer for ${memberName}`;
+          readPrayerBtn.setAttribute('aria-label', `Read Catholic prayer for ${memberName}`);
+
           const prayMemberBtn = document.createElement('button');
           prayMemberBtn.type = 'button';
 
+          let prayerPanelEl = null;
+          let isCurrentlyPrayed = Boolean(isPrayedByMe);
+
+          const syncReadPrayerTrigger = (reacted) => {
+            const isOpen = openMemberPrayerPanels.has(member.id);
+            readPrayerBtn.classList.toggle('hidden', !reacted || isOpen);
+          };
+
+          const getOtherMembersUsedPrayerKeys = (todayKey) => {
+            const used = [];
+            for (const [otherId, rec] of sessionMemberPrayerHistory.entries()) {
+              if (otherId !== member.id && rec?.dayKey === todayKey && rec?.templateKey) {
+                used.push(rec.templateKey);
+              }
+            }
+            return used;
+          };
+
+          const assignUniquePrayerForMember = () => {
+            const todayKey = formatLocalDateIso();
+            const existing = sessionMemberPrayerHistory.get(member.id);
+            const usedByOthers = getOtherMembersUsedPrayerKeys(todayKey);
+            if (existing && existing.dayKey === todayKey && !usedByOthers.includes(existing.templateKey)) {
+              openMemberPrayerPanels.set(member.id, {
+                variantIndex: existing.variantIndex,
+                templateKey: existing.templateKey
+              });
+              return;
+            }
+            const initialVariant = selectInitialMemberPrayerVariant({
+              memberId: member.id,
+              memberName,
+              currentDay: curDay,
+              dayKey: todayKey,
+              excludeTemplateKeys: usedByOthers
+            });
+            openMemberPrayerPanels.set(member.id, { variantIndex: initialVariant });
+          };
+
+          const renderMemberPrayerPanel = ({ animate = false } = {}) => {
+            const panelState = openMemberPrayerPanels.get(member.id);
+            if (!panelState) {
+              if (prayerPanelEl && prayerPanelEl.parentNode) {
+                prayerPanelEl.parentNode.removeChild(prayerPanelEl);
+              }
+              prayerPanelEl = null;
+              syncReadPrayerTrigger(isCurrentlyPrayed);
+              return;
+            }
+
+            const todayKey = formatLocalDateIso();
+            const dayPlan = appState.scheduleByDay?.[curDay] || null;
+            const prayer = getMemberIntercessoryPrayer({
+              memberName,
+              memberId: member.id,
+              currentDay: curDay,
+              dayPlan,
+              variantIndex: panelState.variantIndex,
+              dayKey: todayKey,
+              excludeTemplateKeys: getOtherMembersUsedPrayerKeys(todayKey)
+            });
+            openMemberPrayerPanels.set(member.id, {
+              variantIndex: prayer.variantIndex,
+              templateKey: prayer.templateKey
+            });
+            sessionMemberPrayerHistory.set(member.id, {
+              variantIndex: prayer.variantIndex,
+              templateKey: prayer.templateKey,
+              dayKey: todayKey
+            });
+
+            if (!prayerPanelEl) {
+              prayerPanelEl = document.createElement('div');
+              prayerPanelEl.className = animate
+                ? 'member-prayer-blessing is-entering'
+                : 'member-prayer-blessing';
+              prayerPanelEl.setAttribute('role', 'region');
+              prayerPanelEl.setAttribute('aria-live', 'polite');
+              card.appendChild(prayerPanelEl);
+            } else if (!animate) {
+              prayerPanelEl.classList.remove('is-entering');
+            }
+            prayerPanelEl.setAttribute('aria-label', prayer.eyebrowEn);
+            const panelFrag = document.createDocumentFragment();
+
+            const eyebrow = document.createElement('div');
+            eyebrow.className = 'member-prayer-eyebrow';
+            const eyebrowText = document.createElement('span');
+            eyebrowText.textContent = appState.langMode === 'ml'
+              ? `✝ ${prayer.eyebrowMl}`
+              : `✝ ${prayer.eyebrowEn}`;
+            eyebrow.appendChild(eyebrowText);
+            panelFrag.appendChild(eyebrow);
+
+            const bodyEn = document.createElement('p');
+            bodyEn.className = 'member-prayer-text';
+            bodyEn.textContent = appState.langMode === 'ml' ? prayer.textMl : prayer.textEn;
+            if (appState.langMode === 'ml') {
+              bodyEn.classList.add('is-malayalam');
+            }
+            panelFrag.appendChild(bodyEn);
+
+            if (appState.langMode === 'bilingual' && prayer.textMl) {
+              const bodyMl = document.createElement('p');
+              bodyMl.className = 'member-prayer-text-ml';
+              bodyMl.textContent = prayer.textMl;
+              panelFrag.appendChild(bodyMl);
+            }
+
+            const prayerFooter = document.createElement('div');
+            prayerFooter.className = 'member-prayer-footer';
+
+            const sourceTag = document.createElement('span');
+            sourceTag.className = 'member-prayer-source';
+            sourceTag.textContent = prayer.sourceTag;
+
+            const actionWrap = document.createElement('div');
+            actionWrap.className = 'member-prayer-actions';
+
+            const nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.className = 'member-prayer-action-btn';
+            nextBtn.textContent = '↻ Another';
+            nextBtn.title = `Show another Catholic prayer for ${memberName}`;
+            nextBtn.setAttribute('aria-label', `Show another Catholic prayer for ${memberName}`);
+            nextBtn.addEventListener('click', () => {
+              const cur = openMemberPrayerPanels.get(member.id) || { variantIndex: 0 };
+              const nextVariant = ((cur.variantIndex || 0) + 1) % MEMBER_PRAYER_VARIANT_COUNT;
+              openMemberPrayerPanels.set(member.id, { variantIndex: nextVariant });
+              renderMemberPrayerPanel({ animate: false });
+            });
+
+            const amenBtn = document.createElement('button');
+            amenBtn.type = 'button';
+            amenBtn.className = 'member-prayer-action-btn member-prayer-amen-btn';
+            amenBtn.textContent = '✝ Amen';
+            amenBtn.title = 'Close prayer card';
+            amenBtn.setAttribute('aria-label', `Amen and close prayer for ${memberName}`);
+            amenBtn.addEventListener('click', () => {
+              openMemberPrayerPanels.delete(member.id);
+              renderMemberPrayerPanel({ animate: false });
+            });
+
+            actionWrap.appendChild(nextBtn);
+            actionWrap.appendChild(amenBtn);
+            prayerFooter.appendChild(sourceTag);
+            prayerFooter.appendChild(actionWrap);
+            panelFrag.appendChild(prayerFooter);
+            prayerPanelEl.replaceChildren(panelFrag);
+
+            syncReadPrayerTrigger(true);
+          };
+
           const syncMemberPrayBtnUi = (reacted, count) => {
+            isCurrentlyPrayed = Boolean(reacted);
             prayMemberBtn.className = `verse-icon-btn member-encourage-btn ${count > 0 ? 'has-count' : ''} ${reacted ? 'is-reacted' : ''}`.trim();
             prayMemberBtn.setAttribute('aria-pressed', String(Boolean(reacted)));
             prayMemberBtn.title = reacted
@@ -2664,35 +2931,81 @@ function renderFellowshipView() {
             prayMemberBtn.textContent = reacted
               ? `✓ Prayed Today · ${count}`
               : (count > 0 ? `🙏 Pray · ${count}` : '🙏 Pray');
+            syncReadPrayerTrigger(isCurrentlyPrayed);
           };
           syncMemberPrayBtnUi(isPrayedByMe, encCount);
+
+          readPrayerBtn.addEventListener('click', () => {
+            assignUniquePrayerForMember();
+            renderMemberPrayerPanel({ animate: true });
+          });
 
           prayMemberBtn.addEventListener('click', async () => {
             const res = await supportCohortItem('ENCOURAGE_MEMBER', member.id);
             if (!res?.ok) return;
             if (res.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
+            if (res.active) {
+              if (!openMemberPrayerPanels.has(member.id)) {
+                assignUniquePrayerForMember();
+              }
+            } else {
+              openMemberPrayerPanels.delete(member.id);
+            }
             syncMemberPrayBtnUi(res.active, res.count);
+            renderMemberPrayerPanel({ animate: Boolean(res.active) });
+            // Keep members signature in sync with this optimistic DOM update so background cloud echoes never flash/rebuild
+            const freshCohort = getRecordSync('fellowships', `cohort_${activeCohort.inviteCode}`);
+            if (freshCohort) {
+              const freshMembers = [...(freshCohort.members || [])].sort((a, b) => {
+                const aSelf = a?.id === identity.memberId ? 1 : 0;
+                const bSelf = b?.id === identity.memberId ? 1 : 0;
+                if (aSelf !== bSelf) return bSelf - aSelf;
+                return String(b?.updatedAt || '').localeCompare(String(a?.updatedAt || ''));
+              });
+              fellowshipRenderState.membersSig = buildFellowshipMembersSignature(freshCohort, freshMembers, identity);
+            }
           });
-          bottom.appendChild(prayMemberBtn);
+
+          footerActions.appendChild(readPrayerBtn);
+          footerActions.appendChild(prayMemberBtn);
+          bottom.appendChild(footerActions);
+
+          // Defer attaching any already-open prayer panel until after footer is appended (zero re-animation!)
+          card.dataset.hasOpenPrayer = isPrayedByMe && openMemberPrayerPanels.has(member.id) ? '1' : '';
+          card._restoreOpenPrayerPanel = () => {
+            if (isPrayedByMe && openMemberPrayerPanels.has(member.id)) {
+              renderMemberPrayerPanel({ animate: false });
+            } else if (!isPrayedByMe && openMemberPrayerPanels.has(member.id)) {
+              openMemberPrayerPanels.delete(member.id);
+              syncReadPrayerTrigger(false);
+            }
+          };
         }
 
         card.appendChild(topRow);
         card.appendChild(progWrap);
         card.appendChild(bottom);
-        membersGrid.appendChild(card);
+        if (typeof card._restoreOpenPrayerPanel === 'function') {
+          card._restoreOpenPrayerPanel();
+          delete card._restoreOpenPrayerPanel;
+        }
+        membersFrag.appendChild(card);
       });
     }
+    membersGrid.replaceChildren(membersFrag);
   }
 
-  // 2. Render Spiritual Reflection Stream (with Matching Colored 2-Letter Author Avatars)
+  // 2. Render Spiritual Reflection Stream (signature-guarded + atomic DocumentFragment swap)
   const reflectionsList = document.getElementById('cohort-reflections-list');
-  if (reflectionsList) {
-    reflectionsList.textContent = '';
+  const nextReflectionsSig = buildFellowshipReflectionsSignature(activeCohort, reflections, identity);
+  if (reflectionsList && nextReflectionsSig !== fellowshipRenderState.reflectionsSig) {
+    fellowshipRenderState.reflectionsSig = nextReflectionsSig;
+    const reflectionsFrag = document.createDocumentFragment();
     if (reflections.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-stream-state';
       empty.textContent = 'No reflections shared yet. Share an insight from today’s Scripture reading or audio reflection!';
-      reflectionsList.appendChild(empty);
+      reflectionsFrag.appendChild(empty);
     } else {
       reflections.forEach(refl => {
         const item = document.createElement('article');
@@ -2774,6 +3087,10 @@ function renderFellowshipView() {
             if (!res?.ok) return;
             if (res.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
             syncAmenBtnUi(res.active, res.count);
+            const freshCohort = getRecordSync('fellowships', `cohort_${activeCohort.inviteCode}`);
+            if (freshCohort) {
+              fellowshipRenderState.reflectionsSig = buildFellowshipReflectionsSignature(freshCohort, freshCohort.reflections || [], identity);
+            }
           });
           footer.appendChild(amenBtn);
         }
@@ -2781,20 +3098,23 @@ function renderFellowshipView() {
         item.appendChild(header);
         item.appendChild(body);
         item.appendChild(footer);
-        reflectionsList.appendChild(item);
+        reflectionsFrag.appendChild(item);
       });
     }
+    reflectionsList.replaceChildren(reflectionsFrag);
   }
 
-  // 3. Render Cohort Prayer Requests Wall (Supporting Zero-Correlation Anonymous Avatar & Quick Filters)
+  // 3. Render Cohort Prayer Requests Wall (signature-guarded + atomic DocumentFragment swap)
   const prayersList = document.getElementById('cohort-prayers-list');
   const filterWrap = document.getElementById('cohort-prayer-filters');
   if (filterWrap) {
     filterWrap.classList.toggle('hidden', prayers.length === 0);
   }
-  if (prayersList) {
-    prayersList.textContent = '';
-    const activeFilter = appState.cohortPrayerFilter || 'all';
+  const activeFilter = appState.cohortPrayerFilter || 'all';
+  const nextPrayersSig = buildFellowshipPrayersSignature(activeCohort, prayers, identity, activeFilter);
+  if (prayersList && nextPrayersSig !== fellowshipRenderState.prayersSig) {
+    fellowshipRenderState.prayersSig = nextPrayersSig;
+    const prayersFrag = document.createDocumentFragment();
     const filteredPrayers = prayers.filter(p => {
       if (activeFilter === 'active') return !p.isAnswered;
       if (activeFilter === 'answered') return Boolean(p.isAnswered);
@@ -2805,14 +3125,14 @@ function renderFellowshipView() {
       const empty = document.createElement('div');
       empty.className = 'empty-stream-state';
       empty.textContent = 'No prayer requests shared yet. Post an intention (with your name or anonymously) so your group can pray with you.';
-      prayersList.appendChild(empty);
+      prayersFrag.appendChild(empty);
     } else if (filteredPrayers.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-stream-state';
       empty.textContent = activeFilter === 'answered'
         ? 'No answered praise reports yet — keep praying together!'
         : 'All posted prayer requests have been marked answered. Praise God!';
-      prayersList.appendChild(empty);
+      prayersFrag.appendChild(empty);
     } else {
       filteredPrayers.forEach(prayer => {
         const item = document.createElement('article');
@@ -2920,6 +3240,10 @@ function renderFellowshipView() {
             if (!res?.ok) return;
             if (res.latencyMs) updateIdbLatencyDisplay(res.latencyMs);
             syncPrayerBtnUi(res.active, res.count);
+            const freshCohort = getRecordSync('fellowships', `cohort_${activeCohort.inviteCode}`);
+            if (freshCohort) {
+              fellowshipRenderState.prayersSig = buildFellowshipPrayersSignature(freshCohort, freshCohort.prayers || [], identity, appState.cohortPrayerFilter || 'all');
+            }
           });
           actionsWrap.appendChild(prayBtn);
         }
@@ -2942,9 +3266,10 @@ function renderFellowshipView() {
         item.appendChild(header);
         item.appendChild(body);
         item.appendChild(footer);
-        prayersList.appendChild(item);
+        prayersFrag.appendChild(item);
       });
     }
+    prayersList.replaceChildren(prayersFrag);
   }
 }
 

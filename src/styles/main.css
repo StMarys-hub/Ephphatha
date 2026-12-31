@@ -1694,6 +1694,7 @@ body[data-lang-pref="en"] .verse-text-ml:not(.canonical-verse-ml) {
   grid-template-columns: 1fr;
   gap: 10px;
   margin-top: 8px;
+  align-items: start;
 }
 
 @media (min-width: 680px) {
@@ -8811,4 +8812,164 @@ button[aria-busy="true"] {
 
 .cohort-join-no-btn:hover {
   border-color: var(--text-secondary);
+}
+
+/* ============================================================================
+ * CATHOLIC MEMBER INTERCESSORY PRAYER CARD (INLINE SANCTUARY BLESSING)
+ * ============================================================================ */
+.member-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.member-read-prayer-btn {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--period-text, var(--period-color));
+  border-color: color-mix(in srgb, var(--period-color) 42%, var(--border-subtle));
+  background: color-mix(in srgb, var(--period-color) 10%, var(--bg-elevated-card));
+}
+
+.member-read-prayer-btn.hidden {
+  display: none;
+}
+
+.member-prayer-blessing {
+  margin-top: 4px;
+  padding: 11px 12px 10px 13px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--period-color) 32%, var(--border-subtle));
+  border-left: 3px solid var(--period-color);
+  background: color-mix(in srgb, var(--period-color) 8%, var(--bg-elevated-card));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.member-prayer-blessing.is-entering {
+  animation: prayerGraceIn 0.2s ease-out;
+}
+
+[data-theme="light"] .member-prayer-blessing {
+  background: color-mix(in srgb, var(--period-color) 7%, #FFFFFF);
+  border-color: color-mix(in srgb, var(--period-color) 30%, #E2DDD3);
+  border-left-color: var(--period-color);
+}
+
+@keyframes prayerGraceIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .member-prayer-blessing.is-entering {
+    animation: none;
+  }
+}
+
+.member-prayer-eyebrow {
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--period-text, var(--period-color));
+  line-height: 1.3;
+}
+
+.member-prayer-text {
+  margin: 0;
+  font-family: 'Crimson Pro', 'Georgia', 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 0.94rem;
+  line-height: 1.48;
+  color: var(--text-primary);
+}
+
+.member-prayer-text.is-malayalam {
+  font-family: var(--font-ml, 'Manjari', 'Noto Sans Malayalam', sans-serif);
+  font-style: normal;
+  font-size: 0.86rem;
+  line-height: 1.62;
+}
+
+.member-prayer-text-ml {
+  margin: 0;
+  font-family: var(--font-ml, 'Manjari', 'Noto Sans Malayalam', sans-serif);
+  font-size: 0.78rem;
+  line-height: 1.56;
+  color: var(--text-secondary);
+}
+
+.member-prayer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, var(--period-color) 24%, var(--border-subtle));
+}
+
+.member-prayer-source {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 190px;
+}
+
+.member-prayer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.member-prayer-action-btn {
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle-surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.member-prayer-action-btn:hover {
+  border-color: var(--period-color);
+  color: var(--text-primary);
+}
+
+.member-prayer-action-btn:focus-visible {
+  outline: 2px solid var(--period-color);
+  outline-offset: 2px;
+}
+
+.member-prayer-amen-btn {
+  border-color: color-mix(in srgb, var(--period-color) 48%, var(--border-subtle));
+  background: color-mix(in srgb, var(--period-color) 16%, var(--bg-elevated-card));
+  color: var(--text-primary);
+}
+
+.member-prayer-amen-btn:hover {
+  background: color-mix(in srgb, var(--period-color) 24%, var(--bg-elevated-card));
 }

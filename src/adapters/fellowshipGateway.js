@@ -647,6 +647,56 @@ export async function previewCohortByInviteCode(rawCode) {
  * Fetches a cohort from Online Edge API / Local Server API with strict access token,
  * falling back to Local IndexedDB Cache during network degradation.
  */
+function computeCohortVisibleFingerprint(cohort) {
+  if (!cohort || !cohort.inviteCode) return '';
+  const members = Array.isArray(cohort.members)
+    ? [...cohort.members]
+        .sort((a, b) => String(a?.id || '').localeCompare(String(b?.id || '')))
+        .map(m => [
+          m?.id || '',
+          m?.name || '',
+          m?.role || '',
+          Number(m?.currentDay || 1),
+          Number(m?.completedDaysCount || 0),
+          Number(m?.streakDays || 0),
+          m?.activityStatus || '',
+          Number(m?.encouragements || 0),
+          Array.isArray(m?.supporterIds) ? [...m.supporterIds].sort().join(',') : ''
+        ].join('|'))
+        .join(';')
+    : '';
+  const reflections = Array.isArray(cohort.reflections)
+    ? cohort.reflections
+        .map(r => [
+          r?.id || '',
+          r?.authorId || '',
+          r?.authorName || '',
+          Number(r?.dayNumber || 1),
+          r?.passageRef || '',
+          r?.content || '',
+          Number(r?.amenCount || 0),
+          Array.isArray(r?.amenBy) ? [...r.amenBy].sort().join(',') : ''
+        ].join('|'))
+        .join(';')
+    : '';
+  const prayers = Array.isArray(cohort.prayers)
+    ? cohort.prayers
+        .map(p => [
+          p?.id || '',
+          p?.authorId || '',
+          p?.authorName || '',
+          p?.isAnonymous ? 1 : 0,
+          p?.category || '',
+          p?.content || '',
+          Number(p?.prayingCount || 1),
+          p?.isAnswered ? 1 : 0,
+          Array.isArray(p?.prayingBy) ? [...p.prayingBy].sort().join(',') : ''
+        ].join('|'))
+        .join(';')
+    : '';
+  return `${cohort.inviteCode}#${cohort.cohortName || ''}#${cohort.createdByMemberId || ''}#${members}#${reflections}#${prayers}`;
+}
+
 export async function fetchCohortByInviteCode(rawCode) {
   const check = normalizeAndValidateInviteCode(rawCode);
   if (!check.valid) throw new Error(check.error);
@@ -654,10 +704,11 @@ export async function fetchCohortByInviteCode(rawCode) {
   const code = check.code;
   const recordId = `cohort_${code}`;
   const localCached = getRecordSync('fellowships', recordId);
+  const localFp = computeCohortVisibleFingerprint(localCached);
   const accessToken = await deriveCohortAccessToken(code);
 
   if (!navigator.onLine) {
-    return { cohort: localCached || null, source: 'OFFLINE_CACHE' };
+    return { cohort: localCached || null, source: 'OFFLINE_CACHE', changed: false };
   }
 
   // 1. Check Google Sheets Master DB for live multi-user updates
@@ -665,8 +716,11 @@ export async function fetchCohortByInviteCode(rawCode) {
     const sheetCohort = await fetchCohortFromGoogleSheet(code);
     if (sheetCohort && sheetCohort.inviteCode === code) {
       const merged = mergeCohortSnapshots(localCached, sheetCohort);
-      await putRecord('fellowships', merged);
-      return { cohort: merged, source: 'GOOGLE_SHEETS_MASTER_DB' };
+      const changed = computeCohortVisibleFingerprint(merged) !== localFp;
+      if (changed || !localCached) {
+        await putRecord('fellowships', merged);
+      }
+      return { cohort: merged, source: 'GOOGLE_SHEETS_MASTER_DB', changed };
     }
   } catch (_) {
     // Continue to Edge Worker / Local Server endpoints
@@ -700,8 +754,11 @@ export async function fetchCohortByInviteCode(rawCode) {
         const data = await res.json();
         if (data?.cohort && data.cohort.inviteCode === code) {
           const merged = mergeCohortSnapshots(localCached, data.cohort);
-          await putRecord('fellowships', merged);
-          return { cohort: merged, source: 'ONLINE_API' };
+          const changed = computeCohortVisibleFingerprint(merged) !== localFp;
+          if (changed || !localCached) {
+            await putRecord('fellowships', merged);
+          }
+          return { cohort: merged, source: 'ONLINE_API', changed };
         }
       }
     } catch (_) {
@@ -709,7 +766,7 @@ export async function fetchCohortByInviteCode(rawCode) {
     }
   }
 
-  return { cohort: localCached || null, source: 'LOCAL_CACHE' };
+  return { cohort: localCached || null, source: 'LOCAL_CACHE', changed: false };
 }
 
 async function flushCohortToCloudBackends(cohortSnapshot, mutationType = 'COHORT_SYNC') {
@@ -722,8 +779,11 @@ async function flushCohortToCloudBackends(cohortSnapshot, mutationType = 'COHORT
     if (updated) {
       const latestLocal = getRecordSync('fellowships', `cohort_${code}`) || cohort;
       const merged = mergeCohortSnapshots(latestLocal, updated);
-      await putRecord('fellowships', merged);
-      notifyCohortListeners(merged, 'GOOGLE_SHEETS_SYNC');
+      const changed = computeCohortVisibleFingerprint(merged) !== computeCohortVisibleFingerprint(latestLocal);
+      if (changed) {
+        await putRecord('fellowships', merged);
+        notifyCohortListeners(merged, 'GOOGLE_SHEETS_SYNC');
+      }
       return merged;
     }
     return null;
@@ -776,8 +836,11 @@ async function flushCohortToCloudBackends(cohortSnapshot, mutationType = 'COHORT
           if (reply?.cohort) {
             const latestLocal = getRecordSync('fellowships', `cohort_${code}`) || cohort;
             const merged = mergeCohortSnapshots(latestLocal, reply.cohort);
-            await putRecord('fellowships', merged);
-            notifyCohortListeners(merged, 'ONLINE_SYNC');
+            const changed = computeCohortVisibleFingerprint(merged) !== computeCohortVisibleFingerprint(latestLocal);
+            if (changed) {
+              await putRecord('fellowships', merged);
+              notifyCohortListeners(merged, 'ONLINE_SYNC');
+            }
           }
           syncedOnline = true;
         }
