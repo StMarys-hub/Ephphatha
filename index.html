@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-font-scale="100">
+<html lang="en" data-theme="light" data-font-scale="100">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https://bolls.life https://bible-api.com https://ephphatha-edge-proxy.jimmymj.workers.dev https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self';" />
-  <meta name="theme-color" content="#181B20" />
+  <meta name="theme-color" content="#FAF6EE" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-  <link rel="stylesheet" href="./src/styles/main.css?v=4.0.12" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=4.0.13" />
 </head>
 <body>
   <!-- ========================================================================
@@ -90,8 +90,8 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
           <span class="header-saved-badge hidden" id="header-saved-count">0</span>
         </button>
-        <button type="button" class="icon-action-btn" id="btn-toggle-theme" title="Toggle Light / Slate Dark Theme">
-          ☀️
+        <button type="button" class="icon-action-btn" id="btn-toggle-theme" title="Switch to Slate Dark Mode (#181B20)">
+          🌙
         </button>
         <button type="button" class="icon-action-btn help-header-btn" id="btn-open-help-modal" aria-label="Help, How to Use &amp; Tips" title="Help, How to Use &amp; Tips">
           ?
@@ -2232,8 +2232,8 @@
           <div class="pwa-install-step">
             <span class="pwa-step-num">4</span>
             <div>
-              <strong>Save Verses &amp; Write Reflections</strong>
-              <p class="help-step-desc">Tap the Bookmark or Note icon on any verse to save it to your <strong>Saved</strong> tab, or write a private daily prayer reflection at the bottom of the Reading page.</p>
+              <strong>Save Verses &amp; Walk Together in Groups</strong>
+              <p class="help-step-desc">Tap the Bookmark or Note icon on any verse (view anytime via <strong>🔖</strong> in the top bar), or open <strong>Groups</strong> to pray for fellow members with daily prayer cards and share reflections.</p>
             </div>
           </div>
         </div>
@@ -2259,15 +2259,15 @@
             </div>
             <div class="help-item-card">
               <span class="help-item-icon">🤝</span>
-              <div><strong>Fellowship</strong><p>Join or create a private parish/family group with an invite code to share prayers.</p></div>
+              <div><strong>Groups</strong><p>Join or create a named family/parish group with an invite code, tap <strong>🙏 Pray</strong> once daily for personalized prayer cards, and share reflections &amp; prayers.</p></div>
             </div>
             <div class="help-item-card">
               <span class="help-item-icon">🔖</span>
-              <div><strong>Saved</strong><p>All your bookmarked verses and personal notes in one place—tap any verse to jump back.</p></div>
+              <div><strong>Saved (Top Bar 🔖)</strong><p>All your bookmarked verses and personal notes in one place—tap <code>🔖</code> in the top bar anytime.</p></div>
             </div>
             <div class="help-item-card">
               <span class="help-item-icon">⚙️</span>
-              <div><strong>Top Bar (AA • ☀️ • ? • ⚙️)</strong><p>Change text size (<code>AA</code>), switch Light/Dark mode (<code>☀️</code>), open Help (<code>?</code>), or customize translations, fonts &amp; Share (<code>⚙️</code>).</p></div>
+              <div><strong>Top Bar (AA • 🔖 • 🌙 • ? • ⚙️)</strong><p>Change text size up to 160% (<code>AA</code>), open Saved verses (<code>🔖</code>), switch Sanctuary Color / Dark mode (<code>🌙</code>/<code>☀️</code>), open Help (<code>?</code>), or customize translations, fonts &amp; Share (<code>⚙️</code>).</p></div>
             </div>
           </div>
         </div>
@@ -2327,6 +2327,6 @@
 
 
 
-  <script type="module" src="./src/ui/appBoot.js?v=4.0.12"></script>
+  <script type="module" src="./src/ui/appBoot.js?v=4.0.13"></script>
 </body>
 </html>

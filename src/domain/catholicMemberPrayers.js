@@ -4,10 +4,11 @@
  *
  * Crafted with Catholic liturgical & pastoral theology (CCC 2634–2636):
  *  - Turns a fellowship "Pray" tap into a genuine 1–2 line intercessory prayer
- *  - Provides 11 distinct Catholic prayers for every day (1..365):
+ *  - Provides 17 distinct Catholic prayers for every day (1..365):
  *      • 3 distinct Salvation History Period / Messianic Checkpoint prayers (45 unique period prayers across 15 eras)
  *      • 4 Scripture-reading intercessory prayers weaving in the member's exact Day passage
- *      • 4 personal Catholic Scriptural & Spirit blessings naming the member
+ *      • 6 Personal-Touch pastoral prayers (Home & Family, Daily Work, Unspoken Intentions, Health, Gratitude, Mother Mary's Mantle)
+ *      • 4 personal Scriptural & Spirit blessings naming the member
  *  - Guarantees different members reading the SAME Day receive DIFFERENT prayers via
  *    member-salted selection + active-group collision avoidance (`excludeTemplateKeys`).
  */
@@ -18,6 +19,11 @@ import { DEFAULT_PERIODS, PDF_AUDIO_FOLDERS_15 } from './periods.js';
  * 15 Salvation History Periods & Messianic Checkpoints, each with 3 distinct Catholic prayer voices
  * so multiple fellow group members reading the same day/period never hear the same repeated prayer.
  */
+function possessiveEn(name) {
+  const s = String(name || '');
+  return /[sS]$/.test(s) ? `${s}’` : `${s}’s`;
+}
+
 const PERIOD_INTERCESSORY_PRAYERS = {
   '01_Early_World': {
     labelEn: 'Early World',
@@ -95,7 +101,7 @@ const PERIOD_INTERCESSORY_PRAYERS = {
         suffix: 'b',
         source: 'cf. Exod 3:14',
         en: (name, passage) =>
-          `Living God of the Burning Bush, reveal Your holy presence to ${name} in ${passage} today and steady ${name}’s heart in trust. Amen.`,
+          `Living God of the Burning Bush, reveal Your holy presence to ${name} in ${passage} today and steady ${possessiveEn(name)} heart in trust. Amen.`,
         ml: (name, passageMl) =>
           `എരിയുന്ന മുൾപ്പടർപ്പിൽ പ്രത്യക്ഷനായ ദൈവമേ, ഇന്ന് ${passageMl} വായിക്കുന്ന ${name}-ന് അങ്ങയുടെ വിശുദ്ധ സാന്നിധ്യം വെളിപ്പെടുത്തണമേ. ആമ്മേൻ.`
       },
@@ -133,7 +139,7 @@ const PERIOD_INTERCESSORY_PRAYERS = {
         suffix: 'c',
         source: 'cf. Num 21:9',
         en: (name, passage) =>
-          `Lord Jesus, lift ${name}’s gaze to Your saving Cross through ${passage} today, bringing healing and quiet renewal. Amen.`,
+          `Lord Jesus, lift ${possessiveEn(name)} gaze to Your saving Cross through ${passage} today, bringing healing and quiet renewal. Amen.`,
         ml: (name, passageMl) =>
           `കർത്താവായ യേശുവേ, ഇന്ന് ${passageMl} വായിക്കുന്ന ${name}-ന്റെ ദൃഷ്ടികൾ അങ്ങയുടെ രക്ഷാകരമായ കുരിശിലേക്ക് ഉയർത്തി സൗഖ്യവും നവീകരണവും നൽകണമേ. ആമ്മേൻ.`
       }
@@ -155,7 +161,7 @@ const PERIOD_INTERCESSORY_PRAYERS = {
         suffix: 'b',
         source: 'cf. Josh 24:15',
         en: (name, passage) =>
-          `Faithful God, bless ${name} and ${name}’s household through ${passage} today with joyful devotion to serve You alone. Amen.`,
+          `Faithful God, bless ${name} and ${possessiveEn(name)} household through ${passage} today with joyful devotion to serve You alone. Amen.`,
         ml: (name, passageMl) =>
           `വിശ്വസ്തനായ ദൈവമേ, ഇന്ന് ${passageMl} ധ്യാനിക്കുന്ന ${name}-നെയും കുടുംബത്തെയും അങ്ങയെ മാത്രം സേവിക്കാനുള്ള ഭക്തിയാൽ അനുഗ്രഹിക്കണമേ. ആമ്മേൻ.`
       },
@@ -185,7 +191,7 @@ const PERIOD_INTERCESSORY_PRAYERS = {
         suffix: 'b',
         source: 'cf. John 8:12',
         en: (name, passage) =>
-          `Christ, Light of the World, shine brightly upon ${name} in ${passage} today so no shadow can dim ${name}’s hope. Amen.`,
+          `Christ, Light of the World, shine brightly upon ${name} in ${passage} today so no shadow can dim ${possessiveEn(name)} hope. Amen.`,
         ml: (name, passageMl) =>
           `ലോകത്തിന്റെ പ്രകാശമായ ക്രിസ്തുവേ, ഇന്ന് ${passageMl} വായിക്കുന്ന ${name}-ന്റെ മേൽ അങ്ങയുടെ വെളിച്ചം പ്രകാശിപ്പിച്ച് പ്രത്യാശ വർദ്ധിപ്പിക്കണമേ. ആമ്മേൻ.`
       },
@@ -193,7 +199,7 @@ const PERIOD_INTERCESSORY_PRAYERS = {
         suffix: 'c',
         source: 'cf. John 6:35',
         en: (name, passage) =>
-          `Jesus, Bread of Life, satisfy the deepest hunger of ${name}’s soul through ${passage} today with Your Eucharistic grace. Amen.`,
+          `Jesus, Bread of Life, satisfy the deepest hunger of ${possessiveEn(name)} soul through ${passage} today with Your Eucharistic grace. Amen.`,
         ml: (name, passageMl) =>
           `ജീവന്റെ അപ്പമായ യേശുവേ, ഇന്ന് ${passageMl} ധ്യാനിക്കുന്ന ${name}-ന്റെ ആത്മാവിന്റെ ദാഹം അങ്ങയുടെ ദിവ്യകൃപയാൽ തൃപ്തിപ്പെടുത്തണമേ. ആമ്മേൻ.`
       }
@@ -275,7 +281,7 @@ const PERIOD_INTERCESSORY_PRAYERS = {
         suffix: 'b',
         source: 'cf. 1 Kgs 19:7',
         en: (name, passage) =>
-          `Merciful Father, renew ${name}’s strength when the journey feels heavy, as ${name} meditates on ${passage} today. Amen.`,
+          `Merciful Father, renew ${possessiveEn(name)} strength when the journey feels heavy, as ${name} meditates on ${passage} today. Amen.`,
         ml: (name, passageMl) =>
           `കരുണാമയനായ പിതാവേ, ഇന്ന് ${passageMl} വായിക്കുന്ന ${name}-ന് യാത്രയിൽ തളർച്ച തോന്നുമ്പോൾ പുതിയ ബലവും ആശ്വാസവും നൽകണമേ. ആമ്മേൻ.`
       },
@@ -283,7 +289,7 @@ const PERIOD_INTERCESSORY_PRAYERS = {
         suffix: 'c',
         source: 'cf. 2 Kgs 6:17',
         en: (name, passage) =>
-          `Lord of Heaven, open ${name}’s eyes through ${passage} today to see Your unseen protection surrounding ${name} in love. Amen.`,
+          `Lord of Heaven, open ${possessiveEn(name)} eyes through ${passage} today to see Your unseen protection surrounding ${name} in love. Amen.`,
         ml: (name, passageMl) =>
           `സ്വർഗ്ഗത്തിന്റെ കർത്താവേ, ഇന്ന് ${passageMl} ധ്യാനിക്കുന്ന ${name}-ന് അങ്ങയുടെ അദൃശ്യമായ സംരക്ഷണം തിരിച്ചറിയാൻ കണ്ണുകൾ തുറക്കണമേ. ആമ്മേൻ.`
       }
@@ -313,7 +319,7 @@ const PERIOD_INTERCESSORY_PRAYERS = {
         suffix: 'c',
         source: 'cf. Tob 5:17',
         en: (name, passage) =>
-          `Lord of Mercy, send St. Raphael’s healing companionship to ${name} through ${passage} today, bringing light and joy to ${name}’s home. Amen.`,
+          `Lord of Mercy, send St. Raphael’s healing companionship to ${name} through ${passage} today, bringing light and joy to ${possessiveEn(name)} home. Amen.`,
         ml: (name, passageMl) =>
           `കരുണയുടെ കർത്താവേ, ഇന്ന് ${passageMl} വായിക്കുന്ന ${name}-നും കുടുംബത്തിനും വിശുദ്ധ റഫായേൽ മാലാഖയുടെ കാവലും സൗഖ്യവും നൽകണമേ. ആമ്മേൻ.`
       }
@@ -395,7 +401,7 @@ const PERIOD_INTERCESSORY_PRAYERS = {
         suffix: 'b',
         source: 'cf. Sir 2:6',
         en: (name, passage) =>
-          `Faithful Lord, anchor ${name} in steadfast trust through ${passage} today; reward ${name}’s perseverance with enduring peace. Amen.`,
+          `Faithful Lord, anchor ${name} in steadfast trust through ${passage} today; reward ${possessiveEn(name)} perseverance with enduring peace. Amen.`,
         ml: (name, passageMl) =>
           `വിശ്വസ്തനായ കർത്താവേ, ഇന്ന് ${passageMl} ധ്യാനിക്കുന്ന ${name}-നെ അചഞ്ചലമായ ആശ്രയത്തിൽ ഉറപ്പിച്ച് ശാശ്വതസമാധാനം നൽകണമേ. ആമ്മേൻ.`
       },
@@ -417,7 +423,7 @@ const PERIOD_INTERCESSORY_PRAYERS = {
         suffix: 'a',
         source: 'cf. Luke 24:32',
         en: (name, passage) =>
-          `Risen Lord, walk with ${name} as on the road to Emmaus in ${passage} today, setting ${name}’s heart aflame with Your Word. Amen.`,
+          `Risen Lord, walk with ${name} as on the road to Emmaus in ${passage} today, setting ${possessiveEn(name)} heart aflame with Your Word. Amen.`,
         ml: (name, passageMl) =>
           `ഉത്ഥിതനായ കർത്താവേ, എമ്മാവൂസ് വഴിയിലെന്നപോലെ ഇന്ന് ${passageMl} ധ്യാനിക്കുന്ന ${name}-നോടൊപ്പം നടന്ന് ഹൃദയം വചനത്താൽ ജ്വലിപ്പിക്കണമേ. ആമ്മേൻ.`
       },
@@ -491,7 +497,7 @@ const UNIVERSAL_READING_PRAYERS = [
     eyebrowMl: (name, day) => `${name}-നുള്ള വചനദീപ പ്രാർത്ഥന · ദിവസം ${day}`,
     sourceTag: (passage) => `Ps 119:105 · ${passage}`,
     en: (name, passage) =>
-      `Heavenly Father, let ${passage} be a lamp for ${name}’s feet and a gentle light for ${name}’s path today. Amen.`,
+      `Heavenly Father, let ${passage} be a lamp for ${possessiveEn(name)} feet and a gentle light for ${possessiveEn(name)} path today. Amen.`,
     ml: (name, passageMl) =>
       `സ്വർഗ്ഗീയ പിതാവേ, ഇന്ന് വായിക്കുന്ന ${passageMl} ${name}-ന്റെ പാദങ്ങൾക്ക് വിളക്കും പാതയ്ക്ക് പ്രകാശവുമായി മാറട്ടെ. ആമ്മേൻ.`
   },
@@ -514,6 +520,73 @@ const UNIVERSAL_READING_PRAYERS = [
       `Lord Jesus, like Mary who treasured Your Word in her heart, let ${name} keep the grace of ${passage} close all day. Amen.`,
     ml: (name, passageMl) =>
       `കർത്താവായ യേശുവേ, തിരുവചനം ഹൃദയത്തിൽ സംഗ്രഹിച്ച പരിശുദ്ധ അമ്മയെപ്പോലെ ${name}-നും ഇന്ന് ${passageMl}-ന്റെ കൃപ കാത്തുസൂക്ഷിക്കാൻ സഹായിക്കണമേ. ആമ്മേൻ.`
+  }
+];
+
+/**
+ * 6 Personal-Touch Pastoral Intercessory Prayers (Home & Family, Daily Work, Quiet Intentions,
+ * Health & Safety, Gratitude for Fellowship, and Mother Mary's Mantle) — warm, heartfelt, 1–2 lines.
+ */
+const PERSONAL_TOUCH_PRAYERS = [
+  {
+    key: 'personal:home_family',
+    eyebrowEn: (name) => `Home & Family Prayer for ${name}`,
+    eyebrowMl: (name) => `${name}-നും കുടുംബത്തിനും വേണ്ടിയുള്ള പ്രാർത്ഥന`,
+    sourceTag: () => 'Personal Prayer · Home & Family',
+    en: (name) =>
+      `Lord Jesus, bless ${name} and everyone ${name} loves today; fill ${possessiveEn(name)} home with warmth, peace, and Your gentle protection. Amen.`,
+    ml: (name) =>
+      `കർത്താവായ യേശുവേ, ഇന്ന് ${name}-നെയും പ്രിയപ്പെട്ടവരെയും അനുഗ്രഹിക്കണമേ; ആ ഭവനത്തിൽ സ്നേഹവും സമാധാനവും അങ്ങയുടെ കാവലും നിറയട്ടെ. ആമ്മേൻ.`
+  },
+  {
+    key: 'personal:daily_work',
+    eyebrowEn: (name) => `Daily Strength for ${name}`,
+    eyebrowMl: (name) => `${name}-ന്റെ ദിനകർമ്മങ്ങൾക്കുള്ള പ്രാർത്ഥന`,
+    sourceTag: () => 'cf. Psalm 90:17 · Daily Strength',
+    en: (name) =>
+      `Heavenly Father, bless the work of ${possessiveEn(name)} hands today; lighten every burden and grant ${name} calm clarity and restful peace. Amen.`,
+    ml: (name) =>
+      `സ്വർഗ്ഗീയ പിതാവേ, ഇന്ന് ${name} ചെയ്യുന്ന എല്ലാ പ്രവൃത്തികളെയും അനുഗ്രഹിക്കണമേ; ഭാരങ്ങൾ ലഘൂകരിച്ച് മനസ്സിന് ശാന്തതയും തെളിമയും നൽകണമേ. ആമ്മേൻ.`
+  },
+  {
+    key: 'personal:unspoken_heart',
+    eyebrowEn: (name) => `Quiet Heart Prayer for ${name}`,
+    eyebrowMl: (name) => `${name}-ന്റെ ഹൃദയനിയോഗങ്ങൾക്കുള്ള പ്രാർത്ഥന`,
+    sourceTag: () => 'Personal Prayer · Quiet Trust',
+    en: (name) =>
+      `Loving Lord, You know the quiet hopes and unspoken prayers in ${possessiveEn(name)} heart today—hold ${name} close and answer with tender grace. Amen.`,
+    ml: (name) =>
+      `സ്നേഹനിധിയായ കർത്താവേ, ${name}-ന്റെ ഹൃദയത്തിലെ പറയാത്ത പ്രാർത്ഥനകളും പ്രതീക്ഷകളും അങ്ങ് അറിയുന്നു; അങ്ങയുടെ ആർദ്രകൃപയാൽ അവ നിറവേറ്റണമേ. ആമ്മേൻ.`
+  },
+  {
+    key: 'personal:health_protection',
+    eyebrowEn: (name) => `Health & Protection for ${name}`,
+    eyebrowMl: (name) => `${name}-ന്റെ ആരോഗ്യത്തിനും കാവലിനുമായുള്ള പ്രാർത്ഥന`,
+    sourceTag: () => 'cf. Psalm 121:8 · Health & Safety',
+    en: (name) =>
+      `Jesus, Divine Healer, guard ${name} in body, mind, and spirit today; keep ${name} safe in every coming and going. Amen.`,
+    ml: (name) =>
+      `ദിവ്യവൈദ്യനായ യേശുവേ, ഇന്ന് ${name}-ന്റെ ശരീരത്തെയും മനസ്സിനെയും ആത്മാവിനെയും സുരക്ഷിതമായി കാത്തുസൂക്ഷിച്ച് ആരോഗ്യവും ബലവും നൽകണമേ. ആമ്മേൻ.`
+  },
+  {
+    key: 'personal:fellowship_gratitude',
+    eyebrowEn: (name) => `Thanksgiving for ${name}`,
+    eyebrowMl: (name) => `${name}-നായുള്ള കൃതജ്ഞതാ പ്രാർത്ഥന`,
+    sourceTag: () => 'cf. Philippians 1:3 · Fellowship',
+    en: (name) =>
+      `Gracious God, thank You for the gift of ${name} walking beside us in Scripture; bless ${name} with fresh joy and faithful perseverance. Amen.`,
+    ml: (name) =>
+      `കൃപാനിധിയായ ദൈവമേ, വചനയാത്രയിൽ ഞങ്ങളോടൊപ്പം നടക്കുന്ന ${name}-നായി അങ്ങേയ്ക്ക് നന്ദി; പുതിയ സന്തോഷവും വിശ്വാസസ്ഥിരതയും നൽകണമേ. ആമ്മേൻ.`
+  },
+  {
+    key: 'personal:marian_mantle',
+    eyebrowEn: (name) => `Motherly Intercession for ${name}`,
+    eyebrowMl: (name) => `${name}-നുള്ള മാതൃമധ്യസ്ഥ പ്രാർത്ഥന`,
+    sourceTag: () => 'Personal Prayer · Mother Mary',
+    en: (name) =>
+      `Blessed Mother Mary, wrap ${name} in your tender mantle today and lead ${name} ever closer to the loving heart of Jesus. Amen.`,
+    ml: (name) =>
+      `പരിശുദ്ധ അമ്മേ മറിയമേ, ഇന്ന് ${name}-നെ അങ്ങയുടെ മാതൃസംരക്ഷണത്തിൽ പൊതിഞ്ഞ് ഈശോയുടെ സ്നേഹഹൃദയത്തിലേക്ക് അടുപ്പിക്കണമേ. ആമ്മേൻ.`
   }
 ];
 
@@ -547,7 +620,7 @@ const UNIVERSAL_PERSONAL_BLESSINGS = [
     eyebrowMl: (name) => `${name}-നുള്ള ക്രിസ്തുവിന്റെ സമാധാനപ്രാർത്ഥന`,
     sourceTag: () => 'cf. John 14:27',
     en: (name) =>
-      `Lord Jesus, surround ${name} with the peace the world cannot give, and keep ${name}’s heart calm and joyful in You. Amen.`,
+      `Lord Jesus, surround ${name} with the peace the world cannot give, and keep ${possessiveEn(name)} heart calm and joyful in You. Amen.`,
     ml: (name) =>
       `കർത്താവായ യേശുവേ, ലോകത്തിന് നൽകാനാവാത്ത അങ്ങയുടെ സമാധാനത്താൽ ${name}-നെ പൊതിഞ്ഞ് ഹൃദയത്തിന് ശാന്തിയും ആനന്ദവും നൽകണമേ. ആമ്മേൻ.`
   },
@@ -563,7 +636,8 @@ const UNIVERSAL_PERSONAL_BLESSINGS = [
   }
 ];
 
-export const MEMBER_PRAYER_VARIANT_COUNT = 3 + UNIVERSAL_READING_PRAYERS.length + UNIVERSAL_PERSONAL_BLESSINGS.length; // 11 distinct templates per day
+export const MEMBER_PRAYER_VARIANT_COUNT =
+  3 + UNIVERSAL_READING_PRAYERS.length + PERSONAL_TOUCH_PRAYERS.length + UNIVERSAL_PERSONAL_BLESSINGS.length; // 17 distinct templates per day
 
 function hashStringFnv1a(input) {
   const str = String(input || '');
@@ -581,7 +655,7 @@ function sanitizePrayerMemberName(rawName) {
     .replace(/[\r\n\t]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!cleaned) return { en: 'this pilgrim', ml: 'ഈ സഹോദര/സഹോദരി', isFallback: true };
+  if (!cleaned) return { en: 'this pilgrim', ml: 'ഈ വിശ്വാസി', isFallback: true };
   const clipped = cleaned.length > 36 ? `${cleaned.slice(0, 35).trim()}…` : cleaned;
   return { en: clipped, ml: clipped, isFallback: false };
 }
@@ -628,11 +702,26 @@ function buildDayPrayerCatalog({ nameObj, safeDay, audioFolder, periodPrayer, pa
     });
   }
 
-  // 7..10: 4 personal Catholic Scriptural & Spirit blessings
+  // 7..12: 6 Personal-Touch pastoral prayers (Home & Family, Daily Work, Unspoken Heart, Health, Fellowship, Marian)
+  for (const tpl of PERSONAL_TOUCH_PRAYERS) {
+    catalog.push({
+      templateKey: tpl.key,
+      isReadingAnchored: false,
+      isPersonalTouch: true,
+      eyebrowEn: tpl.eyebrowEn(nameObj.en, safeDay),
+      eyebrowMl: tpl.eyebrowMl(nameObj.ml, safeDay),
+      textEn: tpl.en(nameObj.en),
+      textMl: tpl.ml(nameObj.ml),
+      sourceTag: tpl.sourceTag()
+    });
+  }
+
+  // 13..16: 4 personal Catholic Scriptural & Spirit blessings
   for (const tpl of UNIVERSAL_PERSONAL_BLESSINGS) {
     catalog.push({
       templateKey: tpl.key,
       isReadingAnchored: false,
+      isPersonalTouch: false,
       eyebrowEn: tpl.eyebrowEn(nameObj.en, safeDay),
       eyebrowMl: tpl.eyebrowMl(nameObj.ml, safeDay),
       textEn: tpl.en(nameObj.en),
@@ -673,10 +762,11 @@ export function selectInitialMemberPrayerVariant({
   const templateKeys = [
     ...periodPrayer.templates.map(t => `period:${audioFolder.folder}:${t.suffix}`),
     ...UNIVERSAL_READING_PRAYERS.map(t => t.key),
+    ...PERSONAL_TOUCH_PRAYERS.map(t => t.key),
     ...UNIVERSAL_PERSONAL_BLESSINGS.map(t => t.key)
   ];
 
-  // Count usage of each key (supports both Set and frequency Array for large >11 member groups)
+  // Count usage of each key (supports both Set and frequency Array for large >17 member groups)
   const usageCounts = new Map();
   if (excludeTemplateKeys && typeof excludeTemplateKeys[Symbol.iterator] === 'function') {
     for (const k of excludeTemplateKeys) {
@@ -689,12 +779,12 @@ export function selectInitialMemberPrayerVariant({
   const salt = `${String(memberId || '').trim()}|${String(memberName || '').trim().toLowerCase()}|${dayKey || safeDay}`;
   const hash = hashStringFnv1a(salt);
 
-  // Prefer unused Reading-Anchored prayers (indices 0..6) first, then unused Personal Blessings (7..10),
-  // and if all 11 have been used in a large group, pick the least-used template deterministically.
-  const readingCount = 3 + UNIVERSAL_READING_PRAYERS.length; // 7
-  const readingStart = hash % readingCount;
-  for (let offset = 0; offset < readingCount; offset++) {
-    const idx = (readingStart + offset) % readingCount;
+  // Naturally blend Reading-Anchored (0..6) and Personal-Touch (7..12) prayers first so praying through
+  // a group weaves Scripture readings with warm personal intercessions, then fall through to Scriptural Blessings (13..16).
+  const primaryPoolCount = 3 + UNIVERSAL_READING_PRAYERS.length + PERSONAL_TOUCH_PRAYERS.length; // 13
+  const primaryStart = hash % primaryPoolCount;
+  for (let offset = 0; offset < primaryPoolCount; offset++) {
+    const idx = (primaryStart + offset) % primaryPoolCount;
     if ((usageCounts.get(templateKeys[idx]) || 0) === 0) {
       return idx;
     }
@@ -703,13 +793,13 @@ export function selectInitialMemberPrayerVariant({
   const blessingCount = UNIVERSAL_PERSONAL_BLESSINGS.length; // 4
   const blessingStart = (hash >>> 3) % blessingCount;
   for (let offset = 0; offset < blessingCount; offset++) {
-    const idx = readingCount + ((blessingStart + offset) % blessingCount);
+    const idx = primaryPoolCount + ((blessingStart + offset) % blessingCount);
     if ((usageCounts.get(templateKeys[idx]) || 0) === 0) {
       return idx;
     }
   }
 
-  // Fallback for groups with >11 members all prayed for in one session: pick least-used template
+  // Fallback for groups with >17 members all prayed for in one session: pick least-used template
   let bestIdx = hash % templateKeys.length;
   let bestCount = Infinity;
   for (let offset = 0; offset < templateKeys.length; offset++) {

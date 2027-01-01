@@ -177,8 +177,26 @@ const initialSelectedDay = storedSelectedDayRaw
   ? Math.max(1, Math.min(365, Number(storedSelectedDayRaw) || 1))
   : (initialTodaySchedule.scheduledDay || 1);
 
+const THEME_LIGHT_DEFAULT_MIGRATION_KEY = 'ephphatha_light_default_migrated_v413';
+const THEME_EXPLICIT_KEY = 'ephphatha_theme_explicit_v1';
+
+function getInitialThemePreference() {
+  try {
+    if (safeStorageGet(THEME_LIGHT_DEFAULT_MIGRATION_KEY, '') !== '1') {
+      if (safeStorageGet(THEME_EXPLICIT_KEY, '') !== '1') {
+        safeStorageSet('ephphatha_theme', 'light');
+      }
+      safeStorageSet(THEME_LIGHT_DEFAULT_MIGRATION_KEY, '1');
+    }
+    const stored = safeStorageGet('ephphatha_theme', 'light');
+    return stored === 'dark' ? 'dark' : 'light';
+  } catch (_) {
+    return 'light';
+  }
+}
+
 const appState = {
-  theme: safeStorageGet('ephphatha_theme', 'dark') || 'dark', // Default to Soft Matte Slate-Charcoal (#181B20)
+  theme: getInitialThemePreference(), // Default to Warm Sanctuary Color / Parchment Mode (#FAF6EE)
   fontScale: safeStorageGet('ephphatha_font_scale', '100') || '100',
   activeTab: 'home', // 'home' | 'sanctuary' | 'bible' | 'curriculum' | 'fellowship' | 'vault'
   inspectorOpen: window.innerWidth >= 1100, // Closed by default on mobile / tablets
@@ -311,6 +329,7 @@ export async function bootstrapEphphathaApp() {
   if (isChristmasSpecialActive()) {
     document.documentElement.setAttribute('data-mode', 'christmas-special');
     document.getElementById('btn-toggle-theme')?.addEventListener('click', () => {
+      safeStorageSet(THEME_EXPLICIT_KEY, '1');
       applyTheme(appState.theme === 'dark' ? 'light' : 'dark');
     });
     document.getElementById('btn-font-scaler')?.addEventListener('click', () => {
@@ -694,22 +713,22 @@ async function initializeFellowshipOnBoot() {
  * THEME ENGINE & SENIOR-FIRST FONT SCALER
  * ============================================================================ */
 function applyTheme(themeMode) {
-  appState.theme = themeMode === 'light' ? 'light' : 'dark';
+  appState.theme = themeMode === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', appState.theme);
-  localStorage.setItem('ephphatha_theme', appState.theme);
+  safeStorageSet('ephphatha_theme', appState.theme);
 
   const themeBtn = document.getElementById('btn-toggle-theme');
   if (themeBtn) {
     themeBtn.textContent = appState.theme === 'dark' ? '☀️' : '🌙';
     themeBtn.title = appState.theme === 'dark'
-      ? 'Switch to Warm Parchment Light Mode (#FAF7F2)'
-      : 'Switch to Warm Dusk Dark Mode (#1E2430)';
+      ? 'Switch to Sanctuary Color Mode (#FAF6EE)'
+      : 'Switch to Slate Dark Mode (#181B20)';
   }
 
-  // Keep mobile status bar / system chrome color in sync with active theme (eliminates black top band in Light Mode)
+  // Keep mobile status bar / system chrome color in sync with active theme
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', appState.theme === 'dark' ? '#181B20' : '#FAF7F2');
+    metaTheme.setAttribute('content', appState.theme === 'dark' ? '#181B20' : '#FAF6EE');
   }
 
   // Re-apply active period soft background for current theme
@@ -2762,8 +2781,8 @@ function renderFellowshipView() {
           readPrayerBtn.type = 'button';
           readPrayerBtn.className = 'verse-icon-btn member-read-prayer-btn';
           readPrayerBtn.textContent = '✝';
-          readPrayerBtn.title = `Read Catholic prayer for ${memberName}`;
-          readPrayerBtn.setAttribute('aria-label', `Read Catholic prayer for ${memberName}`);
+          readPrayerBtn.title = `Read prayer for ${memberName}`;
+          readPrayerBtn.setAttribute('aria-label', `Read prayer for ${memberName}`);
 
           const prayMemberBtn = document.createElement('button');
           prayMemberBtn.type = 'button';
@@ -2891,8 +2910,8 @@ function renderFellowshipView() {
             nextBtn.type = 'button';
             nextBtn.className = 'member-prayer-action-btn';
             nextBtn.textContent = '↻ Another';
-            nextBtn.title = `Show another Catholic prayer for ${memberName}`;
-            nextBtn.setAttribute('aria-label', `Show another Catholic prayer for ${memberName}`);
+            nextBtn.title = `Show another prayer for ${memberName}`;
+            nextBtn.setAttribute('aria-label', `Show another prayer for ${memberName}`);
             nextBtn.addEventListener('click', () => {
               const cur = openMemberPrayerPanels.get(member.id) || { variantIndex: 0 };
               const nextVariant = ((cur.variantIndex || 0) + 1) % MEMBER_PRAYER_VARIANT_COUNT;
@@ -4594,6 +4613,7 @@ function syncFullscreenUiState() {
 function bindGlobalControls() {
   // Theme Switcher
   document.getElementById('btn-toggle-theme')?.addEventListener('click', () => {
+    safeStorageSet(THEME_EXPLICIT_KEY, '1');
     applyTheme(appState.theme === 'dark' ? 'light' : 'dark');
   });
 

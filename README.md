@@ -1,24 +1,24 @@
 # Ephphatha (“Be Opened” — Mark 7:34)
-**Enterprise Local-First "Bible in a Year" Progressive Web Application (PWA)**  
-*English (RSV-CE / WEB) • Malayalam (`മലയാളം — പി.ഒ.സി. ബൈബിൾ`) • Latin (`Nova Vulgata`)*
+**Local-First "Bible in a Year" Progressive Web Application (PWA)**  
+*English (`NABRE` / `RSV-2CE` / `BSB` / `WEB`) • Malayalam (`മലയാളം — POC / MOV`) • Latin (`Nova Vulgata`)*
 
 ---
 
-## 🏛️ Architectural Highlights (v3.0.0-ENTERPRISE)
+## 🏛️ Architectural Highlights (v4.0)
 
 1. **Zero-Latency Local-First State Engine (`<5ms` IndexedDB Commits)**
-   - Every user action (marking Day 1–365 complete, bookmarking verses, writing encrypted prayer reflections, or sending `🙏 Amen` encouragements in Fellowship cohorts) commits immediately to an optimistic memory mirror + `IndexedDB` (`EphphathaLocalVault_v3`) in **<5ms**.
+   - Every user action (marking Day 1–365 complete, bookmarking verses, writing encrypted prayer reflections, or sending once-per-day `🙏 Pray` intercessions in Groups) commits immediately to an optimistic memory mirror + `IndexedDB` (`EphphathaLocalVault_v3`) in **<5ms**.
    - Asynchronous background outbox (`sync_outbox`) batches mutations with **HMAC-SHA256** signatures + replay nonces and syncs with **LWW-Element-Set CRDT** conflict resolution.
 
-2. **12 Chronological Periods of Salvation History (Dynamic Theme Engine)**
-   - Selecting any of the 12 periods (`01 Early World` through `12 The Church`) dynamically morphs `--period-color` and `--period-bg-soft` across the entire application.
+2. **12 Chronological Periods of Salvation History + 3 Messianic Checkpoints (Dynamic Theme Engine)**
+   - Selecting any of the 12 periods (`01 Early World` through `12 The Church`) dynamically morphs `--period-color`, `--period-text`, and `--period-bg-soft` across the entire application, including the top Sanctuary Color Ribbon and Group prayer cards.
 
-3. **Eye-Soothing "Warm Dusk" Dark Mode & Senior-First Ergonomics**
-   - Strictly avoids harsh `#000000` black or `#FFFFFF` glare to eliminate astigmatism halation:
-     - **Warm Dusk Dark Mode**: `#1E2430` background / `#272F3E` elevated slate card / `#EAE6DF` warm linen text.
-     - **Warm Parchment Light Mode**: `#FAF7F2` alabaster parchment / `#1C1917` deep espresso ink.
-   - **1-Tap `AA` Font Scaler**: Cycles between `100% (16px)`, `112% (18px)`, and `125% (20px)` with $\ge 48 \times 48\text{px}$ tap targets.
-   - **Malayalam (`മലയാളം`) Typography**: Uses `Noto Sans Malayalam` & `Manjari` with `line-height: 1.85` so complex conjuncts (`കൂട്ടക്ഷരങ്ങൾ`) never clip.
+3. **Sanctuary Color Light Mode (Default) & Eye-Soothing Slate Dark Mode**
+   - Strictly avoids harsh `#000000` black or `#FFFFFF` clinical glare to eliminate eye strain:
+     - **Sanctuary Color Light Mode (Default)**: `#FAF6EE` sunlit vellum parchment / `#FFFDF9` warm ivory cards / `#1D1916` deep espresso ink + jewel-toned period accents & warm antique gold (`#B6822A`).
+     - **Slate Dark Mode**: `#181B20` soft matte slate-charcoal / `#21252C` charcoal cards / `#E4E2DD` alabaster linen text.
+   - **5-Step `AA` Font Scaler + Pinch Zoom**: Scales Scripture, reflections, and Group prayer cards from `100%` up to `160%` (`100%`, `115%`, `130%`, `145%`, `160%`) while keeping chrome crisp.
+   - **Malayalam (`മലയാളം`) Typography**: Uses bundled un-subsetted `SMC Manjari`, `SMC Meera`, and `SMC Rachana` with generous `line-height` so complex conjuncts (`കൂട്ടക്ഷരങ്ങൾ`) never clip.
 
 4. **4-Tier Circuit-Breaker Bible Text Failover Pipeline (99.999% Availability)**
    - **Tier 1**: Primary Online Multilingual Gateway (`1800ms` timeout)

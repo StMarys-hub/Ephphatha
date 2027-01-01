@@ -49,7 +49,7 @@ const HELP_COPY = {
       {
         icon: '🕊️',
         title: 'Builds a Peaceful Daily Habit',
-        body: 'Track your 365-day progress, join seasonal <strong>Special Editions</strong> (Christmas, Lent &amp; Easter), save favorite verses and personal prayer notes, or walk together with family and friends in <strong>Fellowship</strong>.'
+        body: 'Track your 365-day progress, join seasonal <strong>Special Editions</strong> (Christmas active now; Lent/Easter &amp; Pentecost coming soon), save favorite verses and personal prayer notes, or walk together with family and friends in <strong>Groups</strong>.'
       },
       {
         icon: '🌍',
@@ -75,8 +75,8 @@ const HELP_COPY = {
       },
       {
         num: '4',
-        title: 'Walk Together in a Fellowship Group',
-        body: 'Save favorite verses with the Bookmark or Note icon, or open <strong>Fellowship</strong> to start a named family or parish group, invite others with a code or link, encourage each other’s progress, and share prayers.'
+        title: 'Walk Together in a Prayer & Reading Group',
+        body: 'Save favorite verses with the Bookmark or Note icon (view anytime via <strong>🔖</strong> in the top bar), or open <strong>Groups</strong> to start a named family or parish group, invite others with a code or link, tap <strong>🙏 Pray</strong> once a day to read a personalized prayer for each member, and share reflections &amp; prayers.'
       }
     ],
     optionsCards: [
@@ -84,9 +84,9 @@ const HELP_COPY = {
       { icon: '📖', title: 'Reading', body: 'Your daily 365-day passages, short historical notes, prayer journal, and audio player.' },
       { icon: '🔍', title: 'Bible (73 Books)', body: 'Search and read any book or chapter in the Old & New Testaments in English, Malayalam, or side-by-side.' },
       { icon: '📅', title: '365 Plan', body: 'View all 12 Periods, your completed day checkmarks, Era Milestone Cards, and printable 365-day schedule.' },
-      { icon: '🤝', title: 'Fellowship Groups', body: 'Start a named family or parish group (or join by invite code) to track progress together, rename your group anytime (✏️), and share reflections &amp; prayers.' },
+      { icon: '🤝', title: 'Groups', body: 'Start a named family or parish group (or join by invite code with a Yes/No confirmation) to track progress together, tap <strong>🙏 Pray</strong> once daily for a personalized member prayer card, rename your group anytime (✏️), and share reflections &amp; prayers.' },
       { icon: '🔖', title: 'Saved (Top Bar 🔖)', body: 'Tap <code>🔖</code> in the top bar anytime to search &amp; filter your saved verses and notes—tap it again to return to where you were.' },
-      { icon: '⚙️', title: 'Top Bar (AA • 🔖 • ☀️ • ? • ⚙️)', body: 'Adjust reader text size up to 160% (<code>AA</code>), toggle Saved verses (<code>🔖</code>), switch Light/Dark mode (<code>☀️</code>), open this Guide (<code>?</code>), or manage Account, Bible translation, fonts &amp; reminders (<code>⚙️</code>).' }
+      { icon: '⚙️', title: 'Top Bar (AA • 🔖 • 🌙 • ? • ⚙️)', body: 'Adjust reader &amp; prayer text size up to 160% (<code>AA</code>), toggle Saved verses (<code>🔖</code>), switch between Sanctuary Color Light &amp; Slate Dark mode (<code>🌙</code>/<code>☀️</code>), open this Guide (<code>?</code>), or manage Account, Bible translation, fonts &amp; reminders (<code>⚙️</code>).' }
     ],
     tipsCards: [
       {
@@ -117,7 +117,7 @@ const HELP_COPY = {
       {
         icon: '🔤',
         title: 'Bigger, Clearer Text (5 Sizes + Pinch Zoom)',
-        body: 'Tap <strong>AA</strong> in the top bar—or simply <strong>pinch in/out</strong> with two fingers—to enlarge Scripture text up to <strong>160%</strong> without crowding the buttons. You can also choose <strong>Strong</strong> or <strong>Bold</strong> contrast in <strong>⚙️ Settings</strong>.'
+        body: 'Tap <strong>AA</strong> in the top bar—or simply <strong>pinch in/out</strong> with two fingers—to enlarge Scripture, reflections, and Group prayer cards up to <strong>160%</strong> without crowding the buttons. You can also choose <strong>Strong</strong> or <strong>Bold</strong> contrast in <strong>⚙️ Settings</strong>.'
       },
       {
         icon: '📲',
@@ -171,7 +171,7 @@ const HELP_COPY = {
       {
         icon: '🕊️',
         title: 'ദിവസവും വചനത്തോടൊപ്പം നടക്കാൻ',
-        body: '365 ദിവസത്തെ വായനാ പുരോഗതി കാണാനും, ക്രിസ്മസ്-നോമ്പ് തുടങ്ങിയ <strong>Special Editions</strong> വായിക്കാനും, പ്രിയപ്പെട്ട വചനങ്ങളും പ്രാർത്ഥനാ കുറിപ്പുകളും സൂക്ഷിക്കാനും <strong>Fellowship</strong> വഴി കുടുംബത്തോടൊപ്പം ഒരുമിച്ച് വായിക്കാനും സഹായിക്കുന്നു.'
+        body: '365 ദിവസത്തെ വായനാ പുരോഗതി കാണാനും, ക്രിസ്മസ് (ഇപ്പോൾ ലഭ്യം), നോമ്പ്-ഈസ്റ്റർ (ഉടൻ വരുന്നു) തുടങ്ങിയ <strong>Special Editions</strong> വായിക്കാനും, പ്രിയപ്പെട്ട വചനങ്ങളും പ്രാർത്ഥനാ കുറിപ്പുകളും സൂക്ഷിക്കാനും <strong>Groups</strong> വഴി കുടുംബത്തോടൊപ്പം ഒരുമിച്ച് വായിക്കാനും സഹായിക്കുന്നു.'
       },
       {
         icon: '🌍',
@@ -198,7 +198,7 @@ const HELP_COPY = {
       {
         num: '4',
         title: 'കുടുംബത്തോടൊപ്പം ഗ്രൂപ്പായി വായിക്കാം',
-        body: 'ഇഷ്ടപ്പെട്ട വചനങ്ങൾ ബുക്ക്‌മാർക്ക് ചെയ്ത് <strong>Saved</strong>-ൽ സൂക്ഷിക്കാം; അല്ലെങ്കിൽ <strong>Fellowship</strong>-ൽ കുടുംബത്തിനോ ഇടവകയ്ക്കോ പേരുള്ള ഒരു ഗ്രൂപ്പ് തുടങ്ങി, കോഡ് വഴി എല്ലാവരെയും ചേർത്ത് വായനയും പ്രാർത്ഥനകളും പങ്കുവയ്ക്കാം.'
+        body: 'ഇഷ്ടപ്പെട്ട വചനങ്ങൾ ബുക്ക്‌മാർക്ക് ചെയ്ത് മുകളിലെ <strong>🔖 Saved</strong>-ൽ സൂക്ഷിക്കാം; അല്ലെങ്കിൽ താഴെയുള്ള <strong>Groups</strong>-ൽ കുടുംബത്തിനോ ഇടവകയ്ക്കോ പേരുള്ള ഒരു ഗ്രൂപ്പ് തുടങ്ങി, കോഡ് വഴി ചേർത്ത്, ദിവസേന ഓരോ അംഗത്തിനും <strong>🙏 Pray</strong> തൊട്ട് പ്രത്യേക പ്രാർത്ഥന ചൊല്ലാനും ധ്യാനങ്ങൾ പങ്കുവയ്ക്കാനും കഴിയും.'
       }
     ],
     optionsCards: [
@@ -206,9 +206,9 @@ const HELP_COPY = {
       { icon: '📖', title: 'Reading', body: '365 ദിവസത്തെ വായനകൾ, ചരിത്ര കുറിപ്പ്, പ്രാർത്ഥനാ ഡയറി, ഓഡിയോ പ്ലെയർ.' },
       { icon: '🔍', title: 'Bible (73 പുസ്തകങ്ങൾ)', body: 'പഴയനിയമത്തിലും പുതിയനിയമത്തിലുമുള്ള ഏത് പുസ്തകവും അധ്യായവും മലയാളത്തിലോ ഇംഗ്ലീഷിലോ ഒരുമിച്ചോ തിരഞ്ഞു വായിക്കാം.' },
       { icon: '📅', title: '365 Plan', body: '12 കാലഘട്ടങ്ങളും 6 ഉടമ്പടികളും പൂർത്തിയാക്കിയ ദിവസങ്ങളും അഭിനന്ദന കാർഡുകളും ഇവിടെ കാണാം; 365 ദിവസത്തെ വായനാ പട്ടിക പ്രിന്റ് ചെയ്യാനും സൗകര്യമുണ്ട്.' },
-      { icon: '🤝', title: 'Groups (Fellowship)', body: 'കുടുംബത്തിനോ സുഹൃത്തുക്കൾക്കോ പേരുള്ള ഗ്രൂപ്പ് തുടങ്ങാം (അല്ലെങ്കിൽ കോഡ് വഴി ചേരാം). എപ്പോൾ വേണമെങ്കിലും ഗ്രൂപ്പിന്റെ പേര് മാറ്റാനും (✏️) പ്രാർത്ഥനകളും ധ്യാനങ്ങളും പങ്കുവയ്ക്കാനും കഴിയും.' },
+      { icon: '🤝', title: 'Groups', body: 'കുടുംബത്തിനോ സുഹൃത്തുക്കൾക്കോ പേരുള്ള ഗ്രൂപ്പ് തുടങ്ങാം (അല്ലെങ്കിൽ കോഡ് വഴി Yes/No സ്ഥിരീകരണത്തോടെ ചേരാം). ദിവസേന <strong>🙏 Pray</strong> തൊട്ട് ഓരോ അംഗത്തിനും വേണ്ടി പ്രത്യേക പ്രാർത്ഥന ചൊല്ലാനും, ഗ്രൂപ്പിന്റെ പേര് മാറ്റാനും (✏️) പ്രാർത്ഥനകളും ധ്യാനങ്ങളും പങ്കുവയ്ക്കാനും കഴിയും.' },
       { icon: '🔖', title: 'Saved (മുകളിലെ 🔖 ബട്ടൺ)', body: 'നിങ്ങൾ സേവ് ചെയ്ത വചനങ്ങളും കുറിപ്പുകളും തിരഞ്ഞു കണ്ടെത്താൻ മുകളിലെ <code>🔖</code> ബട്ടൺ തൊടുക; വീണ്ടും തൊട്ടാൽ മുമ്പ് വായിച്ചിരുന്ന പേജിലേക്ക് തിരിച്ചുപോകാം.' },
-      { icon: '⚙️', title: 'മുകളിലെ ബട്ടണുകൾ (AA • 🔖 • ☀️ • ? • ⚙️)', body: 'വായനയുടെ അക്ഷരവലിപ്പം കൂട്ടാൻ <code>AA</code>, സേവ് ചെയ്ത വചനങ്ങൾ കാണാൻ <code>🔖</code>, പകൽ/രാത്രി തീം മാറ്റാൻ <code>☀️</code>, സഹായത്തിന് <code>?</code>, അക്കൗണ്ടും ഫോണ്ടും ഓർമ്മപ്പെടുത്തലും ക്രമീകരിക്കാൻ <code>⚙️</code>.' }
+      { icon: '⚙️', title: 'മുകളിലെ ബട്ടണുകൾ (AA • 🔖 • 🌙 • ? • ⚙️)', body: 'വായനയുടെയും പ്രാർത്ഥനാ കാർഡുകളുടെയും അക്ഷരവലിപ്പം കൂട്ടാൻ <code>AA</code>, സേവ് ചെയ്ത വചനങ്ങൾ കാണാൻ <code>🔖</code>, പകൽ/രാത്രി തീം മാറ്റാൻ <code>🌙</code>/<code>☀️</code>, സഹായത്തിന് <code>?</code>, അക്കൗണ്ടും ഫോണ്ടും ഓർമ്മപ്പെടുത്തലും ക്രമീകരിക്കാൻ <code>⚙️</code>.' }
     ],
     tipsCards: [
       {
@@ -239,7 +239,7 @@ const HELP_COPY = {
       {
         icon: '🔤',
         title: 'അക്ഷരങ്ങൾ വലുതും തെളിഞ്ഞതുമാക്കാൻ (Pinch Zoom)',
-        body: 'മുകളിലെ <strong>AA</strong> തൊട്ടോ സ്ക്രീനിൽ രണ്ടു വിരൽ കൊണ്ട് വലുതാക്കിയോ (pinch) ബൈബിൾ വചനങ്ങൾ <strong>160%</strong> വരെ വലുതാക്കി വായിക്കാം. <strong>⚙️ Settings → Text Contrast</strong>-ൽ <strong>Strong</strong> അല്ലെങ്കിൽ <strong>Bold</strong> തിരഞ്ഞെടുത്താൽ വായന കൂടുതൽ തെളിച്ചമുള്ളതാകും.'
+        body: 'മുകളിലെ <strong>AA</strong> തൊട്ടോ സ്ക്രീനിൽ രണ്ടു വിരൽ കൊണ്ട് വലുതാക്കിയോ (pinch) ബൈബിൾ വചനങ്ങളും ഗ്രൂപ്പ് പ്രാർത്ഥനാ കാർഡുകളും <strong>160%</strong> വരെ വലുതാക്കി വായിക്കാം. <strong>⚙️ Settings → Text Contrast</strong>-ൽ <strong>Strong</strong> അല്ലെങ്കിൽ <strong>Bold</strong> തിരഞ്ഞെടുത്താൽ വായന കൂടുതൽ തെളിച്ചമുള്ളതാകും.'
       },
       {
         icon: '📲',

@@ -239,52 +239,52 @@ export const GOSPEL_CHECKPOINT_CONTEXT = {
  */
 export const PERIOD_THEME_TOKENS = {
   1: {
-    light: { accent: '#3E6F8E', text: '#2F5770', bgSoft: '#ECF3F7' },
+    light: { accent: '#2E6F95', text: '#215270', bgSoft: '#E7F2F8' },
     dark:  { accent: '#6C9BB8', text: '#9CC0D6', bgSoft: 'rgba(108, 155, 184, 0.12)' }
   },
   2: {
-    light: { accent: '#874C56', text: '#6E3B44', bgSoft: '#F5ECEE' },
+    light: { accent: '#9B4255', text: '#772F3F', bgSoft: '#F8EAEE' },
     dark:  { accent: '#B57882', text: '#D4A5AD', bgSoft: 'rgba(181, 120, 130, 0.12)' }
   },
   3: {
-    light: { accent: '#8F4B4B', text: '#733A3A', bgSoft: '#F6EDED' },
+    light: { accent: '#A8443F', text: '#802F2B', bgSoft: '#FAECEB' },
     dark:  { accent: '#B87474', text: '#D6A3A3', bgSoft: 'rgba(184, 116, 116, 0.12)' }
   },
   4: {
-    light: { accent: '#826347', text: '#684E37', bgSoft: '#F4EFE9' },
+    light: { accent: '#9B6B3B', text: '#754F29', bgSoft: '#F8F0E6' },
     dark:  { accent: '#B39172', text: '#CFB59D', bgSoft: 'rgba(179, 145, 114, 0.12)' }
   },
   5: {
-    light: { accent: '#447252', text: '#34593F', bgSoft: '#EBF2ED' },
+    light: { accent: '#367A51', text: '#265C3B', bgSoft: '#E7F4EC' },
     dark:  { accent: '#6D9E7B', text: '#9AC2A6', bgSoft: 'rgba(109, 158, 123, 0.12)' }
   },
   6: {
-    // Period 6: Royal Kingdom — Warm subdued plum-burgundy (eye-comfort, zero harsh purple)
-    light: { accent: '#7D5168', text: '#5E3B4E', bgSoft: '#F3ECF0' },
+    // Period 6: Royal Kingdom — Rich liturgical plum-burgundy (eye-comfort, jewel contrast)
+    light: { accent: '#82466B', text: '#61314F', bgSoft: '#F5EAF1' },
     dark:  { accent: '#B0849B', text: '#D4B4C5', bgSoft: 'rgba(176, 132, 155, 0.13)' }
   },
   7: {
-    light: { accent: '#526273', text: '#3E4B59', bgSoft: '#EDF0F3' },
+    light: { accent: '#4A637D', text: '#354A60', bgSoft: '#EAF0F6' },
     dark:  { accent: '#8394A6', text: '#B0BDCB', bgSoft: 'rgba(131, 148, 166, 0.12)' }
   },
   8: {
-    light: { accent: '#3E6B89', text: '#2E526B', bgSoft: '#EBF1F6' },
+    light: { accent: '#2D6B8E', text: '#1F4F6B', bgSoft: '#E6F1F8' },
     dark:  { accent: '#6896B5', text: '#99BBD1', bgSoft: 'rgba(104, 150, 181, 0.12)' }
   },
   9: {
-    light: { accent: '#8C6836', text: '#6E5027', bgSoft: '#F5EFE6' },
+    light: { accent: '#8F6220', text: '#6D4813', bgSoft: '#F9F1E2' },
     dark:  { accent: '#BA9662', text: '#D6BC94', bgSoft: 'rgba(186, 150, 98, 0.12)' }
   },
   10: {
-    light: { accent: '#8F593D', text: '#70442D', bgSoft: '#F5EDE8' },
+    light: { accent: '#A65632', text: '#7E3E22', bgSoft: '#F9ECE5' },
     dark:  { accent: '#B88265', text: '#D4AC96', bgSoft: 'rgba(184, 130, 101, 0.12)' }
   },
   11: {
-    light: { accent: '#876D35', text: '#695326', bgSoft: '#F4F0E6' },
+    light: { accent: '#8A6619', text: '#664A0E', bgSoft: '#F9F2DF' },
     dark:  { accent: '#B59B60', text: '#D2BF92', bgSoft: 'rgba(181, 155, 96, 0.12)' }
   },
   12: {
-    light: { accent: '#46658C', text: '#344D6B', bgSoft: '#EBF0F6' },
+    light: { accent: '#3B6396', text: '#294973', bgSoft: '#E8EFF8' },
     dark:  { accent: '#7293BA', text: '#A1B9D6', bgSoft: 'rgba(114, 147, 186, 0.12)' }
   }
 };
